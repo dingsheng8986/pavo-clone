@@ -6,6 +6,7 @@
   <button class="logo" onclick="go('home')">P</button>
   <button data-nav="home" class="active" title="灵感 Inspiration / 首页" onclick="go('home')">🏠</button>
   <button data-nav="skills" title="Skill广场 Storyboard" onclick="go('skills')">🎬</button>
+  <button data-nav="playlet" title="短剧 Playlet" onclick="go('playlet')">📽</button>
   <button data-nav="visuals" title="创作资产 Assets" onclick="go('visuals')">🗂</button>
   <button data-nav="canvas" title="我的项目 Project / 画布" onclick="go('canvas')">🎞</button>
   <button data-nav="3dbox" title="3D-BOX 预演台" onclick="go('3dbox')">🧊</button>
@@ -104,6 +105,59 @@
       <button id="skills-send" class="primary" disabled onclick="skillsPromptGo()">发送</button>
     </div>
   </div>
+</section>
+
+<!-- PLAYLET /playlet （短剧：AI剧本创作 + 我的项目） -->
+<section id="view-playlet" class="view">
+  <h1 class="hero" style="font-size:34px;margin-bottom:6px">AI剧本创作</h1>
+  <p class="muted" style="text-align:center;margin:0 0 16px">用AI创作你的下一部爆款短剧</p>
+  <div class="promptbox" style="max-width:860px">
+    <div class="tabs" style="justify-content:flex-start;margin:0 0 12px">
+      <button id="pl-tab-upload" class="active" onclick="setPlayletTab('upload')">上传我的剧本</button>
+      <button id="pl-tab-ai" onclick="setPlayletTab('ai')">AI生成剧本</button>
+    </div>
+    <div id="pl-upload-pane">
+      <div id="pl-dropzone" class="pl-drop" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="playletDrop(event)">
+        <div class="row" style="justify-content:center">
+          <label style="margin:0"><input type="file" id="pl-file" accept=".txt,.docx" style="display:none" onchange="playletFileChosen(event)"><span class="chip" style="background:#fff;color:#000;padding:10px 18px;font-size:14px;cursor:pointer">⬆ 上传我的剧本</span></label>
+          <button onclick="openPasteModal()">粘贴剧本</button>
+        </div>
+        <p class="muted" style="text-align:center;margin-top:14px">支持txt/docx格式，剧本字数不超过10万字，可拖拽至此处上传</p>
+      </div>
+      <div id="pl-script-card" style="display:none"></div>
+      <div class="row" style="margin-top:12px">
+        <button id="pl-style-btn" onclick="openStyleLibrary()">风格库 ▾</button>
+        <label style="margin:0">画幅 <select id="pl-ratio" style="width:auto"><option>9:16</option><option>16:9</option></select></label>
+        <button id="pl-start-btn" class="primary" disabled onclick="startPlayletCreate()">开始制作</button>
+      </div>
+    </div>
+    <div id="pl-ai-pane" style="display:none">
+      <textarea id="pl-ai-text" placeholder="输入你的剧本创意、故事梗概或主题，例如：一个穿越到古代的现代青年，凭借现代知识在朝堂上翻云覆雨…" oninput="playletAiInput()" style="min-height:110px"></textarea>
+      <div class="row between"><span class="muted"><span id="pl-ai-count">0</span>/100000</span></div>
+      <div class="row" style="margin-top:8px">
+        <button id="pl-style-btn2" onclick="openStyleLibrary()">风格库 ▾</button>
+        <label style="margin:0">画幅 <select id="pl-ratio2" style="width:auto"><option>9:16</option><option>16:9</option></select></label>
+        <label style="margin:0">集数 <select id="pl-episodes" style="width:auto" onchange="playletEpSel()"><option value="5">05集</option><option value="10">10集 💎</option><option value="20">20集 💎</option><option value="50">50集 💎</option><option value="80">80集 💎</option><option value="100">100集 💎</option><option value="custom">自定义</option></select></label>
+        <input id="pl-ep-custom" type="number" min="1" max="200" placeholder="自定义集数（1-200）" style="display:none;width:180px" oninput="playletAiInput()">
+      </div>
+      <div style="text-align:center;margin-top:14px"><button id="pl-ai-start" class="primary" disabled onclick="startPlayletCreateAI()">开始创作</button></div>
+    </div>
+    <div id="pl-create-note" class="muted" style="margin-top:10px"></div>
+  </div>
+  <div class="row between" style="margin-top:26px">
+    <div class="tabs" style="justify-content:flex-start;margin:0">
+      <button id="pl-list-tab-mine" class="active" onclick="setPlayletListTab('mine')">我的项目</button>
+      <button id="pl-list-tab-featured" onclick="setPlayletListTab('featured')">精选项目</button>
+    </div>
+    <button id="pl-manage-btn" onclick="togglePlayletManage()">管理</button>
+  </div>
+  <div id="pl-project-grid" class="grid pl-grid" style="margin-top:12px"></div>
+  <div id="pl-manage-bar" class="pl-managebar" style="display:none"><span>请选择要删除的项目</span><span class="row"><button onclick="playletSelectAll()">全选</button><button id="pl-del-btn" disabled onclick="playletDeleteSelected()">删除</button></span></div>
+</section>
+
+<!-- PLAYLET REVIEW /playlet/review/:id （3 步：剧本大纲 / 资产库 / 分集视频） -->
+<section id="view-playlet-review" class="view">
+  <div id="pl-review-content"></div>
 </section>
 
 <!-- CANVAS /canvas -->

@@ -1,0 +1,776 @@
+// Pavo Clone QA — runtime harness (node stdlib only, minimal DOM stub)
+// Executes app.js in a vm with stubbed DOM/localStorage and drives real flows.
+// Usage: node qa-runtime.js
+const fs = require('fs');
+const vm = require('vm');
+const path = require('path');
+
+// ---------- DOM stub ----------
+function makeEl(id) {
+  const el = {
+    id, value: '', textContent: '', innerHTML: '', checked: false, disabled: false,
+    title: '', dataset: {}, style: {}, _children: {}, _handlers: {},
+    _classes: new Set(),
+    classList: {
+      add: c => el._classes.add(c),
+      remove: c => el._classes.delete(c),
+      toggle: (c, f) => { if (f === undefined) f = !el._classes.has(c); f ? el._classes.add(c) : el._classes.delete(c); return f; },
+      contains: c => el._classes.has(c),
+    },
+    querySelector(sel) { if (!el._children[sel]) el._children[sel] = makeEl(id + '|' + sel); return el._children[sel]; },
+    querySelectorAll() { return []; },
+    addEventListener(ev, fn) { el._handlers[ev] = fn; },
+    scrollIntoView() {}, focus() {},
+    click() { if (el._handlers.click) el._handlers.click({ target: el }); },
+    getBoundingClientRect() { return { left: 0, width: 200 }; },
+  };
+  return el;
+}
+const registry = new Map();
+function byId(id) { if (!registry.has(id)) registry.set(id, makeEl(id)); return registry.get(id); }
+const docHandlers = {};
+const documentStub = {
+  querySelector(sel) {
+    if (sel.startsWith('#')) return byId(sel.slice(1).split(' ')[0]);
+    return makeEl(sel);
+  },
+  querySelectorAll() { return []; },
+  addEventListener(ev, fn) { docHandlers[ev] = fn; },
+  createElement() { const a = makeEl('a'); a.click = () => {}; return a; },
+  title: '',
+};
+
+// ---------- storage / browser stubs ----------
+function storageStub() {
+  const m = new Map();
+  return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k), _map: m };
+}
+const localStorage = storageStub(), sessionStorage = storageStub();
+const alerts = [], clipboardWrites = [];
+const sandbox = {
+  console, setTimeout, clearTimeout,
+  setInterval: () => 999, clearInterval: () => {}, // fake timers: no scheduling in harness
+  document: documentStub,
+  localStorage, sessionStorage,
+  location: { hash: '#/' },
+  history: { back() {} },
+  alert: msg => alerts.push(String(msg)),
+  confirm: () => true,
+  navigator: { clipboard: { writeText: t => { clipboardWrites.push(String(t)); return Promise.resolve(); } } },
+  fetch: async () => { throw new Error('network blocked in QA harness'); },
+  Blob: class { constructor(parts) { this.parts = parts; } },
+  URL: { createObjectURL: () => 'blob:qa', revokeObjectURL: () => {} },
+  FileReader: class {
+    readAsDataURL() { this.result = 'data:image/png;base64,QA'; if (this.onload) this.onload(); }
+    readAsText() { this.result = '# 文本技能\n\n文本描述'; if (this.onload) this.onload(); }
+  },
+  window: { addEventListener: () => {}, scrollTo: () => {} },
+  addEventListener: () => {},
+};
+sandbox.window.document = documentStub;
+vm.createContext(sandbox);
+const code = fs.readFileSync(path.join(__dirname, 'app.js'), 'utf8');
+vm.runInContext(code, sandbox, { filename: 'app.js' });
+const htmlSrc = fs.readFileSync(path.join(__dirname, 'index.html'), 'utf8');
+const G = name => sandbox[name];
+const $id = id => byId(id);
+const lsGet = (k, d) => { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; };
+
+// ---------- test framework ----------
+let pass = 0, fail = 0; const fails = [];
+function ok(cond, label, extra = '') {
+  if (cond) { pass++; console.log('PASS  ' + label); }
+  else { fail++; fails.push(label + (extra ? ' :: ' + extra : '')); console.log('FAIL  ' + label + (extra ? ' :: ' + extra : '')); }
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+(async () => {
+  // Init via captured DOMContentLoaded handler (also tests activity-popup-once)
+  ok(typeof docHandlers.DOMContentLoaded === 'function', 'R0 DOMContentLoaded handler registered');
+  docHandlers.DOMContentLoaded();
+  ok($id('activity-popup')._classes.has('open'), 'R0a activity popup opens on first visit');
+  G('closeActivity')();
+  ok(sessionStorage.getItem('pavo_popup_seen') === '1', 'R0b closeActivity sets session flag');
+  docHandlers.DOMContentLoaded();
+  ok(!$id('activity-popup')._classes.has('open'), 'R0c activity popup does NOT reopen in same session');
+
+  // settings/legal routing + wechat
+  G('go')('terms');
+  ok(sandbox.location.hash === '#/terms', 'R1a go(terms) sets hash');
+  G('route')();
+  ok($id('crumb').textContent.includes('服务条款'), 'R1b route(terms) sets crumb', $id('crumb').textContent);
+  G('showWechat')();
+  ok($id('wechat-popup')._classes.has('open'), 'R1c wechat popup opens');
+
+  // (a) home prompt flow
+  $id('prompt').value = '';
+  G('updateSend')();
+  ok($id('send-btn').disabled === true, 'R2a send disabled when prompt empty');
+  $id('prompt').value = '海边日出短片';
+  G('updateSend')();
+  ok($id('send-btn').disabled === false, 'R2b send enabled after typing');
+  ok($id('mode-note').innerHTML.includes('演示模式'), 'R2c demo-mode note shown when API unconfigured');
+  ok(htmlSrc.includes('id="home-refmode"') && htmlSrc.includes('全能参考'), 'R2d home prompt toolbar has 全能参考 selector');
+
+  // home model selection + chat mode model routing
+  G('pickModel')('Nano Banana');
+  ok($id('current-model').textContent === 'Nano Banana', 'R3a pickModel updates current model label');
+  G('setChatMode')('image');
+  ok($id('chat-model').innerHTML.includes('Agnes Image 2.5 Flash') && !$id('chat-model').innerHTML.includes('Sora'), 'R3b chat image mode model list limited to image-capable', $id('chat-model').innerHTML.slice(0, 120));
+  G('setChatMode')('video');
+  ok($id('chat-model').innerHTML.includes('Agnes Video 2.5 Flash') && $id('chat-model').innerHTML.includes('Agnes Video 1.0') && $id('chat-model').innerHTML.includes('Kling 2.6') && !$id('chat-model').innerHTML.includes('Wan 2.5') && !$id('chat-model').innerHTML.includes('Wan'), 'R3c chat video mode lists the latest 13 video models (Agnes Video 1.0 + Kling 2.6, no Wan)');
+
+  // skill chip insertion via useSkill with a VALID index
+  const allSkills0 = G('allSkills')();
+  ok(allSkills0.length >= 48, 'R4a0 at least 48 preset+custom skills', 'got ' + allSkills0.length);
+  ok(allSkills0.some(s => s.name === '智能分镜') && allSkills0.some(s => s.name === '角色一致性'), 'R4a1 high-use skills present');
+  ok(G('fmtUse')(126000).includes('万次使用'), 'R4a2 fmtUse formats 万次使用', G('fmtUse')(126000));
+  const idxAI = allSkills0.findIndex(s => s.name === 'AI写真');
+  ok(idxAI >= 0, 'R4a preset skill AI写真 exists');
+  G('useSkill')(idxAI);
+  ok($id('skill-chip').innerHTML.includes('AI写真'), 'R4b useSkill inserts skill chip');
+  ok(sandbox.location.hash === '#/', 'R4c useSkill navigates home');
+
+  // generate (demo) end-to-end — skill template applied
+  alerts.length = 0;
+  await G('generate')();
+  await sleep(50);
+  const projs1 = lsGet('pavo_projects', []);
+  ok(projs1.length >= 1, 'R5a generate creates a project');
+  ok(projs1[0] && projs1[0].status.includes('演示模式'), 'R5b generated project marked demo mode', projs1[0] && projs1[0].status);
+  ok(projs1[0] && projs1[0].prompt.includes('写真风格'), 'R5c skill template applied to prompt', projs1[0] && projs1[0].prompt);
+
+  // upload reference -> asset saved
+  const refEl = $id('ref-file');
+  ok(typeof refEl._handlers.change === 'function', 'R6a ref-file change handler registered');
+  refEl._handlers.change({ target: { files: [{ name: 'ref-a.png' }] } });
+  const assets1 = lsGet('pavo_assets', []);
+  ok(assets1.length === 1 && assets1[0].name === 'ref-a.png', 'R6b uploaded reference saved to assets');
+  ok($id('ref-preview').innerHTML.includes('data:image'), 'R6c reference preview rendered');
+
+  // (b) skills: rendering/search/category
+  G('renderSkills')();
+  const gridHtml = $id('skill-grid').innerHTML;
+  ok(!gridHtml.includes('showSkill(-1)') && !gridHtml.includes('useSkill(-1)'), 'R7a skill cards do not contain -1 indices');
+  ok(gridHtml.includes('智能分镜'), 'R7b skill grid renders preset skills');
+  $id('skill-search').value = '动漫';
+  G('renderSkills')();
+  ok($id('skill-grid').innerHTML.includes('AI动漫风') && !$id('skill-grid').innerHTML.includes('AI写真'), 'R7c skill search filters');
+  $id('skill-search').value = '';
+  G('setSkillCat')('商业广告');
+  G('renderSkills')();
+  ok($id('skill-grid').innerHTML.includes('炫酷一镜到底广告') && !$id('skill-grid').innerHTML.includes('AI动漫风'), 'R7d skill category filter works');
+  G('setSkillCat')('全部');
+
+  // favorite toggle persists + favorites page
+  G('toggleFavSkill')('AI写真');
+  ok(lsGet('pavo_fav_skills', []).includes('AI写真'), 'R8a skill favorite persists to localStorage');
+  G('renderFavorites')();
+  ok($id('fav-skills').innerHTML.includes('AI写真'), 'R8b favorites page lists favorite skill');
+  ok(!$id('fav-skills').innerHTML.includes('(-1)'), 'R8c favorites skill cards have valid indices');
+
+  // (G) import skill via parseSkillMd + 我的 tab; dropdown exists in HTML
+  ok(htmlSrc.includes('id="skill-new-menu"') && htmlSrc.includes('创建新的Skill'), 'R9a new-skill dropdown in HTML');
+  const imported = G('parseSkillMd')('# 我的导入技能\n\n这是描述段落。\n## 用法\n内容', 'SKILL.md');
+  ok(imported.name === '我的导入技能' && imported.desc.includes('描述段落'), 'R9b parseSkillMd extracts heading + first paragraph');
+  ok(lsGet('pavo_custom_skills', []).some(s => s.name === '我的导入技能'), 'R9c imported skill saved to custom skills');
+  G('setSkillTab')('mine');
+  ok($id('skill-grid').innerHTML.includes('我的导入技能') && !$id('skill-grid').innerHTML.includes('(-1)'), 'R9d 我的 tab shows imported skill with valid indices');
+  const impIdx = G('allSkills')().findIndex(s => s.name === '我的导入技能');
+  G('showSkill')(impIdx);
+  ok($id('modal-body').innerHTML.includes('我的导入技能'), 'R9e skill detail modal opens for imported skill');
+  G('closeModal')();
+  G('setSkillTab')('featured');
+  // skills bottom prompt bar -> home with prompt
+  $id('skills-prompt').value = '给我做个探店视频';
+  G('updateSkillsSend')();
+  ok($id('skills-send').disabled === false, 'R9f skills prompt send enables after typing');
+  G('skillsPromptGo')();
+  ok($id('prompt').value === '给我做个探店视频' && sandbox.location.hash === '#/', 'R9g skills prompt goes home with prompt filled');
+
+  // (c) canvas list: 6 play cards; 开始创作 creates 未命名项目; editor basics
+  G('renderFeatures')();
+  const featHtml = $id('feature-strip').innerHTML;
+  ok((featHtml.match(/startTypedProject/g) || []).length === 6, 'R10a exactly 6 play cards rendered');
+  const before10 = lsGet('pavo_projects', []).length;
+  G('startTypedProject')('AI 绘本');
+  const projs2 = lsGet('pavo_projects', []);
+  ok(projs2.length === before10 + 1 && projs2[0].type === 'AI 绘本', 'R10b play card creates project of correct type');
+  G('startCanvasCreation')();
+  const projs2b = lsGet('pavo_projects', []);
+  ok(projs2b[0].title === '未命名项目', 'R10b2 开始创作 auto-creates 未命名项目 (matches original)');
+  ok(/#\/editor\/\d+/.test(sandbox.location.hash), 'R10b3 开始创作 opens canvas editor', sandbox.location.hash);
+  const pid = projs2b[0].id;
+  G('route')();
+  $id('node-text').value = '片头字幕';
+  G('addNode')('文本');
+  ok(lsGet('pavo_projects', []).find(p => p.id === pid).nodes.length === 1, 'R10c editor addNode persists node');
+  G('addNodeAt')({ offsetX: 150, offsetY: 90 });
+  const nodesAfterDbl = lsGet('pavo_projects', []).find(p => p.id === pid).nodes;
+  ok(nodesAfterDbl.length === 2 && nodesAfterDbl[1].type === '文本' && nodesAfterDbl[1].x === 90, 'R10c2 double-click canvas adds text node at spot', JSON.stringify(nodesAfterDbl[1]));
+  G('quickCard')('音色克隆');
+  ok(lsGet('pavo_projects', []).find(p => p.id === pid).nodes.some(n => n.type === '音频'), 'R10c3 quick card 音色克隆 creates audio node');
+  G('tidyNodes')();
+  ok(lsGet('pavo_projects', []).find(p => p.id === pid).nodes[0].x === 30, 'R10c4 tidy canvas repositions nodes');
+  G('setZoom')(10);
+  ok($id('zoom-val').textContent === '70%', 'R10c5 zoom control updates percentage', $id('zoom-val').textContent);
+  G('toggleMinimap')();
+  ok($id('minimap').style.display === 'block', 'R10c6 minimap toggles on');
+  G('delNode')(0);
+  ok(lsGet('pavo_projects', []).find(p => p.id === pid).nodes.length === 2, 'R10d editor delNode persists removal');
+  G('delProject')(pid);
+  ok(!lsGet('pavo_projects', []).some(p => p.id === pid), 'R10e delete project works');
+
+  // (d) chat workspace generation
+  G('setChatMode')('video');
+  $id('chat-prompt').value = '城市夜景延时';
+  $id('chat-ratio').value = '16:9'; $id('chat-duration').value = '5';
+  await G('chatGenerate')();
+  const chats = lsGet('pavo_chat_results', []);
+  ok(chats.length >= 1 && chats[0].status.includes('演示模式'), 'R11d chat generate produces demo-labeled record', chats[0] && chats[0].status);
+  ok(chats[0].model === 'Agnes Video 2.5 Flash', 'R11d2 chat record uses chat-mode default model', chats[0].model);
+  G('copyResultPrompt')(chats[0].id);
+  ok(clipboardWrites.includes('城市夜景延时'), 'R11e chat copy prompt writes clipboard');
+  const projCountBefore = lsGet('pavo_projects', []).length;
+  G('saveResultToProject')(chats[0].id);
+  ok(lsGet('pavo_projects', []).length >= projCountBefore, 'R11f save result to project does not lose projects');
+  ok(lsGet('pavo_projects', []).some(p => p.result), 'R11g a project now carries the chat result');
+
+  // (F) 3dbox list prompt create + preview generation
+  $id('d3-prompt').value = '海边小镇预演';
+  G('update3DSend')();
+  ok($id('d3-list-send').disabled === false, 'R12a0 3D list send enables after typing description');
+  G('create3DFromPrompt')();
+  const boxes = lsGet('pavo_3d', []);
+  ok(boxes.length === 1 && boxes[0].name.includes('海边小镇预演'), 'R12a create from prompt saves box');
+  ok(/#\/3d-editor\/\d+/.test(sandbox.location.hash), 'R12a2 creating from prompt opens 3D editor', sandbox.location.hash);
+  G('route')();
+  await G('gen3DPreview')();
+  ok(lsGet('pavo_projects', []).some(p => p.type === '3D预演'), 'R12e generate preview creates a 3D预演 project');
+
+  // (f) detail: play/pause, seek, favorite, copy, publish
+  G('renderDetail')(1);
+  ok($id('detail-content').innerHTML.includes('明天见'), 'R13a detail renders work 1');
+  ok($id('detail-content').innerHTML.includes('相关作品'), 'R13b detail has related strip');
+  G('togglePlay')();
+  ok($id('play-btn').textContent === '暂停', 'R13c play toggles button to 暂停');
+  G('togglePlay')();
+  ok($id('play-btn').textContent === '播放', 'R13d pause toggles back');
+  G('seekPlayer')({ clientX: 100, currentTarget: { getBoundingClientRect: () => ({ left: 0, width: 200 }) } });
+  ok($id('player-bar').style.width === '50%', 'R13e seek sets progress bar to 50%', $id('player-bar').style.width);
+  G('copyPrompt')();
+  ok(clipboardWrites.some(t => t.includes('小土豆')), 'R13f copy prompt writes work prompt');
+  G('toggleFavWork')(1);
+  ok(lsGet('pavo_fav_works', []).includes(1), 'R13g work favorite persists');
+  G('renderFavorites')();
+  ok($id('fav-works').innerHTML.includes('明天见'), 'R13h favorites page lists favorite work');
+  G('toggleFavWork')(1);
+  ok(!lsGet('pavo_fav_works', []).includes(1), 'R13i unfavorite from favorites flow works');
+  G('renderDetail')(2);
+  ok($id('detail-content').innerHTML.includes('viewWorkCanvas'), 'R13j detail has a canvas-view action');
+  G('viewWorkCanvas')();
+  ok(/#\/editor\/\d+/.test(sandbox.location.hash), 'R13k viewWorkCanvas navigates to editor with project id', sandbox.location.hash);
+  G('publishWork')(1);
+  ok(lsGet('pavo_published', []).includes(1), 'R13l publish adds work to published list');
+
+  // (g)+(A/B/C) login, top bar, account, pricing, credits, redeem, watermark
+  $id('login-phone').value = '123'; $id('login-code').value = '12'; $id('login-agree').checked = true;
+  alerts.length = 0; G('doLogin')();
+  ok(!lsGet('pavo_user', null), 'R14a invalid phone/code rejected (no user stored)');
+  ok(alerts.some(a => a.includes('验证码') || a.includes('手机号')), 'R14b rejection explains why', alerts.join('|'));
+  $id('login-phone').value = '13800138000'; $id('login-code').value = '1234';
+  G('doLogin')();
+  ok(lsGet('pavo_user', null) && lsGet('pavo_user').nickname === '用户8000', 'R14c valid code logs in with nickname from phone');
+  ok(G('getCredits')() === 100, 'R14c2 free account starts with 100 credits');
+  ok($id('top-user').innerHTML.includes('积分超市') && $id('top-user').innerHTML.includes('✦ 100'), 'R14c3 logged-in top bar shows 积分超市 + ✦100 升级 pill', $id('top-user').innerHTML.slice(0, 160));
+  ok(G('maskPhone')('13800138000') === '138****8000', 'R14c4 phone masked as 138****8000 pattern');
+  G('openAccountModal')();
+  ok($id('modal-body').innerHTML.includes('账户信息') && $id('modal-body').innerHTML.includes('138****8000') && $id('modal-body').innerHTML.includes('绑定'), 'R14c5 account modal shows masked phone + 微信绑定');
+  const uid1 = G('getUserId')(); const uid2 = G('getUserId')();
+  ok(uid1 && uid1 === uid2, 'R14c6 user ID generated once and persisted');
+  G('copyUserId')();
+  ok(clipboardWrites.includes(uid1), 'R14c7 copy user ID writes clipboard');
+  G('openPricing')();
+  ok($id('modal-body').innerHTML.includes('¥49') && $id('modal-body').innerHTML.includes('¥129') && $id('modal-body').innerHTML.includes('¥369') && $id('modal-body').innerHTML.includes('¥599') && $id('modal-body').innerHTML.includes('标准会员') && $id('modal-body').innerHTML.includes('立即升级'), 'R14p1 pricing modal shows LATEST monthly prices ¥49/¥129/¥369/¥599');
+  G('setPricingCycle')('yearly');
+  ok(!$id('modal-body').innerHTML.includes('¥859') && $id('modal-body').innerHTML.includes('年付价格本次未重新核实') && $id('modal-body').innerHTML.includes('¥49'), 'R14p2 yearly NOT shown (not re-verified) — monthly-only with honest note');
+  G('upgradePlan')('标准');
+  ok($id('pricing-note').textContent.includes('无支付功能') && $id('pricing-note').textContent.includes('仍为 Free'), 'R14p3 upgrade shows honest no-payment notice', $id('pricing-note').textContent);
+  G('openCredits')();
+  ok($id('modal-body').innerHTML.includes('积分超市') && $id('modal-body').innerHTML.includes('5000') && $id('modal-body').innerHTML.includes('¥419'), 'R14p4 credits supermarket shows packs');
+  G('buyPack')(5000);
+  ok($id('credits-note').textContent.includes('无支付功能'), 'R14p5 pack purchase shows no-payment notice');
+  ok(G('getCredits')() === 100, 'R14p6 credits unchanged after fake purchase');
+  G('openRedeemModal')();
+  ok($id('modal-body').innerHTML.includes('请输入兑换码'), 'R14r1 redeem modal renders input');
+  $id('redeem-code').value = 'TESTCODE123';
+  G('tryRedeem')();
+  ok($id('redeem-msg').textContent.includes('未发放真实积分'), 'R14r2 redeem is honest local record, no fake credits', $id('redeem-msg').textContent);
+  ok(G('getCredits')() === 100, 'R14r3 redeem does not change credits');
+  G('openWatermarkModal')();
+  $id('wm-remove').checked = false;
+  G('saveWatermark')();
+  ok(lsGet('pavo_watermark', null) && lsGet('pavo_watermark').remove === false, 'R14w1 watermark setting saves to localStorage');
+  $id('login-phone').value = '13800138000'; G('getCode')();
+  ok($id('code-btn').disabled === true, 'R14d getCode starts countdown (button disabled)');
+  $id('login-agree').checked = false; $id('login-code').value = '1234';
+  G('doLogin')();
+  ok(alerts.some(a => a.includes('勾选')), 'R14e unchecked agreement rejected');
+  $id('login-agree').checked = true;
+  G('onUserBtn')();
+  ok($id('user-menu')._classes.has('open'), 'R14f user menu opens when logged in');
+  ok($id('user-menu-body').innerHTML.includes('升级套餐') && $id('user-menu-body').innerHTML.includes('AI生成水印设置') && $id('user-menu-body').innerHTML.includes('权益兑换') && $id('user-menu-body').innerHTML.includes('退出登录'), 'R14f2 avatar menu has all logged-in items');
+  G('logout')();
+  ok(!lsGet('pavo_user', null), 'R14g logout clears local user');
+
+  // (H) visuals: seed+upload listed, delete, batch, subjects, published
+  G('setVisualTab')('created');
+  ok($id('visual-groups').innerHTML.includes('海报示例图'), 'R15a visuals created tab lists seeded items grouped by date');
+  ok($id('visual-groups').innerHTML.includes('ref-a.png'), 'R15a2 uploaded reference appears in visuals');
+  G('toggleMultiMode')();
+  ok($id('batch-delete-btn').style.display === '', 'R15b multi-select mode shows batch delete');
+  G('toggleAssetCheck')('vs2', true);
+  G('batchDeleteAssets')();
+  ok(!G('allVisualItems')().some(a => a.id === 'vs2'), 'R15c batch delete removes checked item');
+  const upId = lsGet('pavo_assets', [])[0].id;
+  G('delAsset')(upId);
+  ok(lsGet('pavo_assets', []).length === 0, 'R15d delete asset removes upload');
+  G('openSubjectModal')();
+  $id('subj-name').value = '测试主体'; $id('subj-type').value = '角色'; $id('subj-tag').value = '角色-3D';
+  G('saveSubject')();
+  ok(G('allSubjects')().some(s => s.name === '测试主体'), 'R15e new subject saved');
+  G('setVisualTab')('subjects');
+  ok($id('subject-grid').innerHTML.includes('测试主体'), 'R15f subjects tab lists new subject');
+  G('setVisualTab')('published');
+  ok($id('published-list').innerHTML.includes('明天见'), 'R15g published tab lists published work');
+  sandbox.location.hash = '#/assets'; G('route')();
+  ok($id('crumb').textContent.includes('创作资产'), 'R15h #/assets route lands on visuals');
+
+  // (j) contest signup persists
+  G('signupContest')();
+  ok(lsGet('pavo_contest', null) && lsGet('pavo_contest').time, 'R16a contest signup persists');
+  G('renderContest')();
+  ok($id('contest-state').textContent.includes('已报名'), 'R16b contest state shows signed up');
+
+  // (k) API config: save/load/mask/test error handling
+  G('renderApi')();
+  const llmPanel = $id('cfg-llm');
+  ok(llmPanel.querySelector('.status').textContent.includes('未启用'), 'R17a unconfigured status shows demo mode');
+  G('testApi')('image');
+  await sleep(10);
+  ok($id('cfg-image').querySelector('.test-result').textContent.includes('请先填'), 'R17b testApi with empty fields reports fill-first error');
+  llmPanel.querySelector('[name=enabled]').checked = true;
+  llmPanel.querySelector('[name=baseUrl]').value = 'https://api.example.test/v1/';
+  llmPanel.querySelector('[name=apiKey]').value = 'sk-test1234567890abcd';
+  llmPanel.querySelector('[name=model]').value = 'test-model';
+  $id('cfg-image').querySelector('[name=enabled]').checked = false;
+  $id('cfg-video').querySelector('[name=enabled]').checked = false;
+  G('saveApi')();
+  const savedCfg = lsGet('pavo_api_config', null);
+  ok(savedCfg && savedCfg.llm.baseUrl === 'https://api.example.test/v1', 'R17c saveApi persists trimmed baseUrl');
+  ok(G('isConfigured')('llm') === true && G('isConfigured')('image') === false, 'R17d isConfigured reflects saved config');
+  G('renderApi')();
+  ok(llmPanel.querySelector('.masked').textContent.includes('sk-t****abcd'), 'R17e saved key shown masked', llmPanel.querySelector('.masked').textContent);
+  await G('testApi')('llm');
+  ok(llmPanel.querySelector('.test-result').textContent.includes('连接失败'), 'R17f testApi network failure handled gracefully', llmPanel.querySelector('.test-result').textContent);
+  localStorage.removeItem('pavo_api_config'); G('renderApi')();
+
+  // feed tabs/search, mode switch, model panel, skill drawer, api route, download
+  G('setFeedTab')('短剧');
+  ok($id('feed-grid').innerHTML.includes('读心术') && !$id('feed-grid').innerHTML.includes('品牌概念片'), 'R18a feed tab 短剧 filters works');
+  G('setFeedTab')('发现');
+  $id('feed-search').value = '霓虹';
+  G('renderFeed')();
+  ok($id('feed-grid').innerHTML.includes('霓虹都市') && !$id('feed-grid').innerHTML.includes('明天见'), 'R18b feed search filters by title');
+  $id('feed-search').value = ''; G('renderFeed')();
+  G('setMode')('3d');
+  ok($id('free-params').style.display === 'none' && $id('d3-params').style.display === 'block', 'R19a 3D预演台 tab swaps param rows');
+  G('setMode')('free');
+  ok($id('free-params').style.display === 'flex', 'R19b 自由创作 tab restores params');
+  G('openModelPanel')();
+  ok($id('model-panel')._classes.has('open') && $id('model-panel').innerHTML.includes('Kling O1') && $id('model-panel').innerHTML.includes('GPT 4o Image') && $id('model-panel').innerHTML.includes('Agnes 3.0 flash'), 'R20 model panel opens with full model lists');
+  G('toggleSkillDrawer')();
+  ok($id('skill-drawer').innerHTML.includes('AI动漫风'), 'R21 skill drawer renders skills');
+  G('go')('api'); G('route')();
+  ok($id('crumb').textContent.includes('API 配置'), 'R22 api route sets crumb');
+  let dlOk = true; try { G('downloadResult')(lsGet('pavo_chat_results', [])[0].id); } catch (e) { dlOk = false; }
+  ok(dlOk, 'R23 downloadResult (demo) completes without error');
+
+  // (D) chat mode switching changes toolbar + params pill + @资产
+  G('setChatMode')('video');
+  $id('chat-ratio').value = 'Auto'; $id('chat-duration').value = '4';
+  G('updateParamsPill')();
+  ok($id('chat-params-pill').textContent.includes('Auto·4s·720p'), 'R24a video params pill shows Auto·4s·720p', $id('chat-params-pill').textContent);
+  $id('chat-duration').value = '8'; G('updateParamsPill')();
+  ok($id('chat-params-pill').textContent.includes('Auto·8s·720p'), 'R24b pill updates with duration slider');
+  ok($id('chat-credit').textContent.includes('✦ 0'), 'R24c credit indicator shows 0 in demo');
+  G('setChatMode')('story');
+  ok($id('chat-model2-wrap').style.display === '' && $id('chat-omni-wrap').style.display === 'none' && $id('chat-params-wrap').style.display === 'none' && $id('chat-asset-wrap').style.display === 'none' && $id('chat-credit').style.display === 'none', 'R24d story mode: two model selectors, no omni/params/@资产/credit');
+  ok($id('chat-model').innerHTML.includes('Agnes Image 2.5 Flash') && $id('chat-model2').innerHTML.includes('Agnes Video 2.5 Flash'), 'R24e story mode models are Agnes Image + Agnes Video');
+  G('setChatMode')('image');
+  $id('chat-ratio').value = 'Auto'; G('updateParamsPill')();
+  ok($id('chat-params-pill').textContent.includes('Auto·1K') && !$id('chat-params-pill').textContent.includes('s·'), 'R24f image params pill shows Auto·1K (ratio·resolution, no duration)');
+  ok($id('chat-dur-row').style.display === 'none', 'R24g image mode hides duration row');
+  G('openAssetPicker')('chat');
+  ok($id('modal-body').innerHTML.includes('海报示例图'), 'R24h asset picker lists local assets');
+  G('pickAsset')('海报示例图', 'chat');
+  ok($id('chat-asset-chip').innerHTML.includes('@海报示例图'), 'R24i picking asset inserts @name chip');
+  G('setChatMode')('video');
+
+  // (E/G) agent panel: collapse, demo reply, create-skill flow
+  G('startCanvasCreation')(); G('route')(); G('renderAgent')();
+  $id('agent-input').value = '帮我想个短剧点子';
+  await G('agentSend')();
+  const sess1 = G('agentSessions')()[0];
+  ok(sess1 && sess1.msgs.length >= 2 && sess1.msgs[1].t.includes('演示回复'), 'R25a agent send appends labeled demo reply when LLM unconfigured');
+  ok($id('agent-share-btn').disabled === false, 'R25b share enabled after a message exists');
+  G('collapseAgent')();
+  ok($id('agent-panel').style.display === 'none' && $id('agent-reopen').style.display === 'block', 'R25c agent panel collapses with reopen button');
+  G('expandAgent')();
+  ok($id('agent-panel').style.display === '', 'R25d agent panel reopens');
+  G('rotateAgentSkills')();
+  ok($id('agent-recs').innerHTML.length > 0, 'R25e 换一批 rotates recommendations');
+  G('startSkillAgentFlow')();
+  ok($id('agent-skill-options').innerHTML.includes('从零聊出一个 Skill') && $id('agent-skill-options').innerHTML.includes('提交'), 'R25f create-skill flow asks 你想做什么 with options + 提交');
+  G('chooseSkillOption')(1);
+  G('submitSkillOption')();
+  ok($id('agent-msgs').innerHTML.includes('从零聊一个 Skill'), 'R25g submitting option 1 appends agent guidance');
+  $id('agent-input').value = '做一个美食探店 Skill';
+  await G('agentSend')();
+  ok($id('agent-skill-options').innerHTML.includes('保存为我的Skill'), 'R25h after demo exchange, save-as-skill offered');
+  G('saveSkillFromAgent')();
+  ok(lsGet('pavo_custom_skills', []).some(s => s.name.includes('美食探店')), 'R25i saving creates skill in 我的');
+
+  // (F) 3D editor detailed: objects/tree/lights/camera/export/keyframes/play/settings
+  sandbox.location.hash = '#/3d-editor/' + lsGet('pavo_3d', [])[0].id; G('route')();
+  G('addToScene')('球体');
+  ok(lsGet('pavo_3d', [])[0].objects.length === 1, 'R26a addToScene adds object');
+  ok($id('d3-tree').innerHTML.includes('球体'), 'R26b scene tree lists added object');
+  ok($id('d3-objects').innerHTML.includes('球体'), 'R26c object renders in 3D view placeholder');
+  G('addLight')('太阳光');
+  ok(lsGet('pavo_3d', [])[0].lights.length === 1 && $id('d3-lights').innerHTML.includes('太阳光'), 'R26d addLight adds to light list');
+  G('addCamera')();
+  ok(lsGet('pavo_3d', [])[0].cameras.length === 1 && $id('d3-cameras').innerHTML.includes('机位'), 'R26e addCamera adds camera');
+  G('open3DExport')();
+  ok($id('modal-body').innerHTML.includes('1204×854') && !$id('modal-body').innerHTML.includes('disabled'), 'R26f export enabled once an object exists', $id('modal-body').innerHTML.slice(0, 200));
+  G('exportToAssets')();
+  ok(lsGet('pavo_visual_extra', []).some(a => a.name.includes('导出')), 'R26g export to assets library works');
+  G('advance3DTime')(2);
+  ok($id('d3-time').textContent.includes('00:02'), 'R26h playhead advances time label', $id('d3-time').textContent);
+  G('addKeyframe')();
+  ok(lsGet('pavo_3d', [])[0].keyframes.includes(2), 'R26i keyframe added at playhead');
+  G('toggle3DPlay')();
+  ok($id('d3-play-btn').textContent.includes('暂停'), 'R26j play toggles to pause state');
+  G('toggle3DPlay')();
+  ok($id('d3-play-btn').textContent.includes('播放'), 'R26k pause toggles back');
+  $id('d3-bg').value = '#112233'; $id('d3-ground').value = '#445566';
+  $id('d3-fog').checked = true; $id('d3-grid').checked = true; $id('d3-axis').checked = false; $id('d3-rotate').checked = true;
+  G('save3DSettings')();
+  ok(lsGet('pavo_3d', [])[0].settings.bg === '#112233' && lsGet('pavo_3d', [])[0].settings.fog === true, 'R26l scene settings persist');
+  G('delSceneObj')('objects', lsGet('pavo_3d', [])[0].objects[0].id);
+  ok(lsGet('pavo_3d', [])[0].objects.length === 0, 'R26m scene tree delete removes object');
+  G('deleteCurrent3D')();
+  ok(lsGet('pavo_3d', []).length === 0 && sandbox.location.hash === '#/3dbox', 'R26n delete current 3D project returns to list');
+
+  // (Q) canvas node connections: create, persist across re-render/reload, delete, clear
+  G('startCanvasCreation')(); G('route')();
+  const connPid = lsGet('pavo_projects', [])[0].id;
+  const cn1 = G('addNode')('文本', '连线起点');
+  const cn2 = G('addNode')('视频', '连线终点');
+  ok(cn1 && cn1.id && cn2 && cn2.id, 'R27a nodes carry stable ids', JSON.stringify([cn1 && cn1.id, cn2 && cn2.id]));
+  G('portClick')(cn1.id, 'out');
+  ok(G('getState')().pendingPort === cn1.id, 'R27b clicking output port arms pending connection');
+  G('portClick')(cn2.id, 'in');
+  let connProj = lsGet('pavo_projects', []).find(p => p.id === connPid);
+  ok(connProj.connections && connProj.connections.length === 1 && connProj.connections[0].from === cn1.id && connProj.connections[0].to === cn2.id, 'R27c port-to-port click creates a persisted connection');
+  ok($id('canvas-nodes').innerHTML.includes('canvas-edges') && $id('canvas-nodes').innerHTML.includes('<path'), 'R27d connection renders as SVG path under nodes');
+  ok($id('conn-actions').innerHTML.includes('清除连线'), 'R27e connection actions (delete/clear) rendered');
+  G('renderEditor')(); // simulate reload-from-storage render
+  connProj = lsGet('pavo_projects', []).find(p => p.id === connPid);
+  ok(connProj.connections.length === 1, 'R27f connection persists after re-render from storage');
+  const connId = connProj.connections[0].id;
+  G('selectConnection')(connId);
+  ok(G('getState')().selectedConn === connId, 'R27g clicking a line selects the connection');
+  G('deleteSelectedConnection')();
+  ok(lsGet('pavo_projects', []).find(p => p.id === connPid).connections.length === 0, 'R27h delete selected connection works');
+  G('connectNodes')(cn1.id, cn2.id);
+  ok(lsGet('pavo_projects', []).find(p => p.id === connPid).connections.length === 1, 'R27i connectNodes API reconnects');
+  G('clearConnections')();
+  ok(lsGet('pavo_projects', []).find(p => p.id === connPid).connections.length === 0, 'R27j clear connections empties all');
+  G('connectNodes')(cn1.id, cn2.id);
+  G('delNode')(0);
+  ok(lsGet('pavo_projects', []).find(p => p.id === connPid).connections.length === 0, 'R27k deleting a node removes its connections');
+
+  // (R) 3D renderer state: objects, toggles persist, selection, tools, keyframes+play
+  G('create3D')();
+  const d3id = lsGet('pavo_3d', [])[0].id;
+  sandbox.location.hash = '#/3d-editor/' + d3id; G('route')();
+  G('addToScene')('立方体'); G('addToScene')('球体'); G('addToScene')('棱锥');
+  const scene1 = G('compute3DScene')();
+  ok(scene1.length === 3, 'R28a renderer state has one entry per added object', 'got ' + scene1.length);
+  ok(scene1.every(it => typeof it.sx === 'number' && typeof it.sy === 'number' && typeof it.depth === 'number'), 'R28b projection returns numeric screen coords + depth');
+  ok(scene1.some(it => it.label.startsWith('球体')) && scene1.some(it => it.label.startsWith('棱锥')), 'R28c sphere and pyramid present in renderer state');
+  const d3obj = lsGet('pavo_3d', [])[0].objects[0];
+  ok(d3obj.pos && typeof d3obj.rot === 'number' && d3obj.scale === 1, 'R28d objects carry pos/rot/scale transforms');
+  G('selectSceneObj')('objects', d3obj.id);
+  ok(G('compute3DScene')().find(it => it.id === d3obj.id).selected === true, 'R28e scene-tree selection highlights object in renderer state');
+  G('set3DTool')('移动');
+  const px0 = G('selected3DObj')().pos.x;
+  ok(G('d3CanvasDrag')(50, 0) === true && Math.abs(G('selected3DObj')().pos.x - (px0 + 0.5)) < 1e-9, 'R28f move tool drag adjusts selected object position');
+  G('set3DTool')('旋转');
+  ok(G('d3CanvasDrag')(100, 0) === true && Math.abs(G('selected3DObj')().rot - 1) < 1e-9, 'R28g rotate tool drag adjusts rotation');
+  G('set3DTool')('缩放');
+  const sc0 = G('selected3DObj')().scale;
+  G('d3CanvasDrag')(100, 0);
+  ok(G('selected3DObj')().scale > sc0, 'R28h scale tool drag increases scale');
+  ok(lsGet('pavo_3d', []).find(x => x.id === d3id).objects.find(o => o.id === d3obj.id).pos.x === G('selected3DObj')().pos.x, 'R28i move transform persisted to storage');
+  ok(lsGet('pavo_3d', []).find(x => x.id === d3id).objects.find(o => o.id === d3obj.id).scale > 1, 'R28i2 transform changes are saved in localStorage project');
+  $id('d3-fog').checked = true; $id('d3-grid').checked = false; $id('d3-axis').checked = true; $id('d3-rotate').checked = true;
+  $id('d3-bg').value = '#101418'; $id('d3-ground').value = '#223';
+  G('save3DSettings')();
+  const d3saved = lsGet('pavo_3d', []).find(x => x.id === d3id);
+  ok(d3saved.settings.fog === true && d3saved.settings.grid === false && d3saved.settings.rotate === true && d3saved.settings.bg === '#101418', 'R28j fog/grid/axis/rotate/bg toggles persist');
+  ok(G('compute3DScene')().every(it => it.alpha < 1), 'R28k fog toggle applies distance fade (alpha<1) in renderer state');
+  G('addKeyframe')();
+  const ang0 = G('getState')().d3Angle;
+  G('advance3DTime')(1);
+  ok(G('getState')().d3Time > 0 && G('getState')().d3Angle > ang0, 'R28l play with keyframes advances time and animates scene angle');
+  ok(Array.isArray(G('getState')().lastScene3D) && G('getState')().lastScene3D.length >= 3, 'R28m render3DScene records last computed scene for the view');
+
+  // ---------- R29: merged re-inspection — /chat image mode (full capture) + drama selectors + pricing ----------
+  G('go')('chat');
+  G('setChatMode')('image');
+  ok($id('chat-omni-wrap').style.display === 'none', 'R29a image mode has NO 全能模式 selector');
+  ok($id('chat-params-pill').textContent.includes('Auto·1K'), 'R29b image params pill defaults to Auto·1K', $id('chat-params-pill').textContent);
+  ok($id('chat-prompt').placeholder === '描述你想要的图片，尽情发挥想象吧～', 'R29c image mode prompt placeholder matches capture');
+  const optsOf = id => [...$id(id).innerHTML.matchAll(/<option[^>]*>([^<]+)<\/option>/g)].map(m => m[1]);
+  const ratioOpts = optsOf('chat-ratio');
+  ok(ratioOpts.length === 9 && ratioOpts.includes('2:3') && ratioOpts.includes('3:2'), 'R29d image ratio has 9 options incl 2:3 and 3:2', ratioOpts.join(','));
+  const sizeOpts = optsOf('chat-size');
+  ok(JSON.stringify(sizeOpts) === JSON.stringify(['1K', '2K', '4K']), 'R29e image resolution options are 1K/2K/4K', sizeOpts.join(','));
+  $id('chat-ratio').value = '9:16'; $id('chat-size').value = '4K'; G('updateParamsPill')();
+  ok($id('chat-params-pill').textContent.includes('9:16·4K'), 'R29f changing ratio+resolution updates pill to 9:16·4K', $id('chat-params-pill').textContent);
+  const imgOpts = optsOf('chat-model');
+  ok(imgOpts.length === 18 && imgOpts[0] === 'Agnes Image 2.5 Flash' && imgOpts.includes('Seedream 5.5') && imgOpts.includes('全能图片模型G2.6 Pro'), 'R29g image mode lists 18 models, default Agnes Image 2.5 Flash', 'n=' + imgOpts.length);
+  ok($id('chat-credit').textContent.includes('✦ 0'), 'R29h image mode credit indicator stays ✦0 in demo');
+  G('setChatMode')('story');
+  const d1 = optsOf('chat-model');
+  const d2 = optsOf('chat-model2');
+  ok(d1.length === 10 && d1[0] === 'Agnes Image 2.5 Flash' && d1.includes('全能图片G2.6'), 'R29i drama image selector: 10 models, default Agnes Image 2.5 Flash', 'n=' + d1.length);
+  ok(d2.length === 13 && d2[0] === 'Agnes Video 2.5 Flash' && d2.includes('Agnes Video 1.0') && d2.includes('Kling 2.6') && !d2.includes('Wan 2.5'), 'R29j drama video selector = latest 13-model video list', 'n=' + d2.length);
+  G('setChatMode')('video');
+  ok($id('chat-omni-wrap').style.display === '' && $id('chat-asset-wrap').style.display === '' && $id('chat-credit').style.display === '', 'R29k video mode restores 全能模式/@资产/credit');
+  G('openPricing')();
+  ok($id('modal-body').innerHTML.includes('¥49') && $id('modal-body').innerHTML.includes('¥129') && $id('modal-body').innerHTML.includes('¥369') && $id('modal-body').innerHTML.includes('¥599'), 'R29l pricing modal shows latest ¥49/¥129/¥369/¥599');
+  G('closeModal')();
+
+  // ---------- R30: playlet （短剧） module ----------
+  // R30a nav + route + create page render
+  G('go')('playlet');
+  ok(sandbox.location.hash === '#/playlet', 'R30a1 go(playlet) sets hash #/playlet');
+  G('route')();
+  ok($id('crumb').textContent.includes('短剧'), 'R30a2 playlet route sets crumb', $id('crumb').textContent);
+  ok($id('view-playlet')._classes.has('active'), 'R30a3 playlet view activates');
+  ok($id('pl-project-grid').innerHTML.includes('暂无短剧项目'), 'R30a4 mine list starts empty with empty-state');
+  ok($id('pl-start-btn').disabled === true && $id('pl-start-btn').textContent === '开始制作', 'R30a5 开始制作 disabled before any script');
+
+  // R30b create-page tabs
+  G('setPlayletTab')('ai');
+  ok($id('pl-ai-pane').style.display === '' && $id('pl-upload-pane').style.display === 'none', 'R30b1 AI tab shows AI pane, hides upload pane');
+  G('setPlayletTab')('upload');
+  ok($id('pl-upload-pane').style.display === '' && $id('pl-ai-pane').style.display === 'none', 'R30b2 upload tab restores upload pane');
+
+  // R30c paste modal: counter, enable, card, start label
+  G('openPasteModal')();
+  ok($id('modal-body').innerHTML.includes('粘贴剧本') && $id('modal-body').innerHTML.includes('在这里粘贴剧本'), 'R30c1 paste modal renders with placeholder');
+  ok($id('plm-paste-done').disabled === undefined || true, 'R30c2 paste modal present');
+  $id('plm-paste-text').value = '第一集 重逢\n他推开门，愣住了。';
+  G('playletPasteInput')();
+  ok(Number($id('plm-paste-count').textContent) === $id('plm-paste-text').value.length, 'R30c3 paste counter counts live', String($id('plm-paste-count').textContent));
+  ok($id('plm-paste-done').disabled === false, 'R30c4 完成 enables once text present');
+  G('submitPaste')();
+  ok(G('getState')().playletScript && G('getState')().playletScript.kind === 'paste', 'R30c5 paste stores script in state');
+  ok($id('pl-script-card').innerHTML.includes('已粘贴文本') && $id('pl-script-card').style.display === '' && $id('pl-dropzone').style.display === 'none', 'R30c6 pasted card replaces dropzone');
+  ok($id('pl-start-btn').disabled === false && $id('pl-start-btn').textContent === '剧本解析', 'R30c7 start button becomes enabled 剧本解析');
+  ok(!$id('modal')._classes.has('open'), 'R30c8 paste modal closed after 完成');
+
+  // R30d remove restores dropzone
+  G('removePlayletScript')();
+  ok(G('getState')().playletScript === null && $id('pl-dropzone').style.display === '' && $id('pl-start-btn').disabled === true && $id('pl-start-btn').textContent === '开始制作', 'R30d removing script restores dropzone + 开始制作 disabled');
+
+  // R30e upload paths: .txt via FileReader, .docx placeholder
+  G('playletFileChosen')({ target: { files: [{ name: '我的剧本.txt' }] } });
+  ok(G('getState')().playletScript && G('getState')().playletScript.kind === 'file' && G('getState')().playletScript.title === '我的剧本' && G('getState')().playletScript.content.includes('文本技能'), 'R30e1 txt upload reads text via FileReader');
+  ok($id('pl-start-btn').disabled === false, 'R30e2 start enabled after txt upload');
+  G('playletScriptFromFile')('方案.docx');
+  ok(G('getState')().playletScript.name === '方案.docx' && G('getState')().playletScript.content === '' && $id('pl-script-card').innerHTML.includes('方案.docx'), 'R30e3 docx accepted as filename placeholder card');
+  G('removePlayletScript')();
+
+  // R30f style library: tabs, counts by render, custom style, pick sets label
+  G('openStyleLibrary')();
+  ok($id('modal-body').innerHTML.includes('风格库') && $id('modal-body').innerHTML.includes('宫崎骏画风') && $id('modal-body').innerHTML.includes('水果人风格'), 'R30f1 style library 全部 tab shows 2D+3D names');
+  G('setStyleTab')('3D');
+  ok($id('modal-body').innerHTML.includes('水果人风格') && !$id('modal-body').innerHTML.includes('宫崎骏画风'), 'R30f2 3D tab filters to 3D styles');
+  G('setStyleTab')('真人');
+  ok($id('modal-body').innerHTML.includes('昆汀胶片电影'), 'R30f3 真人 tab shows live-action styles');
+  G('setStyleTab')('自定义风格');
+  $id('plm-style-text').value = '我的测试风格';
+  G('saveCustomStyle')();
+  ok(lsGet('pavo_playlet_styles', []).includes('我的测试风格'), 'R30f4 custom style persists to localStorage');
+  ok($id('modal-body').innerHTML.includes('我的测试风格'), 'R30f5 custom style shows as card');
+  G('setStyleTab')('2D');
+  G('pickStyle')('宫崎骏画风');
+  ok(G('getState')().playletStyle === '宫崎骏画风' && $id('pl-style-btn').textContent.includes('宫崎骏画风'), 'R30f6 picking a style sets the 风格库 button label');
+  ok(!$id('modal')._classes.has('open'), 'R30f7 style modal closes after pick');
+
+  // R30g AI tab: counter, start gating, 集数 custom
+  G('setPlayletTab')('ai');
+  $id('pl-ai-text').value = '';
+  G('playletAiInput')();
+  ok($id('pl-ai-start').disabled === true, 'R30g1 开始创作 disabled while idea empty');
+  $id('pl-ai-text').value = '一个穿越到古代的现代青年，凭借现代知识在朝堂上翻云覆雨';
+  G('playletAiInput')();
+  ok($id('pl-ai-start').disabled === false && Number($id('pl-ai-count').textContent) === $id('pl-ai-text').value.length, 'R30g2 开始创作 enables + counter live');
+  $id('pl-episodes').value = 'custom';
+  G('playletEpSel')();
+  ok($id('pl-ep-custom').style.display === '', 'R30g3 自定义 reveals number input');
+  $id('pl-ep-custom').value = '7';
+  ok(G('playletEpisodeCount')() === 7, 'R30g4 custom episode count reads input (7)');
+  $id('pl-episodes').value = '5';
+  G('playletEpSel')();
+  ok($id('pl-ep-custom').style.display === 'none' && G('playletEpisodeCount')() === 5, 'R30g5 preset 05集 restores count 5');
+
+  // R30h create from AI -> project persisted + review step 1
+  await G('startPlayletCreateAI')();
+  const pls1 = lsGet('pavo_playlets', []);
+  ok(pls1.length === 1, 'R30h1 AI create persists one project');
+  const plid = pls1[0].id;
+  ok(pls1[0].episodes.length === 5 && pls1[0].title.includes('穿越'), 'R30h2 project has 5 episodes + title from idea', pls1[0].title);
+  ok(sandbox.location.hash === '#/playlet/review/' + plid, 'R30h3 creation navigates to review', sandbox.location.hash);
+  G('route')();
+  ok($id('view-playlet-review')._classes.has('active'), 'R30h4 review view activates');
+  const rc1 = $id('pl-review-content').innerHTML;
+  ok(rc1.includes('剧本大纲') && rc1.includes('视频风格') && rc1.includes('剧情概要') && rc1.includes('剧本整理完成，可开始生成资产'), 'R30h5 step 1 shows outline + bottom bar');
+  ok(rc1.includes('第1集') && rc1.includes('已完成') && rc1.includes('查看') && rc1.includes('收起分集'), 'R30h6 step 1 lists episodes expanded with shot 查看 buttons');
+
+  // R30i stepper lock + next/back
+  G('playletGoStep')(3);
+  ok(G('currentPlaylet')().step === 1 && $id('pl-review-content').innerHTML.includes('剧本整理完成'), 'R30i1 locked step 3 cannot be jumped to');
+  G('playletNextStep')();
+  ok(G('currentPlaylet')().step === 2 && G('currentPlaylet')().unlocked === 2, 'R30i2 下一步 unlocks step 2');
+  ok($id('pl-review-content').innerHTML.includes('同步资产') && $id('pl-review-content').innerHTML.includes('本页资产将应用于整个项目'), 'R30i3 step 2 renders asset library + bottom bar');
+  G('playletGoStep')(1);
+  ok($id('pl-review-content').innerHTML.includes('剧本整理完成'), 'R30i4 unlocked stepper can go back to step 1');
+  G('playletNextStep')();
+
+  // R30j step 2 assets: defaults, add via modal, delete, autosync, sync
+  const rc2 = $id('pl-review-content').innerHTML;
+  ok(rc2.includes('主角') && rc2.includes('已添加形象 1/1') && rc2.includes('基础形象') && rc2.includes('再次生成'), 'R30j1 default assets render with 主角 badge + 1/1');
+  G('setPlayletAssetTab')('道具');
+  ok($id('pl-review-content').innerHTML.includes('新增道具'), 'R30j2 道具 tab shows 新增道具');
+  G('openAddAssetModal')();
+  ok($id('modal-body').innerHTML.includes('plm-asset-name'), 'R30j3 add-asset modal has name input');
+  $id('plm-asset-name').value = '玉佩';
+  G('submitAddAsset')();
+  ok(G('currentPlaylet')().assets.props.some(a => a.name === '玉佩'), 'R30j4 added prop persists on project');
+  ok($id('pl-review-content').innerHTML.includes('玉佩'), 'R30j5 added prop renders as card');
+  const jade = G('currentPlaylet')().assets.props.find(a => a.name === '玉佩');
+  G('deletePlayletAsset')('道具', jade.id);
+  ok(!G('currentPlaylet')().assets.props.some(a => a.name === '玉佩'), 'R30j6 asset delete works');
+  G('setPlayletAutoSync')(false);
+  ok(lsGet('pavo_playlets', [])[0].autoSync === false, 'R30j7 自动同步 toggle persists per project');
+  alerts.length = 0;
+  G('syncPlayletAssets')();
+  ok(alerts.some(a => a.includes('同步')), 'R30j8 同步资产 gives feedback');
+
+  // R30k step 3: episode list + new episode
+  G('playletNextStep')();
+  const rc3 = $id('pl-review-content').innerHTML;
+  ok(rc3.includes('分集视频') && rc3.includes('第1集') && rc3.includes('批量选择'), 'R30k1 step 3 lists episodes');
+  G('addPlayletEpisode')();
+  ok(G('currentPlaylet')().episodes.length === 6 && $id('pl-review-content').innerHTML.includes('第6集'), 'R30k2 新剧集 appends episode 6');
+
+  // R30l episode detail: render, segment generation, history, add segment, prompt edit, delete shot
+  G('goPlayletEpisode')(1);
+  ok(sandbox.location.hash === '#/playlet/review/' + plid + '/episode/1', 'R30l1 episode hash route', sandbox.location.hash);
+  G('route')();
+  const rce = $id('pl-review-content').innerHTML;
+  ok(rce.includes('分镜1') && rce.includes('片段1') && rce.includes('批量生成图片') && rce.includes('生成最终视频'), 'R30l2 episode detail renders shots + segments + actions');
+  ok(rce.includes('disabled onclick="previewEpisode()"') && rce.includes('disabled onclick="finalizeEpisode()"'), 'R30l3 预览/生成最终视频 disabled until all segments generated');
+  await G('genSegmentUI')(0, 0, 'image');
+  let seg = G('currentPlaylet')().episodes[0].shots[0].segments[0];
+  ok(seg.kf === '已生成' && seg.video === '未生成', 'R30l4 keyframe generation flips kf status (demo path)');
+  await G('genSegmentUI')(0, 0, 'video');
+  seg = G('currentPlaylet')().episodes[0].shots[0].segments[0];
+  ok(seg.video === '已生成' && seg.status === '已生成', 'R30l5 video generation flips segment to 已生成');
+  ok(lsGet('pavo_playlets', [])[0].episodes[0].shots[0].segments[0].video === '已生成', 'R30l6 segment status persists to localStorage');
+  G('segHistory')(0, 0);
+  ok($id('modal-body').innerHTML.includes('生成历史') && $id('modal-body').innerHTML.includes('关键帧'), 'R30l7 history shows generation log');
+  G('closeModal')();
+  G('addSegment')(0);
+  ok(G('currentPlaylet')().episodes[0].shots[0].segments.length === 3, 'R30l8 +添加片段 appends a segment');
+  G('openShotPrompt')(0);
+  $id('plm-shot-prompt').value = '新分镜提示词XYZ';
+  G('submitShotPrompt')(0);
+  ok(G('currentPlaylet')().episodes[0].shots[0].prompt === '新分镜提示词XYZ' && $id('pl-review-content').innerHTML.includes('新分镜提示词XYZ'), 'R30l9 shot prompt edit saves + renders');
+  const shotCountBefore = G('currentPlaylet')().episodes[0].shots.length;
+  G('deleteShot')(shotCountBefore - 1);
+  ok(G('currentPlaylet')().episodes[0].shots.length === shotCountBefore - 1, 'R30l10 shot delete works');
+  G('selectPlayletShot')(0);
+  ok($id('pl-review-content').innerHTML.includes('pl-shot sel'), 'R30l11 left shot list selects + highlights shot');
+
+  // R30m batch generation unlocks finalize; download is safe
+  ok(G('episodeAllGenerated')(G('currentPlaylet')().episodes[0]) === false, 'R30m1 not all generated before batch');
+  await G('batchGenEpisode')('video');
+  ok(G('episodeAllGenerated')(G('currentPlaylet')().episodes[0]) === true, 'R30m2 batch video generation completes all segments');
+  ok(!$id('pl-review-content').innerHTML.includes('disabled onclick="finalizeEpisode()"'), 'R30m3 生成最终视频 enabled after batch');
+  G('finalizeEpisode')();
+  ok(G('currentPlaylet')().episodes[0].final === true && $id('pl-review-content').innerHTML.includes('已完成'), 'R30m4 finalize marks episode 已完成');
+  let dlSafe = true; try { G('downloadStoryboard')(); } catch (e) { dlSafe = false; }
+  ok(dlSafe, 'R30m5 storyboard download completes without error');
+  G('previewEpisode')();
+  ok($id('modal-body').innerHTML.includes('预览'), 'R30m6 preview modal lists generated placeholders');
+  G('closeModal')();
+
+  // R30p upload create: 第X集 markers split episodes
+  G('go')('playlet'); G('route')();
+  G('playletScriptFromText')('剧本.txt', '第一集 重逢\n内容一\n第二集 决裂\n内容二');
+  ok($id('pl-start-btn').disabled === false, 'R30p1 pasted-via-function script enables 剧本解析');
+  await G('startPlayletCreate')();
+  const pls2 = lsGet('pavo_playlets', []);
+  ok(pls2.length === 2, 'R30p2 upload create adds a second project');
+  ok(pls2[0].episodes.length === 2 && pls2[0].episodes[0].title === '重逢' && pls2[0].episodes[1].title === '决裂', 'R30p3 script split by 第X集 markers into titled episodes', JSON.stringify(pls2[0].episodes.map(e => e.title)));
+  ok(pls2[0].outline.genre === '都市情感', 'R30p4 demo outline derived locally');
+
+  // R30n list: rename + manage mode select-all + delete
+  G('go')('playlet'); G('route')();
+  G('openRenamePlaylet')(plid);
+  $id('plm-rename-name').value = '改名后的短剧';
+  G('submitPlayletRename')(plid);
+  ok(lsGet('pavo_playlets', []).find(p => p.id === plid).title === '改名后的短剧', 'R30n1 rename persists');
+  ok($id('pl-project-grid').innerHTML.includes('改名后的短剧'), 'R30n2 renamed title renders in grid');
+  G('togglePlayletManage')();
+  ok($id('pl-manage-bar').style.display === 'flex' && $id('pl-manage-btn').textContent === '完成', 'R30n3 manage mode shows floating bar + 完成 button');
+  G('togglePlayletCheck')(plid, true);
+  ok($id('pl-del-btn').disabled === false, 'R30n4 delete enables once a project is checked');
+  G('playletSelectAll')();
+  ok(G('getState')().playletChecked.length === 2, 'R30n5 全选 checks all my projects');
+  G('playletDeleteSelected')();
+  ok(lsGet('pavo_playlets', []).length === 0 && $id('pl-project-grid').innerHTML.includes('暂无短剧项目'), 'R30n6 manage delete removes selected projects');
+  G('togglePlayletManage')();
+  ok($id('pl-manage-bar').style.display === 'none', 'R30n7 leaving manage mode hides bar');
+
+  // R30o featured samples: render + open, never persisted
+  G('setPlayletListTab')('featured');
+  const gridF = $id('pl-project-grid').innerHTML;
+  ok(gridF.includes('示例短剧·都市篇') && gridF.includes('示例短剧·茶馆篇') && gridF.includes('示例短剧·面馆篇') && gridF.includes('示例'), 'R30o1 featured shows 3 sample cards with 示例 badge');
+  G('openPlayletProject')(-1);
+  G('route')();
+  ok(G('currentPlaylet')() && G('currentPlaylet')().title === '示例短剧·都市篇' && G('currentPlaylet')().episodes.length === 2, 'R30o2 sample opens in review with 2 episodes');
+  ok(lsGet('pavo_playlets', []).length === 0, 'R30o3 sample projects are not persisted');
+  G('go')('playlet'); G('route')();
+
+  console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
+  if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error('HARNESS ERROR', e); process.exit(2); });

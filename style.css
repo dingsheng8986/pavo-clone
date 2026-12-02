@@ -91,3 +91,32 @@ span:has(> .inmenu){position:relative}
 .kf{position:absolute;top:2px;width:10px;height:12px;background:#00E5A0;border-radius:3px;transform:translateX(-50%)}
 @media(max-width:1100px){.editor-layout{grid-template-columns:1fr}.d3-layout{grid-template-columns:1fr}}
 
+
+/* --- V6 additions: playlet （短剧） module --- */
+.pl-drop{border:2px dashed #444;border-radius:16px;padding:34px 18px;text-align:center;background:#141414;transition:border-color .15s,background .15s}
+.pl-drop.over{border-color:#00E5A0;background:#12312a}
+.pl-grid{grid-template-columns:repeat(4,1fr)}
+@media(max-width:1100px){.pl-grid{grid-template-columns:repeat(2,1fr)}}
+.pl-managebar{position:sticky;bottom:12px;background:#1c1c1c;border:1px solid #333;border-radius:12px;padding:10px 14px;justify-content:space-between;align-items:center;margin-top:14px;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.pl-stepper{display:flex;gap:8px;margin:14px 0}
+.pl-step{flex:1;text-align:center;padding:10px;border-radius:10px;background:#1a1a1a;border:1px solid #333;color:#999;cursor:pointer}
+.pl-step.active{background:#00E5A0;color:#000;font-weight:700;border-color:#00E5A0}
+.pl-step.done{color:#eee;border-color:#00E5A055}
+.pl-step.locked{opacity:.45;cursor:not-allowed}
+.pl-bottombar{position:sticky;bottom:12px;background:#14362a;border:1px solid #00E5A055;border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;margin-top:16px;z-index:5}
+.tag-ok{background:#14532d;color:#86efac}
+.tag-run{background:#713f12;color:#fcd34d}
+.tag-none{background:#333;color:#bbb}
+.pl-shot{border:1px solid #2c2c2c;border-radius:12px;padding:12px;margin:10px 0;background:#161616}
+.pl-shot.sel{border-color:#00E5A0}
+.pl-seg{display:flex;gap:10px;align-items:center;border-top:1px solid #262626;padding:8px 0;flex-wrap:wrap}
+.pl-seg .seg-thumb{width:64px;height:40px;border-radius:8px;flex:0 0 64px}
+.pl-style{cursor:pointer;text-align:center}
+.pl-style:hover .cover{outline:2px solid #00E5A0}
+.pl-stylegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px;max-height:46vh;overflow:auto}
+.ep-layout{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:start;margin-top:12px}
+.ep-thumbs button{display:block;width:100%;text-align:left;margin:0 0 6px}
+.ep-thumbs button.sel{background:#00E5A0;color:#000}
+.pl-epcard{cursor:pointer}
+.pl-check{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.65);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;margin:0}
+.pl-check input{width:18px;height:18px}
