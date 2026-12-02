@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pavo Clone — AI视频生成工具（复刻版）</title><link rel="stylesheet" href="style.css"></head>
+<body><div class="layout">
+<nav class="side">
+  <button class="logo" onclick="go('home')">P</button>
+  <button data-nav="home" class="active" title="灵感 Inspiration / 首页" onclick="go('home')">🏠</button>
+  <button data-nav="skills" title="Skill广场 Storyboard" onclick="go('skills')">🎬</button>
+  <button data-nav="visuals" title="创作资产 Assets" onclick="go('visuals')">🗂</button>
+  <button data-nav="canvas" title="我的项目 Project / 画布" onclick="go('canvas')">🎞</button>
+  <button data-nav="3dbox" title="3D-BOX 预演台" onclick="go('3dbox')">🧊</button>
+  <div class="spacer"></div>
+  <button class="api-btn" title="API配置" onclick="go('api')">API</button>
+  <button title="微信" onclick="showWechat()">💬</button>
+  <button title="设置 Settings" onclick="toggleSettings(event)">⚙️</button>
+  <button id="nav-user" title="登录 / 我的" onclick="onUserBtn()">👤</button>
+</nav>
+<div id="settings-menu" class="popmenu">
+  <b style="padding:6px 10px;display:block">设置</b>
+  <button onclick="go('terms');hideMenus()">服务条款</button>
+  <button onclick="go('privacy');hideMenus()">隐私政策</button>
+  <button onclick="go('thirdparty');hideMenus()">第三方信息共享</button>
+  <button onclick="go('api');hideMenus()">API 配置</button>
+</div>
+<div id="user-menu" class="popmenu rightmenu"><div id="user-menu-body"></div></div>
+<main>
+<div class="topbar"><span id="crumb" class="muted">首页 /</span><span id="top-user"></span></div>
+
+<!-- HOME / -->
+<section id="view-home" class="view active">
+  <div id="promo-bar" class="promo">Seedance2.5 flash 模型正式上线 ✨ <button onclick="document.querySelector('#promo-bar').remove()">✕</button></div>
+  <h1 class="hero">今天，你想创造什么？</h1>
+  <div class="tabs"><button id="tab-free" class="active" onclick="setMode('free')">自由创作</button><button id="tab-3d" onclick="setMode('3d')">3D 预演台</button></div>
+  <div class="promptbox">
+    <div id="skill-chip"></div>
+    <textarea id="prompt" placeholder="你只管发出指令或上传参考，Pavo来搞定一切"></textarea>
+    <div id="ref-preview"></div>
+    <div class="row between">
+      <label style="margin:0"><input type="file" id="ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#222;color:#eee;border:1px solid #444">+ 上传参考</span></label>
+      <button id="send-btn" class="primary" disabled onclick="generate()">发送</button>
+    </div>
+    <div id="free-params" class="row" style="margin-top:10px">
+      <button onclick="openModelPanel('llm')">Agent ▾ <span id="current-agent">DeepSeek V4.1 Flash</span></button>
+      <button onclick="openModelPanel()">模型：<span id="current-model">DeepSeek V4.1 Flash</span> ▾</button>
+      <button onclick="toggleSkillDrawer()">技能 ▾</button>
+      <label style="margin:0">参考模式 <select id="home-refmode" style="width:auto" onchange="state.refMode=this.value"><option>全能参考</option><option>参考图</option><option>参考视频</option></select></label>
+      <button class="accent" onclick="go('api')">API配置</button>
+    </div>
+    <div id="d3-params" style="display:none;margin-top:10px">
+      <div class="row"><label style="margin:0">模型 <select id="p-3d-model" onchange="pickModel(this.value)" style="width:auto"></select></label>
+      <label style="margin:0">比例 <select id="p-ratio" onchange="state.ratio=this.value" style="width:auto"><option>Auto</option><option>9:16</option><option>3:4</option><option>1:1</option><option>4:3</option><option>16:9</option><option>21:9</option></select></label>
+      <label style="margin:0">时长 <span id="dur-val">5</span>s <input type="range" min="3" max="15" value="5" style="width:120px" oninput="state.duration=+this.value;document.querySelector('#dur-val').textContent=this.value"></label>
+      <label style="margin:0"><input type="checkbox" id="p-automatch" checked style="width:auto" onchange="state.autoMatch=this.checked"> Agent 自动匹配模型</label></div>
+    </div>
+    <div id="model-panel" class="modelpanel"></div>
+    <div id="skill-drawer" class="modelpanel"></div>
+    <div id="mode-note" class="muted" style="margin-top:8px"></div>
+  </div>
+  <div class="banners">
+    <div class="banner g1" onclick="bannerGo('短剧')">剧情短剧<br><small style="font-size:13px">空间叙事，短剧新范式</small></div>
+    <div class="banner g2" onclick="go('canvas')">无限画布<br><small style="font-size:13px">画布无垠，创想无限</small></div>
+    <div class="banner g3" onclick="go('skills')">炫酷一镜到底广告<br><small style="font-size:13px">100+ Skills</small></div>
+  </div>
+  <div class="banner contest-banner" onclick="go('contest')">🏆 第一镜 AI短片创作大赛<br><small style="font-size:13px">¥30,000 现金总奖池 · 共 69 个奖金名额 · 作品征集 2026.12.04—2026.12.27 · 点击查看详情</small></div>
+  <h2 class="green">Pavo.Show</h2>
+  <div class="row between"><div id="feed-tabs" class="tabs" style="justify-content:flex-start"><button class="active" onclick="setFeedTab('发现')">发现</button><button onclick="setFeedTab('画布')">画布</button><button onclick="setFeedTab('短剧')">短剧</button></div>
+  <input id="feed-search" placeholder="搜索作品" style="width:220px" oninput="renderFeed()"></div>
+  <div id="feed-grid" class="grid"></div>
+</section>
+
+<!-- CONTEST -->
+<section id="view-contest" class="view">
+  <button onclick="go('home')">← 返回首页</button>
+  <div class="panel"><h2>🏆 第一镜 AI短片创作大赛</h2>
+  <p>用 AI 创作一支短片，讲述你的第一个镜头故事。本页为复刻版的赛事信息页，信息来自原站首页横幅。</p>
+  <div class="row"><span class="badge">现金总奖池 ¥30,000</span><span class="badge">共 69 个奖金名额</span><span class="badge">作品征集 2026.12.04 — 2026.12.27</span></div>
+  <p class="muted">参赛方式（本地演示）：点击下方报名，系统会在本机记录报名状态；正式参赛请以原站规则为准。</p>
+  <button id="contest-btn" class="primary" onclick="signupContest()">立即报名</button> <span id="contest-state" class="muted"></span></div>
+</section>
+
+<!-- SKILLS /skills -->
+<section id="view-skills" class="view">
+  <h2>Skill 广场</h2>
+  <div class="tabs" style="justify-content:flex-start" id="skill-tabs">
+    <button data-stab="featured" class="active" onclick="setSkillTab('featured')">精选 Skill</button>
+    <button data-stab="fav" onclick="setSkillTab('fav')">收藏</button>
+    <button data-stab="mine" onclick="setSkillTab('mine')">我的</button>
+  </div>
+  <div class="row"><div id="skill-cats" class="row"></div><input id="skill-search" placeholder="搜索 Skill" style="width:200px" oninput="renderSkills()">
+  <span style="position:relative"><button class="accent" onclick="toggleSkillNewMenu(event)">新建Skill ▾</button>
+  <span id="skill-new-menu" class="popmenu inmenu">
+    <button onclick="startSkillAgentFlow();hideMenus()">创建新的Skill（Agent对话自由创建）</button>
+    <button onclick="document.querySelector('#skill-file').click();hideMenus()">导入已有Skill（上传 SKILL.md 文件）</button>
+    <button onclick="document.querySelector('#skill-folder').click();hideMenus()">导入已有Skill（上传 Skill 文件夹）</button>
+  </span></span>
+  <input type="file" id="skill-file" accept=".md,text/markdown" style="display:none" onchange="importSkillFile(event)">
+  <input type="file" id="skill-folder" webkitdirectory style="display:none" onchange="importSkillFolder(event)">
+  </div>
+  <div id="skill-grid" class="grid" style="margin-top:14px"></div>
+  <div class="promptbox" style="margin-top:22px">
+    <textarea id="skills-prompt" placeholder="你只管发出指令或上传参考，Pavo来搞定一切" oninput="updateSkillsSend()"></textarea>
+    <div class="row between">
+      <label style="margin:0"><input type="file" id="skills-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#222;color:#eee;border:1px solid #444">+ 上传参考</span></label>
+      <button id="skills-send" class="primary" disabled onclick="skillsPromptGo()">发送</button>
+    </div>
+  </div>
+</section>
+
+<!-- CANVAS /canvas -->
+<section id="view-canvas" class="view">
+  <h2>Pavo AI画布 · 我的项目</h2>
+  <h3>发现创作新玩法</h3>
+  <div id="feature-strip" class="grid"></div>
+  <div class="row" style="margin-top:16px"><button class="primary" onclick="startCanvasCreation()">开始创作</button><button class="accent" onclick="createProject(true)">创建新的视频项目</button></div>
+  <h3 style="margin-top:20px">我的项目</h3>
+  <div id="project-list" class="grid" style="margin-top:10px"></div>
+</section>
+
+<!-- CHAT /chat (real logged-in structure) -->
+<section id="view-chat" class="view">
+  <div class="chat-layout">
+    <aside class="chat-side">
+      <div class="row"><span class="logo-badge">P</span><b>全部项目</b></div>
+      <button class="accent" style="width:100%;margin:10px 0" onclick="newChatWork()">+ 新作品</button>
+      <div id="chat-projects"></div>
+      <div style="margin-top:16px;border-top:1px solid #2a2a2a;padding-top:10px">
+        <button style="width:100%;text-align:left" onclick="openInfoModal('使用入门')">使用入门</button>
+        <button style="width:100%;text-align:left;margin-top:6px" onclick="openInfoModal('创作建议')">创作建议</button>
+      </div>
+    </aside>
+    <div class="chat-main">
+      <h1 class="hero" style="font-size:30px;margin:14px 0">今天，你想创造什么？</h1>
+      <div class="promptbox" style="max-width:820px">
+        <div id="chat-asset-chip"></div>
+        <textarea id="chat-prompt" placeholder="你只管发出指令或上传参考，Pavo来搞定一切" oninput="updateChatSend()"></textarea>
+        <div class="row" style="margin-top:8px;gap:6px">
+          <label style="margin:0"><input type="file" id="chat-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#222;color:#eee;border:1px solid #444">＋ 上传参考</span></label>
+          <label style="margin:0">模式 <select id="chat-mode-sel" style="width:auto" onchange="setChatMode(this.value)"><option value="story">剧情短片</option><option value="image">图片生成</option><option value="video" selected>视频生成</option></select></label>
+          <span id="chat-model-wrap"><label style="margin:0">模型 <select id="chat-model" style="width:auto" onchange="state.chatModel=this.value"></select></label></span>
+          <span id="chat-model2-wrap" style="display:none"><label style="margin:0">模型2 <select id="chat-model2" style="width:auto" onchange="state.chatModel2=this.value"></select></label></span>
+          <span id="chat-omni-wrap"><label style="margin:0">全能模式 <select id="chat-omni-sel" style="width:auto" onchange="state.chatOmniMode=this.value"><option>全能模式</option><option>首尾帧</option></select></label></span>
+          <span id="chat-params-wrap" style="position:relative"><button id="chat-params-pill" onclick="toggleChatParams(event)">Auto·4s·720p ▾</button>
+            <span id="chat-params-pop" class="popmenu inmenu" style="min-width:260px">
+              <label>比例 <select id="chat-ratio" onchange="updateParamsPill()"><option>Auto</option><option>9:16</option><option>3:4</option><option>1:1</option><option>4:3</option><option>16:9</option><option>21:9</option></select></label>
+              <span id="chat-dur-row"><label>时长 <span id="chat-dur-val">4</span>s（刻度 4/6/8/10/12）<input id="chat-duration" type="range" min="4" max="12" step="1" value="4" oninput="document.querySelector('#chat-dur-val').textContent=this.value;updateParamsPill()"></label></span>
+              <label>分辨率 <select id="chat-size" onchange="updateParamsPill()"><option>720P</option></select></label>
+            </span></span>
+          <span id="chat-asset-wrap"><button onclick="openAssetPicker('chat')">@资产</button></span>
+          <span id="chat-credit" class="chip">✦ 0</span>
+          <button id="chat-send" class="accent" disabled onclick="chatGenerate()">发送</button>
+        </div>
+        <div id="chat-mode-note" class="muted" style="margin-top:8px"></div>
+      </div>
+      <h3>生成记录</h3><div id="chat-results"></div>
+    </div>
+  </div>
+</section>
+
+<!-- CANVAS EDITOR (real logged-in structure) -->
+<section id="view-editor" class="view">
+  <div class="editor-layout">
+    <aside class="editor-left">
+      <div class="row"><button onclick="go('canvas')">←</button><span class="logo-badge">P</span></div>
+      <label>项目标题（点击改名）</label>
+      <input id="editor-title-input" onchange="renameProject(this.value)">
+      <button class="accent" style="width:100%;margin:8px 0" onclick="createProjectInEditor()">＋ 创建新项目</button>
+      <div class="row"><select id="node-filter-kind" style="width:auto" onchange="renderEditor()"><option>画布元素</option><option>全部元素</option></select>
+      <select id="node-filter-type" style="width:auto" onchange="renderEditor()"><option>全部</option><option>文本</option><option>图片</option><option>视频</option><option>音频</option><option>视频合成</option><option>视频编辑</option><option>导演台</option></select>
+      <button title="搜索节点" onclick="toggleNodeSearch()">🔍</button></div>
+      <input id="node-search" placeholder="搜索节点" style="display:none;margin-top:6px" oninput="renderEditor()">
+      <label>节点文字（添加节点时用）</label><input id="node-text" placeholder="节点文字">
+      <div id="editor-node-list" style="margin-top:10px"></div>
+    </aside>
+    <div class="editor-center">
+      <div id="canvas-area" class="canvas-area" ondblclick="addNodeAt(event)">
+        <div id="canvas-nodes"></div>
+        <div id="canvas-empty" class="canvas-empty">双击画布自由生成节点</div>
+        <div id="quick-cards" class="quick-cards">
+          <div class="qcard purple" onclick="quickCard('角色四视图')">角色四视图</div>
+          <div class="qcard blue" onclick="quickCard('参考生视频')">参考生视频</div>
+          <div class="qcard red" onclick="quickCard('音色克隆')">音色克隆</div>
+        </div>
+        <div id="minimap" class="minimap" style="display:none">小地图</div>
+      </div>
+      <div class="editor-bottombar">
+        <span style="position:relative"><button class="primary" onclick="toggleAddNodeMenu(event)">＋ 添加节点</button>
+        <span id="add-node-menu" class="popmenu inmenu up">
+          <button onclick="addNode('文本');hideMenus()">文本</button>
+          <button onclick="addNode('图片');hideMenus()">图片</button>
+          <button onclick="addNode('视频');hideMenus()">视频</button>
+          <button onclick="addNode('音频');hideMenus()">音频</button>
+          <button onclick="addNode('视频合成');hideMenus()">视频合成</button>
+          <button onclick="addNode('视频编辑');hideMenus()">视频编辑</button>
+          <button onclick="addNode('导演台');hideMenus()">导演台</button>
+          <b style="padding:6px 10px;display:block">添加资源</b>
+          <label style="margin:0"><input type="file" id="editor-upload" style="display:none" onchange="editorUpload(event)"><span style="display:block;padding:8px 10px;cursor:pointer">上传</span></label>
+          <button onclick="openAssetPicker('editor');hideMenus()">从资产库添加</button>
+        </span></span>
+        <button onclick="openAssetPicker('editor')">历史资产</button>
+        <button onclick="openShortcuts()">快捷键</button>
+        <button onclick="go('visuals');setVisualTab('subjects')">人物素材</button>
+      </div>
+      <div class="editor-bottomleft">
+        <button onclick="tidyNodes()">整理画布 <small>Alt+Shift+F</small></button>
+        <button onclick="toggleMinimap()">画布小地图</button>
+        <label style="margin:0"><input type="checkbox" id="grid-snap" style="width:auto" onchange="state.gridSnap=this.checked"> 网格吸附</label>
+        <span class="row" style="gap:4px"><button onclick="setZoom(-10)">−</button><span id="zoom-val">60%</span><button onclick="setZoom(10)">+</button></span>
+        <span id="conn-actions" class="row" style="gap:4px"></span>
+      </div>
+    </div>
+    <aside id="agent-panel" class="agent-panel">
+      <div class="row between"><b>新对话</b><span class="row" style="gap:4px">
+        <button id="agent-new-btn" disabled onclick="newAgentSession()">新对话</button>
+        <button onclick="openAgentHistory()">历史对话</button>
+        <button id="agent-share-btn" disabled onclick="shareAgent()">分享</button>
+        <button onclick="openAgentSettings()">设置</button>
+        <button onclick="collapseAgent()">收起</button></span></div>
+      <div id="agent-body">
+        <p style="margin:10px 0 4px"><b>每个Skill都是一个开场</b> <button class="accent" style="padding:2px 10px" onclick="rotateAgentSkills()">换一批</button></p>
+        <div id="agent-recs"></div>
+        <div id="agent-msgs"></div>
+        <div id="agent-skill-options"></div>
+      </div>
+      <p class="muted">提示：输入 @ 引用资产，输入 / 调用技能。</p>
+      <textarea id="agent-input" placeholder="输入内容..." style="min-height:56px"></textarea>
+      <div class="row" style="margin-top:6px">
+        <label style="margin:0"><input type="file" id="agent-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#222;color:#eee;border:1px solid #444">上传参考</span></label>
+        <button onclick="cycleAgentModel()">模型：<span id="agent-model-name">DeepSeek V4.1 Flash</span></button>
+        <button onclick="openAgentSkillPicker()">技能</button>
+        <button class="accent" onclick="agentSend()">发送</button>
+      </div>
+    </aside>
+    <button id="agent-reopen" class="accent" style="display:none;height:40px" onclick="expandAgent()">Agent</button>
+  </div>
+</section>
+
+<!-- VISUALS /visuals (创作资产) -->
+<section id="view-visuals" class="view">
+  <h2>创作资产</h2>
+  <div class="tabs" style="justify-content:flex-start" id="visual-tabs">
+    <button data-vtab="created" class="active" onclick="setVisualTab('created')">创作资产</button>
+    <button data-vtab="subjects" onclick="setVisualTab('subjects')">主体资产</button>
+    <button data-vtab="published" onclick="setVisualTab('published')">已发布</button>
+  </div>
+  <div id="visual-created">
+    <div class="row"><div id="visual-subcats" class="row"></div>
+    <input id="visual-search" placeholder="搜索资产" style="width:200px" oninput="renderVisuals()">
+    <label style="margin:0"><input type="file" id="visual-upload" style="display:none" onchange="visualUpload(event)"><span class="chip" style="background:#00E5A0;color:#000">上传</span></label>
+    <span style="position:relative"><button onclick="toggleBatchMenu(event)">批量操作 ▾</button>
+    <span id="batch-menu" class="popmenu inmenu"><button onclick="toggleMultiMode();hideMenus()">进入多选模式</button></span></span>
+    <button id="batch-delete-btn" style="display:none" onclick="batchDeleteAssets()">批量删除</button></div>
+    <div id="visual-groups" style="margin-top:12px"></div>
+  </div>
+  <div id="visual-subjects" style="display:none">
+    <div class="tabs" style="justify-content:flex-start" id="subject-tabs">
+      <button data-sutab="角色" class="active" onclick="setSubjectTab('角色')">角色</button>
+      <button data-sutab="场景" onclick="setSubjectTab('场景')">场景</button>
+      <button data-sutab="道具" onclick="setSubjectTab('道具')">道具</button>
+    </div>
+    <button class="accent" onclick="openSubjectModal()">新建主体</button>
+    <div id="subject-grid" class="grid" style="margin-top:12px"></div>
+  </div>
+  <div id="visual-published" style="display:none"><div id="published-list" class="grid"></div></div>
+</section>
+
+<!-- 3D-BOX /3dbox -->
+<section id="view-3dbox" class="view">
+  <h2>3D-BOX · 预演台</h2><p class="muted">Agent 智能搭建场景，做分镜预演。</p>
+  <div class="promptbox" style="max-width:820px;margin:0">
+    <textarea id="d3-prompt" placeholder="3D 预演描述" oninput="update3DSend()"></textarea>
+    <div class="row" style="margin-top:8px">
+      <label style="margin:0"><input type="file" id="d3-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#222;color:#eee;border:1px solid #444">上传参考</span></label>
+      <label style="margin:0">选择模型 <select id="d3-model" style="width:auto"><option>Agnes Video 2.5 Flash</option><option>Agnes Image 2.5 Flash</option><option>Kling 2.5 Turbo Pro</option><option>Veo 3.1 Fast</option><option>Sora 2</option></select></label>
+      <label style="margin:0">比例 <select id="d3-list-ratio" style="width:auto"><option>16:9</option><option>9:16</option><option>3:4</option><option>1:1</option><option>4:3</option><option>21:9</option></select></label>
+      <label style="margin:0">时长 <select id="d3-list-duration" style="width:auto"><option>自动</option><option>4s</option><option>8s</option><option>12s</option></select></label>
+      <button id="d3-list-send" class="accent" disabled onclick="create3DFromPrompt()">发送</button>
+    </div>
+  </div>
+  <h3>我的 3D-BOX</h3><div id="d3-list" class="grid"></div>
+</section>
+
+<!-- 3D-BOX EDITOR (real logged-in structure) -->
+<section id="view-3deditor" class="view">
+  <div class="row between">
+    <span style="position:relative"><button onclick="toggle3DMenu(event)">☰ <span id="d3e-title">3D 项目</span> ▾</button>
+    <span id="d3-menu" class="popmenu inmenu">
+      <button onclick="go('home');hideMenus()">回到首页</button>
+      <button onclick="go('3dbox');hideMenus()">查看全部3D项目</button>
+      <button onclick="createNew3DProject();hideMenus()">创建新3D项目</button>
+      <span class="muted" style="display:block;padding:6px 10px">已同步到云端</span>
+      <button onclick="save3DEditor();hideMenus()">保存当前项目</button>
+      <button style="color:#f87171" onclick="deleteCurrent3D();hideMenus()">删除当前3D项目</button>
+    </span></span>
+    <b>3D 视图</b>
+    <span class="row"><button onclick="openCredits()">积分超市</button><button class="chip" onclick="openPricing()">✦ <span class="credits-val">100</span> 升级</button><button onclick="onUserBtn()">👤</button></span>
+  </div>
+  <div class="d3-layout">
+    <div class="d3-tools">
+      <button data-tool="选择" class="active" onclick="set3DTool('选择',this)">选择</button><button data-tool="移动" onclick="set3DTool('移动',this)">移动</button><button data-tool="旋转" onclick="set3DTool('旋转',this)">旋转</button><button data-tool="缩放" onclick="set3DTool('缩放',this)">缩放</button>
+      <button id="d3-snap" onclick="toggleSnap(this)">吸附</button>
+      <button onclick="toggle3DAddMenu(event)">添加</button>
+    </div>
+    <div class="d3-center">
+      <div class="row" style="justify-content:flex-end">
+        <button onclick="open3DExport()">导出</button><button onclick="shareText('3D-BOX 项目')">分享</button>
+        <button onclick="openCurrentCanvas()">AI 画布</button><button onclick="set3DTab('scene')">场景设置</button>
+        <button id="d3-play-top" onclick="toggle3DPlay()">播放</button>
+      </div>
+      <div id="d3-stage" class="d3-stage"><canvas id="d3-canvas" width="900" height="430" style="position:absolute;inset:0;width:100%;height:100%"></canvas><div id="d3-objects"></div><div class="muted" style="position:absolute;left:0;right:0;bottom:6px;text-align:center;pointer-events:none">3D 视图（本地 Canvas 渲染）— 在场景树点选物体，用左侧移动/旋转/缩放工具拖拽画布调整</div></div>
+      <div class="d3-timeline">
+        <div class="row between"><span>关键帧</span><span id="d3-time">00:00 / 00:00</span></div>
+        <div id="d3-keyframes" class="kf-track"></div>
+        <div class="row"><button id="d3-play-btn" onclick="toggle3DPlay()">▶ 播放</button><span class="muted" id="d3-play-note">从 0.00 秒开始播放</span><button onclick="addKeyframe()">添加关键帧</button></div>
+      </div>
+      <div style="position:relative;margin-top:10px"><button class="primary" onclick="toggle3DAddMenu(event)">添加到场景</button>
+      <span id="d3-add-menu" class="popmenu inmenu up">
+        <button onclick="addToScene('球体');hideMenus()">球体</button>
+        <button onclick="addToScene('立方体');hideMenus()">立方体</button>
+        <button onclick="addToScene('棱锥');hideMenus()">棱锥</button>
+        <button onclick="addLight('太阳光');hideMenus()">太阳光</button>
+        <button onclick="addLight('点光源');hideMenus()">点光源</button>
+        <button onclick="addLight('聚光灯');hideMenus()">聚光灯</button>
+        <button onclick="addCamera();hideMenus()">机位</button>
+        <label style="margin:0"><input type="file" id="glb-file" accept=".glb,.gltf" style="display:none" onchange="importGLB(event)"><span style="display:block;padding:8px 10px;cursor:pointer">导入GLB</span></label>
+      </span></div>
+    </div>
+    <aside class="d3-right">
+      <div class="tabs" style="justify-content:flex-start" id="d3-tabs">
+        <button data-dtab="scene" class="active" onclick="set3DTab('scene')">场景</button>
+        <button data-dtab="camera" onclick="set3DTab('camera')">机位</button>
+        <button data-dtab="role" onclick="set3DTab('role')">角色</button>
+      </div>
+      <div id="d3-tab-scene">
+        <h4>添加光源</h4>
+        <div class="row"><button onclick="addLight('太阳光')">太阳光</button><button onclick="addLight('点光源')">点光源</button><button onclick="addLight('聚光灯')">聚光灯</button><button onclick="addLight('环境光')">环境光</button></div>
+        <h4>光源列表</h4><div id="d3-lights"></div>
+        <h4>场景属性</h4>
+        <label>背景颜色 <input type="color" id="d3-bg" value="#0a0a0a" onchange="save3DSettings()"></label>
+        <label>地面颜色 <input type="color" id="d3-ground" value="#1a1a1a" onchange="save3DSettings()"></label>
+        <label><input type="checkbox" id="d3-fog" style="width:auto" onchange="save3DSettings()"> 雾效</label>
+        <label><input type="checkbox" id="d3-grid" checked style="width:auto" onchange="save3DSettings()"> 地面网格</label>
+        <label><input type="checkbox" id="d3-axis" checked style="width:auto" onchange="save3DSettings()"> 世界坐标轴</label>
+        <label><input type="checkbox" id="d3-rotate" style="width:auto" onchange="save3DSettings()"> 自动旋转</label>
+        <h4>场景树</h4><div id="d3-tree"></div>
+        <h4>3D资产</h4>
+        <div class="tabs" style="justify-content:flex-start"><button class="active">图库</button><button>3D资产</button></div>
+        <p class="muted">图库暂无资产（占位空状态）</p><p class="muted">3D资产暂无（占位空状态）</p>
+      </div>
+      <div id="d3-tab-camera" style="display:none"><h4>机位列表</h4><div id="d3-cameras"></div><p class="muted">通过「添加到场景 → 机位」添加机位。</p></div>
+      <div id="d3-tab-role" style="display:none"><p class="muted">暂无角色。在场景中添加角色后会显示在这里（本地等价实现）。</p></div>
+      <span id="d3e-status" class="muted"></span>
+    </aside>
+  </div>
+</section>
+
+<!-- DETAIL /detail/:id -->
+<section id="view-detail" class="view"><div id="detail-content"></div></section>
+
+<!-- FAVORITES -->
+<section id="view-favorites" class="view">
+  <h2>我的收藏</h2><h3>收藏的作品</h3><div id="fav-works" class="grid"></div>
+  <h3 style="margin-top:18px">收藏的 Skill</h3><div id="fav-skills" class="grid"></div>
+</section>
+
+<!-- LOGIN /login -->
+<section id="view-login" class="view">
+  <div class="split"><div class="left g6"><div id="login-slide"></div><div id="login-dots" class="row" style="margin-top:16px"></div></div>
+  <div class="panel" style="margin:0;border-radius:0"><h2>欢迎来到 Pavo（复刻版）</h2>
+  <p class="muted">本地演示登录：不发送短信、不连接任何服务器，任意 4–6 位验证码即可。</p>
+  <label>手机号 +86</label><input id="login-phone" placeholder="请输入 11 位手机号">
+  <label>验证码</label><div class="row"><input id="login-code" placeholder="4-6 位验证码" style="flex:1"><button id="code-btn" onclick="getCode()">获取验证码</button></div>
+  <label>邀请码（选填）</label><input id="login-invite" placeholder="选填">
+  <label style="margin-top:12px"><input type="checkbox" id="login-agree" checked style="width:auto"> 登录即表示你同意 <a href="#/terms">《服务条款》</a> 和 <a href="#/privacy">《隐私政策》</a></label>
+  <button class="primary" style="width:100%;margin-top:14px" onclick="doLogin()">登录 / 注册</button>
+  <button style="width:100%;margin-top:8px" onclick="wechatLogin()">微信登录</button></div></div>
+</section>
+
+<!-- LEGAL -->
+<section id="view-terms" class="view"><div class="doc"><button onclick="history.back()">← 返回</button><h1>服务条款（复刻版概要）</h1><p class="muted">以下为本复刻项目自行撰写的概要说明，并非原站条款原文。</p><h3>1. 服务内容</h3><p>本平台提供 AI 视频与图像生成、技能工作流、画布与项目管理等创作工具，部分功能可能收费。</p><h3>2. 账户</h3><p>用户应使用本人信息注册并妥善保管账户，不得出借、买卖账户。</p><h3>3. 使用规范</h3><p>不得利用平台生成违法、侵权或欺骗性内容；生成内容应依法添加 AI 生成标识。</p><h3>4. 付费与退款</h3><p>付费功能的价格以购买页面为准，订阅可能自动续订，可在账户设置中取消；退款规则以购买页说明为准。</p><h3>5. 知识产权</h3><p>平台界面与自有素材的权利归运营方；用户对依法生成的作品享有的权利以适用法律与购买方案为准。</p><h3>6. 责任与变更</h3><p>平台可更新功能与条款，重大变更会以适当方式提示。</p></div></section>
+<section id="view-privacy" class="view"><div class="doc"><button onclick="history.back()">← 返回</button><h1>隐私政策（复刻版概要）</h1><p class="muted">以下为本复刻项目自行撰写的概要说明，并非原站政策原文。本复刻版所有数据仅存于你的浏览器 localStorage。</p><h3>1. 收集的信息</h3><p>注册手机号、你输入的提示词、上传的参考素材、生成内容，以及设备与网络的必要日志信息。</p><h3>2. 使用目的</h3><p>用于提供生成服务、保存项目、保障账户与服务安全、改进产品体验。</p><h3>3. 共享</h3><p>仅在提供云存储、AI 模型、支付、登录等必要服务时，与相应第三方共享最少必要信息，详见第三方信息共享清单。</p><h3>4. 你的权利</h3><p>你可查询、更正、删除个人信息并注销账户；在本复刻版中，清除浏览器数据即删除全部本地数据。</p><h3>5. 未成年人</h3><p>未满相应年龄的用户应在监护人指导下使用。</p></div></section>
+<section id="view-thirdparty" class="view"><div class="doc"><button onclick="history.back()">← 返回</button><h1>第三方信息共享清单（复刻版概要）</h1><p class="muted">以下为本复刻项目自行撰写的概要说明，并非原站清单原文。本复刻版不会向任何第三方发送你的数据（API 请求只发往你在 API 配置页填写的地址）。</p><h3>云存储</h3><p>用途：保存用户上传素材与生成结果。共享信息：文件内容与必要元数据。</p><h3>AI 技术合作方</h3><p>用途：提供文本、图像、视频生成能力。共享信息：提示词与参考素材。</p><h3>支付服务商</h3><p>用途：处理订阅与购买。共享信息：订单金额与支付状态。</p><h3>第三方登录</h3><p>用途：微信等第三方账号登录。共享信息：登录授权标识与昵称头像（经你授权）。</p><h3>消息与认证 SDK</h3><p>用途：即时通讯、号码认证与一键登录。共享信息：手机号与设备标识（经你授权）。</p></div></section>
+
+<!-- API CONFIG /api -->
+<section id="view-api" class="view">
+  <h2>API 配置 — 手动填写你的 API 入口</h2>
+  <p class="muted">Key 只保存在本机浏览器 localStorage，页面只会把请求发往你填写的 Base URL，不经过任何中转服务器。未启用/未填全的能力，生成时走<b>演示模式</b>并明确标注。填法见 README。</p>
+  <div class="panel" id="cfg-llm"><h3>🧠 Agent / LLM（文本/智能体）</h3><div class="status muted"></div>
+    <label><input type="checkbox" name="enabled" style="width:auto"> 启用</label>
+    <label>Base URL（OpenAI 兼容，如 https://api.deepseek.com/v1）</label><input name="baseUrl" placeholder="https://api.deepseek.com/v1">
+    <label>API Key</label><input name="apiKey" type="password" placeholder="sk-..."><div class="masked muted"></div>
+    <label>Model 名称（如 deepseek-chat）</label><input name="model" placeholder="deepseek-chat">
+    <p class="muted">调用方式：POST {Base}/chat/completions</p>
+    <button onclick="testApi('llm')">测试连接</button> <span class="test-result muted"></span></div>
+  <div class="panel" id="cfg-image"><h3>🖼 图像生成</h3><div class="status muted"></div>
+    <label><input type="checkbox" name="enabled" style="width:auto"> 启用</label>
+    <label>Base URL（OpenAI 兼容）</label><input name="baseUrl" placeholder="https://api.openai.com/v1">
+    <label>API Key</label><input name="apiKey" type="password" placeholder="sk-..."><div class="masked muted"></div>
+    <label>Model 名称（如 gpt-image-1 / flux 系列）</label><input name="model">
+    <p class="muted">调用方式：POST {Base}/images/generations</p>
+    <button onclick="testApi('image')">测试连接</button> <span class="test-result muted"></span></div>
+  <div class="panel" id="cfg-video"><h3>🎥 视频生成</h3><div class="status muted"></div>
+    <label><input type="checkbox" name="enabled" style="width:auto"> 启用</label>
+    <label>Base URL（各厂商差异大，见 README）</label><input name="baseUrl" placeholder="https://your-video-provider.example/v1">
+    <label>API Key</label><input name="apiKey" type="password" placeholder="..."><div class="masked muted"></div>
+    <label>Model 名称</label><input name="model">
+    <label>状态查询路径模板（异步任务轮询，{id} 会替换为任务ID）</label><input name="statusPath" placeholder="/video/generations/{id}">
+    <p class="muted">调用方式：POST {Base}/video/generations — 若返回直接视频地址则直接使用；若只返回任务 id/task_id，则按上面模板每约 2 秒轮询（最长约 2 分钟）直到 succeeded/failed。不同厂商路径各不相同，按厂商文档改这一栏即可；调用失败自动回退演示模式并标注。可用项目自带的 mock-api.js 本地自测整条链路（见 README）。</p>
+    <button onclick="testApi('video')">测试连接</button> <span class="test-result muted"></span></div>
+  <button class="accent" onclick="saveApi()">保存全部 API 配置</button>
+  <button onclick="if(confirm('清空全部 API 配置？')){localStorage.removeItem('pavo_api_config');renderApi()}">清空配置</button>
+</section>
+</main></div>
+
+<!-- Activity popup (first visit per session) -->
+<div id="activity-popup" class="modal"><div class="box" style="text-align:center"><h2>🎉 Pavo 邀你共创，免费得会员</h2><p>参与共创活动，即有机会免费获得会员体验（复刻版演示弹窗，首次访问本会话时出现一次）。</p><button class="primary" onclick="closeActivity();go('contest')">看看大赛</button> <button onclick="closeActivity()">关闭 ✕</button></div></div>
+<!-- Wechat popup -->
+<div id="wechat-popup" class="modal"><div class="box" style="text-align:center"><h3>微信</h3><div class="qr">▦</div><p class="muted">占位二维码（复刻版演示）<br>使用微信扫一扫关注/联系</p><button onclick="document.querySelector('#wechat-popup').classList.remove('open')">关闭</button></div></div>
+<!-- Generic modal (pricing / credits / account / skill detail etc.) -->
+<div id="modal" class="modal"><div class="box" id="modal-body"></div></div>
+<script src="app.js"></script>
+</body></html>
