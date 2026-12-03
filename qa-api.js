@@ -301,6 +301,67 @@ async function waitFor(fn, timeoutMs = 8000) {
     const okF = await G('genSegmentCore')(proj17, ep17, sh17, sgF, 'video', null);
     s17 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
     ok(okF && s17.lastAgnesBody.mode === 'keyframe' && s17.lastAgnesBody.first_frame === 'https://cdn.example.test/kf.png' && sgF.videoNote === '首帧：本片段关键帧', 'A44 http keyframe drives video keyframe mode (first_frame) with its label', JSON.stringify(s17.lastAgnesBody));
+
+    // V18: regeneration is append-only — generating a keyframe twice keeps
+    // BOTH results as history entries (each with note + timestamp), the
+    // first entry is never overwritten, and current = the newest entry.
+    const sgG = segP17(); sh17.segments.push(sgG);
+    await G('genSegmentCore')(proj17, ep17, sh17, sgG, 'image', null);
+    const gFirst = JSON.stringify(sgG.kfHist[0]);
+    await G('genSegmentCore')(proj17, ep17, sh17, sgG, 'image', null);
+    ok(sgG.kfHist.length === 2 && sgG.kfSel === 1 && JSON.stringify(sgG.kfHist[0]) === gFirst && sgG.kfHist.every(h => h.note === '参考：张飞、隆中' && !!h.time) && sgG.src === sgG.kfHist[1].src, 'A45 keyframe regeneration appends: history holds both generations, first entry untouched, current = newest', JSON.stringify(sgG.kfHist.map(h => h.time)));
+
+    // The SELECTED keyframe (not merely the newest) is what video generation
+    // forwards as first_frame: select entry #0 of two and generate a video.
+    const sgH = segP17({ kf: '已生成', kfSel: 0, src: 'https://cdn.example.test/kf-A.png',
+      kfHist: [{ src: 'https://cdn.example.test/kf-A.png', grad: 1, note: '参考：张飞、隆中', time: '10:00:01' }, { src: 'https://cdn.example.test/kf-B.png', grad: 2, note: '参考：张飞、隆中', time: '10:02:03' }] });
+    sh17.segments.push(sgH);
+    const okH = await G('genSegmentCore')(proj17, ep17, sh17, sgH, 'video', null);
+    s17 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(okH && s17.lastAgnesBody.mode === 'keyframe' && s17.lastAgnesBody.first_frame === 'https://cdn.example.test/kf-A.png' && sgH.kfSel === 0, 'A46 the selected (older) keyframe entry is forwarded as first_frame, not the newest one', JSON.stringify(s17.lastAgnesBody));
+
+    // Videos are append-only too.
+    const sgI = segP17(); sh17.segments.push(sgI);
+    await G('genSegmentCore')(proj17, ep17, sh17, sgI, 'video', null);
+    const iFirst = JSON.stringify(sgI.videoHist[0]);
+    await G('genSegmentCore')(proj17, ep17, sh17, sgI, 'video', null);
+    ok(sgI.videoHist.length === 2 && sgI.videoSel === 1 && JSON.stringify(sgI.videoHist[0]) === iFirst && sgI.videoUrl === sgI.videoHist[1].url, 'A47 video regeneration appends: both generations kept, current = newest', JSON.stringify(sgI.videoHist.map(h => h.time)));
+
+    // V19: anchoring. Six references (4 characters + 1 scene + 1 prop) in a
+    // scrambled @order must be sent kind-first （角色→场景→道具）, capped at
+    // 5, with the squeezed-out asset named in the note; the sent prompt
+    // opens with the 【参考图说明】 mapping and contains no @chips; the
+    // STORED prompt keeps its @chips untouched.
+    const proj48 = { id: 987101, title: 'V19锚定测试', style: '三国真人古风', assets: {
+      characters: [
+        { id: 'a48zf', name: '张飞', looks: [{ name: '基础形象', desc: '张飞', src: 'https://cdn.example.test/zf.png', grad: 1 }] },
+        { id: 'a48lb', name: '刘备', looks: [{ name: '基础形象', desc: '刘备', src: 'https://cdn.example.test/lb.png', grad: 1 }] },
+        { id: 'a48gy', name: '关羽', looks: [{ name: '基础形象', desc: '关羽', src: 'https://cdn.example.test/gy.png', grad: 1 }] },
+        { id: 'a48pr', name: '仆人', looks: [{ name: '基础形象', desc: '仆人', src: 'https://cdn.example.test/pr.png', grad: 1 }] }],
+      scenes: [{ id: 'a48lz', name: '隆中', looks: [{ name: '基础形象', desc: '隆中', src: 'https://cdn.example.test/lz.png', grad: 2 }] }],
+      props: [{ id: 'a48mt', name: '摩托', looks: [{ name: '基础形象', desc: '摩托', src: 'https://cdn.example.test/mt.png', grad: 3 }] }] }, episodes: [] };
+    const sh48 = { name: '首次拜访·摩托', prompt: '三兄弟到访', refs: ['隆中 - 基础形象', '摩托 - 基础形象', '仆人 - 基础形象', '关羽 - 基础形象', '刘备 - 基础形象', '张飞 - 基础形象'], segments: [] };
+    const ep48 = { n: 1, title: '测试集', shots: [sh48] };
+    const sg48 = segP17({ prompt: '@仆人 - 基础形象 在 @隆中 - 基础形象 门口拦住 @张飞 - 基础形象' }); sh48.segments.push(sg48);
+    await G('genSegmentCore')(proj48, ep48, sh48, sg48, 'image', null);
+    s17 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    const sentImgs48 = s17.lastImageBody.image || [];
+    ok(JSON.stringify(sentImgs48) === JSON.stringify(['https://cdn.example.test/pr.png', 'https://cdn.example.test/gy.png', 'https://cdn.example.test/lb.png', 'https://cdn.example.test/zf.png', 'https://cdn.example.test/lz.png']), 'A48 references are sent 角色→场景→道具 (stable by @order), capped at 5', JSON.stringify(sentImgs48));
+    const sentPrompt48 = s17.lastImageBody.prompt || '';
+    ok(sentPrompt48.startsWith('【参考图说明】第1张参考图是角色「仆人」（基础形象）') && sentPrompt48.includes('第5张参考图是场景「隆中」（基础形象）') && sentPrompt48.includes('不得更换人物形象') && !sentPrompt48.includes('@'), 'A49 keyframe send-draft opens with the per-image 【参考图说明】 mapping and has every @chip replaced by a plain name', sentPrompt48.slice(0, 80));
+    const lastKf48 = sg48.kfHist[sg48.kfHist.length - 1] || {};
+    ok(sg48.kfNote === '参考：仆人、关羽、刘备、张飞、隆中（摩托因上限未传入）' && JSON.stringify((lastKf48.refs || []).map(r => r.name)) === JSON.stringify(['仆人', '关羽', '刘备', '张飞', '隆中']) && sg48.prompt.includes('@仆人 - 基础形象'), 'A50 the capped-out asset （摩托） is named in the note, the entry keeps the references actually sent, and the STORED prompt is untouched', sg48.kfNote);
+
+    // V19 video reference mode: @refs become <Picture N> in the sent draft,
+    // with the same mapping paragraph up front.
+    const sh49 = { name: '到访', prompt: '下马', refs: ['张飞 - 基础形象', '隆中 - 基础形象'], segments: [] };
+    const ep49 = { n: 1, title: '测试集', shots: [sh49] };
+    const sg49 = segP17({ prompt: '@张飞 - 基础形象 在 @隆中 - 基础形象 前下马' }); sh49.segments.push(sg49);
+    await G('genSegmentCore')(proj48, ep49, sh49, sg49, 'video', null);
+    s17 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    const sentVideo49 = s17.lastAgnesBody || {};
+    const lastVid49 = sg49.videoHist[sg49.videoHist.length - 1] || {};
+    ok(sentVideo49.mode === 'reference' && JSON.stringify(sentVideo49.images) === JSON.stringify(['https://cdn.example.test/zf.png', 'https://cdn.example.test/lz.png']) && String(sentVideo49.prompt).includes('<Picture 1>是角色「张飞」（基础形象）') && String(sentVideo49.prompt).includes('<Picture 2>是场景「隆中」（基础形象）') && String(sentVideo49.prompt).includes('<Picture 1> 在 <Picture 2> 前下马') && !String(sentVideo49.prompt).includes('@') && JSON.stringify((lastVid49.refs || []).map(r => r.name)) === JSON.stringify(['张飞', '隆中']), 'A51 video reference send-draft maps @refs to <Picture N> with the mapping paragraph, and the entry keeps its references', String(sentVideo49.prompt).slice(0, 100));
   } catch (e) {
     fail++; fails.push('HARNESS ' + e.message); console.error('HARNESS ERROR', e);
   } finally {

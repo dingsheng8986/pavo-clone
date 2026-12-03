@@ -205,6 +205,19 @@ span:has(> .inmenu){position:relative}
 .pl-segblock{border:1px solid var(--border);border-radius:10px;padding:10px;margin:10px 0;background:var(--surface2,var(--surface))}
 .pl-segprompt{margin:8px 0;line-height:1.9}
 .pl-zone{border-top:1px dashed var(--border);padding:8px 0;margin-top:8px}
+/* V18: one current keyframe/video + history strip */
+.seg-cur{outline:2px solid var(--accent);outline-offset:1px}
+.seg-histitem{position:relative;display:inline-flex;flex:0 0 auto;vertical-align:top}
+.seg-histitem .seg-thumb{cursor:pointer}
+.pl-segblock .seg-thumb{width:64px;height:40px;border-radius:8px;object-fit:cover}
+.seg-vthumb{display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:16px}
+.seg-del{position:absolute;top:-6px;right:-6px;width:16px;height:16px;line-height:1;padding:0;border-radius:50%;background:#F26D6D;color:#fff;border:none;font-size:11px;cursor:pointer;z-index:2}
+.seg-curlabel{font-size:11px;color:var(--accent);font-weight:700}
+/* V19: reference thumbnails actually sent + legacy entry tag */
+.seg-refrow{margin-top:8px;gap:6px}
+.seg-refitem{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+.seg-refthumb{width:28px;height:28px;border-radius:6px;object-fit:cover;border:1px solid var(--border)}
+.legacy-tag{font-size:11px;color:var(--muted);opacity:.65;border:1px dashed var(--border);border-radius:6px;padding:1px 5px}
 .pl-wait{border:1px dashed var(--border);border-radius:10px;padding:10px 12px;margin:10px 0}
 @media(max-width:1000px){.plad-layout{grid-template-columns:1fr}.plad-looks{flex-direction:row;flex-wrap:wrap}}
 
@@ -1770,7 +1783,7 @@ function playlets(){return LS.get('pavo_playlets',[])}
 function savePlaylets(l){LS.set('pavo_playlets',l)}
 function customStyles(){return LS.get('pavo_playlet_styles',[])}
 function fmtDateTime(d){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
-function makeSeg(k){return{name:'片段'+k,duration:3+k*2,prompt:'',status:'未生成',kf:'未生成',video:'未生成',src:'',videoUrl:'',kfNote:'',videoNote:'',log:[],kfHist:[],videoHist:[]}}
+function makeSeg(k){return{name:'片段'+k,duration:3+k*2,prompt:'',status:'未生成',kf:'未生成',video:'未生成',src:'',videoUrl:'',kfNote:'',videoNote:'',log:[],kfHist:[],videoHist:[],kfSel:-1,videoSel:-1}}
 function makeShot(i,refs){return{name:SHOT_NAMES[i%SHOT_NAMES.length],prompt:SHOT_PROMPTS[i%SHOT_PROMPTS.length],refs:(refs||[]).slice(),segments:[makeSeg(1),makeSeg(2)]}}
 function makeEpisode(n,title,refs){const count=3+((n*7)%3);const shots=[];for(let i=0;i<count;i++)shots.push(makeShot(i,refs));return{n,title:title||('第'+n+'集'),status:'已完成',final:false,shots}}
 // ----- playlet asset model v2: every asset carries looks[] （形象）, each look has its own desc （生成提示词） + src -----
@@ -2212,7 +2225,7 @@ function tplAsset(kind,name,prompt,lead,extraLooks){
   if(lead)a.lead=true;
   return a;
 }
-function tplSeg(name,duration,prompt){return{name,duration,prompt,status:'未生成',kf:'未生成',video:'未生成',src:'',videoUrl:'',kfNote:'',videoNote:'',log:[],kfHist:[],videoHist:[]}}
+function tplSeg(name,duration,prompt){return{name,duration,prompt,status:'未生成',kf:'未生成',video:'未生成',src:'',videoUrl:'',kfNote:'',videoNote:'',log:[],kfHist:[],videoHist:[],kfSel:-1,videoSel:-1}}
 function tplShot(title,refs,segs){return{name:title,prompt:segs.map(s=>s.prompt).join(' '),refs:refs.slice(),segments:segs}}
 function buildTemplatePlaylet(){
   const STY='三国真人古风';
@@ -2814,17 +2827,35 @@ function episodeAllGenerated(ep){return (ep.shots||[]).length>0&&(ep.shots||[]).
 function selectPlayletShot(i){state.playletShot=i;renderPlayletReview()}
 function refChipLabel(r){return r.includes(' - ')?r:r+' - 基础形象'}
 function segPromptHtml(text,imgNames){return esc(text).replace(/@([一-龥A-Za-z0-9·]+(?: - [一-龥A-Za-z0-9·]+)?)/g,(m,name)=>{if(!imgNames)return '<span class="chip">@'+name+'</span>';const has=imgNames.has(name.split(' - ')[0]);return '<span class="chip '+(has?'ref-has':'ref-none')+'" title="'+(has?'该资产已有生成图，生成时将作参考图':'该资产尚未生成形象，生成时将按文字处理')+'">@'+name+'</span>'})}
+function segHistTitle(kind,h){return kind+(h.time?' · '+h.time:'')+(h.note?' · '+h.note:'')+(h.note===undefined?' · 早期生成 · 未用参考图':'')+'（点击设为当前）'}
+// V19: entries created before V17 carry no note at all — they predate the
+// reference wiring and are tagged as such so old results are never
+// mistaken for anchored generations.
+function isLegacyEntry(h){return !!h&&h.note===undefined}
+function segRefsRowHtml(entryRefs,label){
+  if(!entryRefs||!entryRefs.length)return '';
+  return `<div class="row seg-refrow"><span class="muted">${label}</span>${entryRefs.map(r=>`<span class="seg-refitem">${r.src?`<img class="seg-refthumb" src="${r.src}">`:''}<span>${esc(r.name)}</span></span>`).join('')}</div>`;
+}
 function segBlockHtml(si,sg,gi,refInfo){
+  normalizeSegMedia(sg);
   const kfHist=sg.kfHist||[],videoHist=sg.videoHist||[];
+  const kfCur=sg.kfSel>=0?kfHist[sg.kfSel]:null;
+  const vCur=sg.videoSel>=0?videoHist[sg.videoSel]:null;
+  // V18: ONE current slot per zone; the strip next to it holds only the
+  // OTHER history entries (the current one is never duplicated into it).
+  const kfStrip=kfHist.map((h,hi)=>hi===sg.kfSel?'':`<span class="seg-histitem">${h.src?`<img class="seg-thumb zoomable" src="${h.src}" title="${esc(segHistTitle('关键帧',h))}" onclick="segSelectKf(${si},${gi},${hi})">`:`<span class="seg-thumb g${h.grad||1}" title="${esc(segHistTitle('关键帧',h))}" onclick="segSelectKf(${si},${gi},${hi})"></span>`}<button class="seg-del" title="删除这条历史" onclick="segDelKf(${si},${gi},${hi})">×</button></span>`).join('');
+  const vStrip=videoHist.map((h,hi)=>hi===sg.videoSel?'':`<span class="seg-histitem"><span class="seg-thumb seg-vthumb g${h.grad||3}" title="${esc(segHistTitle('视频',h))}" onclick="segSelectVideo(${si},${gi},${hi})">▶</span><button class="seg-del" title="删除这条历史" onclick="segDelVideo(${si},${gi},${hi})">×</button></span>`).join('');
   return `<div class="pl-segblock">
   <div class="row between"><b>${esc(sg.name)}</b><span class="badge">${sg.duration}s</span></div>
   ${sg.prompt?`<p class="pl-segprompt">${segPromptHtml(sg.prompt,refInfo?refInfo.imgNames:null)}</p>`:''}
-  <div class="pl-zone"><div class="row between"><span class="muted">(关键帧展示片段内容。可选择用作参考，或跳过生成)</span><span class="row"><button title="添加关键帧" onclick="segAddKeyframe(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'image')">生成</button><button ${sg.src?'':'disabled'} onclick="previewSegImage(${si},${gi})">Preview</button><button ${sg.src?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'image')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
+  <div class="pl-zone"><div class="row between"><span class="muted">(关键帧展示片段内容。可选择用作参考，或跳过生成)</span><span class="row"><button title="添加关键帧" onclick="segAddKeyframe(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'image')">${sg.kf==='已生成'?'重新生成':'生成'}</button><button ${sg.src?'':'disabled'} onclick="previewSegImage(${si},${gi})">Preview</button><button ${sg.src?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'image')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
   ${sg.status==='正在生成'&&sg.genKind==='image'?genProgHtml('seg-'+si+'-'+gi+'-image','关键帧生成中'):''}
-  <div class="row" style="margin-top:8px">${sg.src?`<img class="seg-thumb zoomable" src="${sg.src}" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb g${((si+gi)%8)+1}"></span>`}${kfHist.map(h=>h.src?`<img class="seg-thumb zoomable" src="${h.src}" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb g${h.grad||1}"></span>`).join('')}<span class="muted">关键帧：${esc(sg.kf||'未生成')}</span>${sg.kfNote?`<span class="muted pl-refnote">${esc(sg.kfNote)}</span>`:''}</div></div>
-  <div class="pl-zone"><div class="row between"><span class="muted">视频</span><span class="row"><button title="添加视频" onclick="segAddVideo(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'video')">生成</button><button ${sg.videoUrl?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'video')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
+  ${kfCur?segRefsRowHtml(kfCur.refs,'本次参考图：'):segRefsRowHtml(orderRefsByKind(((refInfo&&refInfo.refs)||[]).filter(r=>isRealImageSrc(r.src))).slice(0,5).map(r=>({name:r.name,src:r.src})),'将使用参考图：')}
+  <div class="row" style="margin-top:8px">${kfCur?`<span class="seg-histitem">${kfCur.src?`<img class="seg-thumb seg-cur zoomable" src="${kfCur.src}" title="当前关键帧${kfCur.time?' · '+esc(kfCur.time):''}" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb seg-cur g${kfCur.grad||1}" title="当前关键帧${kfCur.time?' · '+esc(kfCur.time):''}"></span>`}<button class="seg-del" title="删除当前关键帧" onclick="segDelKf(${si},${gi},${sg.kfSel})">×</button></span><span class="seg-curlabel">当前</span>`:`<span class="seg-thumb g${((si+gi)%8)+1}"></span>`}${kfStrip}${kfStrip?'<span class="muted">← 历史（点击可设为当前）</span>':''}<span class="muted">关键帧：${esc(sg.kf||'未生成')}${kfCur&&kfCur.time?' · '+esc(kfCur.time):''}</span>${isLegacyEntry(kfCur)?'<span class="legacy-tag">早期生成 · 未用参考图</span>':''}${sg.kfNote?`<span class="muted pl-refnote">${esc(sg.kfNote)}</span>`:''}</div></div>
+  <div class="pl-zone"><div class="row between"><span class="muted">视频</span><span class="row"><button title="添加视频" onclick="segAddVideo(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'video')">${sg.video==='已生成'?'重新生成':'生成'}</button><button ${sg.videoUrl?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'video')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
   ${sg.status==='正在生成'&&sg.genKind==='video'?genProgHtml('seg-'+si+'-'+gi+'-video','视频生成中'):''}
-  <div class="row" style="margin-top:8px">${sg.videoUrl?`<video src="${sg.videoUrl}" controls style="max-width:220px"></video>`:`<span class="player g${((si+gi)%8)+1}" style="width:120px;height:68px;font-size:20px">▶</span>`}${videoHist.map(h=>`<span class="seg-thumb g${h.grad||3}"></span>`).join('')}<span class="muted">视频：${esc(sg.video||'未生成')}</span>${sg.videoNote?`<span class="muted pl-refnote">${esc(sg.videoNote)}</span>`:''}</div></div>
+  ${segRefsRowHtml(vCur?vCur.refs:null,'本次参考图：')}
+  <div class="row" style="margin-top:8px">${vCur?`<span class="seg-histitem">${vCur.url?`<video src="${vCur.url}" controls style="max-width:220px"></video>`:`<span class="player seg-cur g${vCur.grad||3}" style="width:120px;height:68px;font-size:20px" title="当前视频${vCur.time?' · '+esc(vCur.time):''}">▶</span>`}<button class="seg-del" title="删除当前视频" onclick="segDelVideo(${si},${gi},${sg.videoSel})">×</button></span><span class="seg-curlabel">当前</span>`:`<span class="player g${((si+gi)%8)+1}" style="width:120px;height:68px;font-size:20px">▶</span>`}${vStrip}${vStrip?'<span class="muted">← 历史（点击可设为当前）</span>':''}<span class="muted">视频：${esc(sg.video||'未生成')}${vCur&&vCur.time?' · '+esc(vCur.time):''}</span>${isLegacyEntry(vCur)?'<span class="legacy-tag">早期生成 · 未用参考图</span>':''}${sg.videoNote?`<span class="muted pl-refnote">${esc(sg.videoNote)}</span>`:''}</div></div>
   </div>`;
 }
 function playletEpisodeHtml(p,epN){
@@ -2857,10 +2888,120 @@ function playletEpisodeHtml(p,epN){
 }
 function previewSegImage(si,gi){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(sg&&sg.src)openImagePreview(sg.src)}
 function downloadSegAsset(si,gi,kind){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(!sg)return;const url=kind==='image'?sg.src:sg.videoUrl;if(!url)return;const a=document.createElement('a');a.href=url;a.download=sg.name+(kind==='image'?'-关键帧.png':'-视频.mp4');a.target='_blank';a.click()}
-function segAddKeyframe(si,gi){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(!sg)return;sg.kfHist=sg.kfHist||[];sg.kfHist.push({src:'',grad:1+Math.floor(Math.random()*8)});sg.log.push(new Date().toLocaleTimeString()+' 手动添加关键帧参考（本地）');persistPlaylet(p);renderPlayletReview()}
-function segAddVideo(si,gi){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(!sg)return;sg.videoHist=sg.videoHist||[];sg.videoHist.push({url:'',grad:1+Math.floor(Math.random()*8)});sg.log.push(new Date().toLocaleTimeString()+' 手动添加视频参考（本地）');persistPlaylet(p);renderPlayletReview()}
+function segAddKeyframe(si,gi){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(!sg)return;normalizeSegMedia(sg);sg.kfHist.push({src:'',grad:1+Math.floor(Math.random()*8),note:'手动添加',manual:true,time:new Date().toLocaleTimeString()});sg.log.push(new Date().toLocaleTimeString()+' 手动添加关键帧参考（本地）');persistPlaylet(p);renderPlayletReview()}
+function segAddVideo(si,gi){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(!sg)return;normalizeSegMedia(sg);sg.videoHist.push({url:'',grad:1+Math.floor(Math.random()*8),note:'手动添加',manual:true,time:new Date().toLocaleTimeString()});sg.log.push(new Date().toLocaleTimeString()+' 手动添加视频参考（本地）');persistPlaylet(p);renderPlayletReview()}
+// ----- segment media history model (V18) -----
+// Per segment there is exactly ONE current keyframe and ONE current video.
+// Every generation APPENDS a new entry to kfHist / videoHist (never
+// overwrites an earlier one); sg.src / sg.videoUrl always mirror the
+// selected entry (sg.kfSel / sg.videoSel). Before V18 the current result
+// was rendered AND pushed into history, so the strip showed the newest
+// image twice — that duplication is what the user reported as "两张".
+// normalizeSegMedia backfills the selection index for legacy segments
+// (which carry no kfSel/videoSel) without dropping any stored entry.
+function normalizeSegMedia(sg){
+  if(!sg)return sg;
+  sg.kfHist=Array.isArray(sg.kfHist)?sg.kfHist:[];sg.videoHist=Array.isArray(sg.videoHist)?sg.videoHist:[];
+  if(!(typeof sg.kfSel==='number'&&sg.kfSel>=0&&sg.kfSel<sg.kfHist.length)){
+    if(sg.kfHist.length){
+      let idx=-1;for(let i=sg.kfHist.length-1;i>=0;i--){if((sg.kfHist[i].src||'')===(sg.src||'')){idx=i;break}}
+      sg.kfSel=idx<0?sg.kfHist.length-1:idx;
+    }else if(sg.src){sg.kfHist=[{src:sg.src,grad:1,note:sg.kfNote||'',time:''}];sg.kfSel=0}
+    else sg.kfSel=-1;
+  }
+  if(!(typeof sg.videoSel==='number'&&sg.videoSel>=0&&sg.videoSel<sg.videoHist.length)){
+    if(sg.videoHist.length){
+      let idx=-1;for(let i=sg.videoHist.length-1;i>=0;i--){if((sg.videoHist[i].url||'')===(sg.videoUrl||'')){idx=i;break}}
+      sg.videoSel=idx<0?sg.videoHist.length-1:idx;
+    }else if(sg.videoUrl){sg.videoHist=[{url:sg.videoUrl,grad:3,note:sg.videoNote||'',time:''}];sg.videoSel=0}
+    else sg.videoSel=-1;
+  }
+  return sg;
+}
+function segMediaEntry(si,gi){
+  const p=currentPlaylet();if(!p)return null;const ep=currentEpisode(p);
+  const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];
+  if(!sg)return null;normalizeSegMedia(sg);return{p,sg};
+}
+function segSelectKf(si,gi,idx){
+  const c=segMediaEntry(si,gi);if(!c)return;const{sg,p}=c;const h=(sg.kfHist||[])[idx];if(!h)return;
+  sg.kfSel=idx;sg.src=h.src||'';sg.kfNote=h.note||'';if(!h.manual)sg.kf='已生成';
+  sg.log.push(new Date().toLocaleTimeString()+' 切换当前关键帧为历史记录（'+(h.time||'旧记录')+'）');
+  persistPlaylet(p);renderPlayletReview();
+}
+function segSelectVideo(si,gi,idx){
+  const c=segMediaEntry(si,gi);if(!c)return;const{sg,p}=c;const h=(sg.videoHist||[])[idx];if(!h)return;
+  sg.videoSel=idx;sg.videoUrl=h.url||'';sg.videoNote=h.note||'';if(!h.manual){sg.video='已生成';sg.status='已生成'}
+  sg.log.push(new Date().toLocaleTimeString()+' 切换当前视频为历史记录（'+(h.time||'旧记录')+'）');
+  persistPlaylet(p);renderPlayletReview();
+}
+function segDelKf(si,gi,idx){
+  const c=segMediaEntry(si,gi);if(!c)return;const{sg,p}=c;if(idx<0||idx>=(sg.kfHist||[]).length)return;
+  sg.kfHist.splice(idx,1);
+  if(!sg.kfHist.length){sg.kfSel=-1;sg.src='';sg.kf='未生成';sg.kfNote=''}
+  else{
+    if(idx<sg.kfSel)sg.kfSel--;
+    else if(idx===sg.kfSel)sg.kfSel=sg.kfHist.length-1;
+    const h=sg.kfHist[sg.kfSel];sg.src=h.src||'';sg.kfNote=h.note||'';
+    if(!h.manual)sg.kf='已生成';
+    else if(!sg.kfHist.some(x=>!x.manual)&&!h.src)sg.kf='未生成';
+  }
+  sg.log.push(new Date().toLocaleTimeString()+' 删除一条关键帧历史记录');
+  persistPlaylet(p);renderPlayletReview();
+}
+function segDelVideo(si,gi,idx){
+  const c=segMediaEntry(si,gi);if(!c)return;const{sg,p}=c;if(idx<0||idx>=(sg.videoHist||[]).length)return;
+  sg.videoHist.splice(idx,1);
+  if(!sg.videoHist.length){sg.videoSel=-1;sg.videoUrl='';sg.video='未生成';sg.videoNote='';if(sg.status==='已生成')sg.status='未生成'}
+  else{
+    if(idx<sg.videoSel)sg.videoSel--;
+    else if(idx===sg.videoSel)sg.videoSel=sg.videoHist.length-1;
+    const h=sg.videoHist[sg.videoSel];sg.videoUrl=h.url||'';sg.videoNote=h.note||'';
+    if(!h.manual){sg.video='已生成';sg.status='已生成'}
+    else if(!sg.videoHist.some(x=>!x.manual)&&!h.url){sg.video='未生成';if(sg.status==='已生成')sg.status='未生成'}
+  }
+  sg.log.push(new Date().toLocaleTimeString()+' 删除一条视频历史记录');
+  persistPlaylet(p);renderPlayletReview();
+}
+// ----- reference anchoring for episode generation (V19) -----
+// V17 wired the asset images in, but the model still drifted off them:
+// the prompt never said WHICH reference image is whom, and the "@资产-形象"
+// chip text went to the model verbatim. V19 anchors every send: references
+// are ordered 角色 → 场景 → 道具 (stable by @ref order inside a kind), the
+// sent prompt opens with a 【参考图说明】 paragraph mapping each sent image
+// to its asset, and @chips in the body are replaced by the plain asset
+// name (images) or by <Picture N> (video reference mode, per the official
+// Agnes video convention). The STORED prompt is never modified — only the
+// sent draft (sendPrompt) is transformed.
+function orderRefsByKind(list){
+  const rank={'角色':0,'场景':1,'道具':2};
+  return (list||[]).map((r,i)=>({r,i})).sort((a,b)=>(((rank[a.r.kind]!==undefined?rank[a.r.kind]:3)-(rank[b.r.kind]!==undefined?rank[b.r.kind]:3))||a.i-b.i)).map(x=>x.r);
+}
+function refKindLabel(r){return (r.kind||'资产')+'「'+r.name+'」（'+(r.lookName||'基础形象')+'）'}
+function stripAtRefs(text){
+  return String(text||'').replace(/@([一-龥A-Za-z0-9·]+)(?:\s*-\s*[一-龥A-Za-z0-9·]+)?/g,'$1');
+}
+const REF_ANCHOR_TAIL='生成画面时必须严格保持参考图中人物的面部、发型、服装与体型一致，场景环境与参考图一致，不得更换人物形象。';
+function anchorImagePrompt(text,used){
+  const lines=used.map((r,i)=>'第'+(i+1)+'张参考图是'+refKindLabel(r)).join('，');
+  return '【参考图说明】'+lines+'。'+REF_ANCHOR_TAIL+'\n'+stripAtRefs(text);
+}
+function anchorVideoPrompt(text,used){
+  let out=String(text||'');
+  used.forEach((r,i)=>{
+    const escName=r.name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+    out=out.replace(new RegExp('@'+escName+'(?:\\s*-\\s*[一-龥A-Za-z0-9·]+)?','g'),'<Picture '+(i+1)+'>');
+  });
+  out=stripAtRefs(out);
+  const lines=used.map((r,i)=>'<Picture '+(i+1)+'>是'+refKindLabel(r)).join('，');
+  return '【参考图说明】'+lines+'。'+REF_ANCHOR_TAIL+'\n'+out;
+}
+function cappedRefNote(used,dropped){
+  return '参考：'+used.map(x=>x.name).join('、')+(dropped.length?'（'+dropped.map(x=>x.name).join('、')+'因上限未传入）':'');
+}
 async function genSegmentCore(p,ep,sh,sg,kind,ctrl){
   const cap=kind==='image'?'image':'video';
+  normalizeSegMedia(sg);
   const configured=isConfigured(cap);
   sg.status='正在生成';sg.log.push(new Date().toLocaleTimeString()+' 开始生成'+(kind==='image'?'关键帧':'视频')+'（'+(configured?'真实API':'演示模式')+'）');
   const prompt=(sg.prompt||sh.prompt||'')+' '+sg.name;
@@ -2871,23 +3012,34 @@ async function genSegmentCore(p,ep,sh,sg,kind,ctrl){
   try{
     let r,note='';
     if(kind==='image'){
-      const use=withImg.slice(0,5);
+      // V19: kind-priority order （角色→场景→道具）, cap 5, dropped are named.
+      const ordered=orderRefsByKind(withImg);
+      const use=ordered.slice(0,5),dropped=ordered.slice(5);
       const opts={onPoll:()=>ctrl&&ctrl.boost(5)};
-      if(use.length&&configured){opts.refImages=use.map(x=>x.src);note='参考：'+use.map(x=>x.name).join('、')}
-      else if(use.length){note='演示：参考 '+use.map(x=>x.name).join('、')+'（未配置API，未真正发送参考图）'}
+      let sendPrompt=stripAtRefs(prompt);
+      if(use.length&&configured){opts.refImages=use.map(x=>x.src);sendPrompt=anchorImagePrompt(prompt,use);note=cappedRefNote(use,dropped)}
+      else if(use.length){note='演示：参考 '+use.map(x=>x.name).join('、')+(dropped.length?'（'+dropped.map(x=>x.name).join('、')+'因上限未传入）':'')+'（未配置API，未真正发送参考图）'}
       else if(refs.length){note='参考资产尚未生成形象，已按文字生成'+(configured?'':'（演示模式）')}
-      r=await genMedia(cap,prompt,opts);
+      r=await genMedia(cap,sendPrompt,opts);
       if(r.real&&use.length&&r.refDropped)note='参考图未被接口接受，已按文字生成';
-      sg.kf='已生成';if(r.url)sg.src=r.url;sg.kfHist=sg.kfHist||[];sg.kfHist.push({src:sg.src||'',grad:1+Math.floor(Math.random()*8),note});
-      sg.kfNote=note;
+      // V18: append-only — the new result becomes the current entry; every
+      // earlier generation stays in kfHist and can be re-selected.
+      // V19: the entry also keeps WHICH references were actually sent.
+      const kfEntry={src:r.url||'',grad:1+Math.floor(Math.random()*8),note,time:new Date().toLocaleTimeString(),refs:(configured&&use.length&&!r.refDropped)?use.map(x=>({name:x.name,src:x.src})):[]};
+      sg.kfHist=sg.kfHist||[];sg.kfHist.push(kfEntry);sg.kfSel=sg.kfHist.length-1;
+      sg.src=kfEntry.src;sg.kf='已生成';sg.kfNote=note;
       if(sg.video!=='已生成')sg.status='未生成';
     }else{
       const opts={onPoll:()=>ctrl&&ctrl.boost(5)};
+      let sendPrompt=stripAtRefs(prompt),usedRefs=[];
       const agnesVideo=String(getCfg().video.videoSubmitPath||'/videos')==='/videos';
       if(configured&&agnesVideo&&isHttpUrl(sg.src)){opts.firstFrame=sg.src;note='首帧：本片段关键帧'}
       else if(configured&&agnesVideo){
-        const httpRefs=withImg.filter(x=>isHttpUrl(x.src)).slice(0,5);
-        if(httpRefs.length){opts.images=httpRefs.map(x=>x.src);note='参考：'+httpRefs.map(x=>x.name).join('、')}
+        // V19: same kind-priority order + cap as images; the sent prompt
+        // refers to the pictures as <Picture N> (Agnes reference mode).
+        const httpOrdered=orderRefsByKind(withImg.filter(x=>isHttpUrl(x.src)));
+        const httpRefs=httpOrdered.slice(0,5),httpDropped=httpOrdered.slice(5);
+        if(httpRefs.length){opts.images=httpRefs.map(x=>x.src);usedRefs=httpRefs;sendPrompt=anchorVideoPrompt(prompt,httpRefs);note=cappedRefNote(httpRefs,httpDropped)}
         else if(withImg.length)note='本地图片无法作视频参考，已按文字生成';
         else if(refs.length)note='参考资产尚未生成形象，已按文字生成';
       }
@@ -2896,9 +3048,10 @@ async function genSegmentCore(p,ep,sh,sg,kind,ctrl){
         if(withImg.length)note='演示：参考 '+withImg.map(x=>x.name).join('、')+'（未配置API，未真正发送参考图）';
         else if(refs.length)note='参考资产尚未生成形象，已按文字生成（演示模式）';
       }
-      r=await genMedia(cap,prompt,opts);
-      sg.video='已生成';if(r.url)sg.videoUrl=r.url;sg.status='已生成';sg.videoHist=sg.videoHist||[];sg.videoHist.push({url:sg.videoUrl||'',grad:1+Math.floor(Math.random()*8),note});
-      sg.videoNote=note;
+      r=await genMedia(cap,sendPrompt,opts);
+      const vEntry={url:r.url||'',grad:1+Math.floor(Math.random()*8),note,time:new Date().toLocaleTimeString(),refs:usedRefs.map(x=>({name:x.name,src:x.src}))};
+      sg.videoHist=sg.videoHist||[];sg.videoHist.push(vEntry);sg.videoSel=sg.videoHist.length-1;
+      sg.videoUrl=vEntry.url;sg.video='已生成';sg.status='已生成';sg.videoNote=note;
     }
     sg.log.push(new Date().toLocaleTimeString()+' '+(kind==='image'?'关键帧':'视频')+'生成完成（'+(r.real?'真实API':'演示模式')+'）'+(note?' · '+note:''));
     return true;
@@ -2953,7 +3106,11 @@ function epBatchClear(){state.epBatchSel=[];renderPlayletReview()}
 async function batchGenSelectedShots(kind){await runEpisodeBatch(kind,state.epBatchSel.slice())}
 function segHistory(si,gi){
   const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sh=ep&&(ep.shots||[])[si];const sg=sh&&(sh.segments||[])[gi];if(!sg)return;
-  openModal(`<h3>生成历史 · ${esc(sg.name)}</h3>${(sg.log||[]).length?sg.log.map(l=>`<p class="muted">${esc(l)}</p>`).join(''):'<p class="muted">暂无生成记录</p>'}<button onclick="closeModal()">关闭</button>`);
+  normalizeSegMedia(sg);
+  const ent=(kind,h,idx,sel,fn)=>`<p class="muted">${kind} #${idx+1}${idx===sel?'（当前）':''}${h.time?' · '+esc(h.time):''}${h.note?' · '+esc(h.note):''}${isLegacyEntry(h)?' <span class="legacy-tag">早期生成 · 未用参考图</span>':''}${h.refs&&h.refs.length?' · 参考：'+h.refs.map(r=>esc(r.name)).join('、'):''} ${idx===sel?'':`<button onclick="${fn}(${si},${gi},${idx});closeModal()">设为当前</button>`}</p>`;
+  const kfList=(sg.kfHist||[]).map((h,i)=>ent('关键帧',h,i,sg.kfSel,'segSelectKf')).join('');
+  const vList=(sg.videoHist||[]).map((h,i)=>ent('视频',h,i,sg.videoSel,'segSelectVideo')).join('');
+  openModal(`<h3>生成历史 · ${esc(sg.name)}</h3>${kfList?'<h4>关键帧历史</h4>'+kfList:''}${vList?'<h4>视频历史</h4>'+vList:''}${(kfList||vList)?'<h4>记录</h4>':''}${(sg.log||[]).length?sg.log.map(l=>`<p class="muted">${esc(l)}</p>`).join(''):'<p class="muted">暂无生成记录</p>'}<button onclick="closeModal()">关闭</button>`);
 }
 function addSegment(si){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sh=ep&&(ep.shots||[])[si];if(!sh)return;sh.segments.push(makeSeg(sh.segments.length+1));persistPlaylet(p);renderPlayletReview()}
 function deleteShot(si){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);if(!ep)return;if(!confirm('删除分镜'+(si+1)+'？'))return;ep.shots.splice(si,1);if(state.playletShot>=ep.shots.length)state.playletShot=Math.max(0,ep.shots.length-1);persistPlaylet(p);renderPlayletReview()}

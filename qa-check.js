@@ -326,9 +326,29 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes('opts.images=httpRefs.map(x=>x.src)'), 'S19d video falls back to reference mode with http asset images');
   ok(js.includes('本地图片无法作视频参考，已按文字生成'), 'S19e data-URI-only references honestly fall back to text mode with a label');
   ok(js.includes('参考资产尚未生成形象，已按文字生成'), 'S19f un-generated referenced assets produce the honest text-only label');
-  ok(js.includes('sg.kfNote=note') && js.includes('sg.videoNote=note') && js.includes('kfHist.push({src:sg.src') && js.includes('videoHist.push({url:sg.videoUrl'), 'S19g reference notes recorded on the segment + history entries');
+  ok(js.includes('sg.kfNote=note') && js.includes('sg.videoNote=note') && js.includes('sg.kfHist.push(kfEntry)') && js.includes('sg.videoHist.push(vEntry)') && js.includes('note,time:new Date().toLocaleTimeString()'), 'S19g reference notes recorded on the segment + history entries (V18: append-only entries carry note + timestamp)');
   ok(js.includes("genSegmentCore(p,ep,sh,sg,kind,ctrl)") && js.includes("genSegmentCore(p,ep,t.sh,t.sg,kind,ctrl)"), 'S19h single + batch segment generation share the wired core (project passed in)');
   ok(js.includes('ref-has') && js.includes('ref-none') && js.includes('该资产尚未生成形象，生成时将按文字处理'), 'S19i @chips visually distinguish assets with/without generated images');
+}
+
+// S20: V18 — one current keyframe/video + append-only history with re-selection
+{
+  ok(js.includes('function normalizeSegMedia') && js.includes('sg.kfSel') && js.includes('sg.videoSel'), 'S20a V18 selection model defined (kfSel/videoSel + legacy normalization)');
+  ok(js.includes('function segSelectKf') && js.includes('function segSelectVideo') && js.includes('function segDelKf') && js.includes('function segDelVideo'), 'S20b history entries can be re-selected as current and deleted explicitly (image + video)');
+  ok(js.includes("sg.kf==='已生成'?'重新生成':'生成'") && js.includes("sg.video==='已生成'?'重新生成':'生成'"), 'S20c generate buttons switch to 重新生成 once a result exists (image + video)');
+  ok(js.includes('hi===sg.kfSel') && js.includes('hi===sg.videoSel'), 'S20d history strip excludes the current entry (no more duplicated newest image)');
+  ok(js.includes('seg-cur') && js.includes('点击可设为当前') && js.includes('segSelectKf(${si},${gi},${hi})') && js.includes('segSelectVideo(${si},${gi},${hi})'), 'S20e current slot is marked and history thumbs are click-to-select');
+  ok(js.includes('sg.kfSel=sg.kfHist.length-1') && js.includes('sg.videoSel=sg.videoHist.length-1'), 'S20f every generation appends and selects the newest entry (never overwrites)');
+}
+
+// S21: V19 — reference anchoring for episode generation
+{
+  ok(js.includes('function anchorImagePrompt') && js.includes('function anchorVideoPrompt') && js.includes('【参考图说明】') && js.includes('不得更换人物形象'), 'S21a sent prompts open with a 【参考图说明】 mapping paragraph + consistency instruction');
+  ok(js.includes('function orderRefsByKind') && js.includes("'角色':0") && js.includes("'场景':1") && js.includes("'道具':2"), 'S21b references are ordered 角色 → 场景 → 道具 before sending');
+  ok(js.includes('function stripAtRefs') && js.includes('sendPrompt=anchorImagePrompt(prompt,use)') && js.includes('sendPrompt=anchorVideoPrompt(prompt,httpRefs)'), 'S21c @chips are stripped to plain names (images) / mapped to <Picture N> (video reference mode) in the SENT draft only');
+  ok(js.includes('function cappedRefNote') && js.includes('因上限未传入'), 'S21d assets squeezed out by the 5-image cap are named in the note');
+  ok(js.includes('refs:(configured&&use.length&&!r.refDropped)') && js.includes('function segRefsRowHtml') && js.includes('本次参考图'), 'S21e history entries keep the references actually sent and the zone renders their thumbnails');
+  ok(js.includes('function isLegacyEntry') && js.includes('早期生成 · 未用参考图'), 'S21f pre-V17 entries (no note on file) are tagged 早期生成 · 未用参考图');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

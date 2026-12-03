@@ -202,5 +202,18 @@ span:has(> .inmenu){position:relative}
 .pl-segblock{border:1px solid var(--border);border-radius:10px;padding:10px;margin:10px 0;background:var(--surface2,var(--surface))}
 .pl-segprompt{margin:8px 0;line-height:1.9}
 .pl-zone{border-top:1px dashed var(--border);padding:8px 0;margin-top:8px}
+/* V18: one current keyframe/video + history strip */
+.seg-cur{outline:2px solid var(--accent);outline-offset:1px}
+.seg-histitem{position:relative;display:inline-flex;flex:0 0 auto;vertical-align:top}
+.seg-histitem .seg-thumb{cursor:pointer}
+.pl-segblock .seg-thumb{width:64px;height:40px;border-radius:8px;object-fit:cover}
+.seg-vthumb{display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:16px}
+.seg-del{position:absolute;top:-6px;right:-6px;width:16px;height:16px;line-height:1;padding:0;border-radius:50%;background:#F26D6D;color:#fff;border:none;font-size:11px;cursor:pointer;z-index:2}
+.seg-curlabel{font-size:11px;color:var(--accent);font-weight:700}
+/* V19: reference thumbnails actually sent + legacy entry tag */
+.seg-refrow{margin-top:8px;gap:6px}
+.seg-refitem{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+.seg-refthumb{width:28px;height:28px;border-radius:6px;object-fit:cover;border:1px solid var(--border)}
+.legacy-tag{font-size:11px;color:var(--muted);opacity:.65;border:1px dashed var(--border);border-radius:6px;padding:1px 5px}
 .pl-wait{border:1px dashed var(--border);border-radius:10px;padding:10px 12px;margin:10px 0}
 @media(max-width:1000px){.plad-layout{grid-template-columns:1fr}.plad-looks{flex-direction:row;flex-wrap:wrap}}

@@ -1220,6 +1220,81 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   G('toggleEpBatch')();
   localStorage.removeItem('pavo_playlets');
 
+  // ---------- R42: V18 keyframe/video history — append-only, re-selectable, one current ----------
+  const seg42 = () => ({ name: '片段1', duration: 5, prompt: '张飞走进隆中', status: '未生成', kf: '未生成', video: '未生成', src: '', videoUrl: '', kfNote: '', videoNote: '', log: [], kfHist: [], videoHist: [], kfSel: -1, videoSel: -1 });
+  localStorage.setItem('pavo_playlets', JSON.stringify([{ id: 777301, title: '历史测试', style: '三国真人古风', ratio: '9:16', step: 3, unlocked: 3,
+    assets: { characters: [], scenes: [], props: [] },
+    episodes: [{ n: 1, title: '第一集', shots: [{ name: '拜访', prompt: '张飞走进隆中', refs: [], segments: [seg42()] }] }] }]));
+  G('openPlayletProject')(777301); G('route')();
+  G('goPlayletEpisode')(1); G('route')();
+  const sg42 = () => G('currentPlaylet')().episodes[0].shots[0].segments[0];
+  await G('genSegmentUI')(0, 0, 'image');
+  let s42 = sg42();
+  ok(s42.kfHist.length === 1 && s42.kfSel === 0 && s42.kf === '已生成' && !!s42.kfHist[0].time, 'R42a first keyframe generation appends one history entry (with timestamp) and selects it', JSON.stringify(s42.kfHist));
+  const firstEntry42 = JSON.stringify(s42.kfHist[0]);
+  await G('genSegmentUI')(0, 0, 'image');
+  s42 = sg42();
+  ok(s42.kfHist.length === 2 && s42.kfSel === 1 && JSON.stringify(s42.kfHist[0]) === firstEntry42, 'R42b regenerating APPENDS a second entry — the first is not overwritten — and current moves to the newest', JSON.stringify(s42.kfHist.map(h => h.time)));
+  let epHtml42 = $id('pl-review-content').innerHTML;
+  ok(epHtml42.includes("genSegmentUI(0,0,'image')\">重新生成</button>") && epHtml42.includes("genSegmentUI(0,0,'video')\">生成</button>"), 'R42c keyframe button now reads 重新生成； the not-yet-generated video button still reads 生成');
+  // give the two entries distinct media (as real API results would be) and re-select the older one
+  const p42a = G('currentPlaylet')(); const seg42a = p42a.episodes[0].shots[0].segments[0];
+  seg42a.kfHist[0].src = 'https://cdn.example.com/kf-old.png'; seg42a.kfHist[1].src = 'https://cdn.example.com/kf-new.png'; seg42a.src = 'https://cdn.example.com/kf-new.png';
+  G('persistPlaylet')(p42a);
+  G('segSelectKf')(0, 0, 0);
+  s42 = sg42();
+  ok(s42.kfSel === 0 && s42.src === 'https://cdn.example.com/kf-old.png' && s42.kfNote === s42.kfHist[0].note, 'R42d selecting the older history entry makes it current (src + note mirror it)', s42.src);
+  epHtml42 = $id('pl-review-content').innerHTML;
+  ok(epHtml42.split('kf-old.png').length - 1 === 1 && epHtml42.split('kf-new.png').length - 1 === 1 && epHtml42.includes('seg-cur') && epHtml42.includes('点击可设为当前'), 'R42e render shows the current keyframe exactly once (no duplicate) and the other entry once, in the history strip', '');
+  // deleting the current entry falls back to the newest remaining one
+  G('segDelKf')(0, 0, 0);
+  s42 = sg42();
+  ok(s42.kfHist.length === 1 && s42.kfSel === 0 && s42.src === 'https://cdn.example.com/kf-new.png' && s42.kf === '已生成', 'R42f deleting the current keyframe falls back to the newest remaining entry', s42.src);
+  // video: same append/select/gating flow
+  await G('genSegmentUI')(0, 0, 'video');
+  await G('genSegmentUI')(0, 0, 'video');
+  s42 = sg42();
+  ok(s42.videoHist.length === 2 && s42.videoSel === 1 && s42.video === '已生成' && G('episodeAllGenerated')(G('currentPlaylet')().episodes[0]) === true, 'R42g two video generations append two entries; episode gating opens when a current video exists');
+  const p42b = G('currentPlaylet')(); const seg42b = p42b.episodes[0].shots[0].segments[0];
+  seg42b.videoHist[0].url = 'https://cdn.example.com/v-old.mp4'; seg42b.videoHist[1].url = 'https://cdn.example.com/v-new.mp4'; seg42b.videoUrl = 'https://cdn.example.com/v-new.mp4';
+  G('persistPlaylet')(p42b);
+  G('segSelectVideo')(0, 0, 0);
+  s42 = sg42();
+  ok(s42.videoSel === 0 && s42.videoUrl === 'https://cdn.example.com/v-old.mp4' && G('segDone')(s42) === true, 'R42h re-selecting the older video makes it the current one and gating still reads it as done', s42.videoUrl);
+  G('segDelVideo')(0, 0, 0);
+  s42 = sg42();
+  ok(s42.videoHist.length === 1 && s42.videoUrl === 'https://cdn.example.com/v-new.mp4', 'R42i deleting the current video falls back to the newest remaining entry', s42.videoUrl);
+  G('segDelVideo')(0, 0, 0);
+  s42 = sg42();
+  ok(s42.videoHist.length === 0 && s42.video === '未生成' && s42.videoUrl === '' && G('episodeAllGenerated')(G('currentPlaylet')().episodes[0]) === false, 'R42j deleting the last video entry clears the current video and closes the 预览/生成最终视频 gating');
+  localStorage.removeItem('pavo_playlets');
+
+  // ---------- R43: V19 reference anchoring helpers + legacy tagging + ref thumbnails ----------
+  const ordered43 = G('orderRefsByKind')([{ kind: '道具', name: '摩托' }, { kind: '角色', name: '张飞' }, { kind: '场景', name: '隆中' }, { kind: '角色', name: '刘备' }, { kind: '道具', name: '马车' }]).map(r => r.name).join('、');
+  ok(ordered43 === '张飞、刘备、隆中、摩托、马车', 'R43a references sort 角色 → 场景 → 道具， stable by @order inside a kind', ordered43);
+  ok(G('stripAtRefs')('@张飞 - 基础形象 走进 @隆中-基础形象，天边有 @摩托') === '张飞 走进 隆中，天边有 摩托', 'R43b @chips in the sent draft become plain asset names');
+  const anchored43 = G('anchorImagePrompt')('@张飞 - 基础形象 走进隆中', [{ kind: '角色', name: '张飞', lookName: '基础形象', src: 'x' }, { kind: '场景', name: '隆中', lookName: '雪景', src: 'y' }]);
+  ok(anchored43.startsWith('【参考图说明】第1张参考图是角色「张飞」（基础形象），第2张参考图是场景「隆中」（雪景）。') && anchored43.includes('不得更换人物形象') && !anchored43.includes('@'), 'R43c image send-draft opens with the per-image mapping and carries no @chips', anchored43.slice(0, 60));
+  const anchoredV43 = G('anchorVideoPrompt')('@张飞 - 基础形象 在 @隆中 - 基础形象 前下马', [{ kind: '角色', name: '张飞', lookName: '基础形象', src: 'x' }, { kind: '场景', name: '隆中', lookName: '基础形象', src: 'y' }]);
+  ok(anchoredV43.includes('<Picture 1>是角色「张飞」（基础形象）') && anchoredV43.includes('<Picture 2>是场景「隆中」（基础形象）') && anchoredV43.includes('<Picture 1> 在 <Picture 2> 前下马') && !anchoredV43.includes('@'), 'R43d video reference send-draft maps @refs to <Picture N> and explains which picture is whom', anchoredV43.slice(0, 80));
+  ok(G('cappedRefNote')([{ name: '张飞' }, { name: '隆中' }], [{ name: '摩托' }]) === '参考：张飞、隆中（摩托因上限未传入）', 'R43e capped-out assets are named in the reference note');
+  // legacy (pre-V17) entry: no note on file -> tagged in the zone and in the history modal
+  const seg43 = { name: '片段1', duration: 5, prompt: '旧片段', status: '未生成', kf: '已生成', video: '未生成', src: 'https://cdn.example.com/legacy-kf.png', videoUrl: '', kfNote: '', videoNote: '', log: [], kfHist: [{ src: 'https://cdn.example.com/legacy-kf.png', grad: 1 }], videoHist: [] };
+  const seg43b = { name: '片段1', duration: 5, prompt: '新片段', status: '未生成', kf: '已生成', video: '未生成', src: 'https://cdn.example.com/new-kf.png', videoUrl: '', kfNote: '参考：张飞', videoNote: '', log: [], kfHist: [{ src: 'https://cdn.example.com/new-kf.png', grad: 2, note: '参考：张飞', time: '10:00:00', refs: [{ name: '张飞', src: 'https://cdn.example.com/zf-ref.png' }] }], videoHist: [], kfSel: 0, videoSel: -1 };
+  localStorage.setItem('pavo_playlets', JSON.stringify([{ id: 777302, title: '旧数据测试', style: '三国真人古风', ratio: '9:16', step: 3, unlocked: 3,
+    assets: { characters: [], scenes: [], props: [] },
+    episodes: [{ n: 1, title: '第一集', shots: [{ name: '旧镜', prompt: '', refs: [], segments: [seg43] }, { name: '新镜', prompt: '', refs: [], segments: [seg43b] }] }] }]));
+  G('openPlayletProject')(777302); G('route')();
+  G('goPlayletEpisode')(1); G('route')();
+  const epHtml43 = $id('pl-review-content').innerHTML;
+  ok(epHtml43.includes('早期生成 · 未用参考图'), 'R43f a pre-V17 keyframe entry (no note on file) is tagged 早期生成 · 未用参考图 in the zone');
+  ok(epHtml43.includes('本次参考图') && epHtml43.includes('zf-ref.png'), 'R43g the current entry reference thumbnails are shown in the keyframe zone');
+  G('segHistory')(0, 0);
+  ok($id('modal-body').innerHTML.includes('早期生成 · 未用参考图'), 'R43h the history modal tags the legacy entry too');
+  G('segHistory')(1, 0);
+  ok($id('modal-body').innerHTML.includes('参考：张飞') && !$id('modal-body').innerHTML.includes('早期生成'), 'R43i an anchored entry lists its references in the modal and is NOT tagged legacy');
+  localStorage.removeItem('pavo_playlets');
+
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));
   process.exit(fail ? 1 : 0);
