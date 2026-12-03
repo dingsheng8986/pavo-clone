@@ -1007,7 +1007,7 @@ function openModelPanel(cap){const p=$('#model-panel');p.classList.add('open');r
 function pickModel(m){state.model=m;state.cap=capOf(m);$('#current-model').textContent=m;if(capOf(m)==='llm')$('#current-agent').textContent=m;renderModels();updateSend()}
 function updateSend(){const has=($('#prompt')?.value||'').trim().length>0;const sb=$('#send-btn');if(sb)sb.disabled=!has;const cap=state.mode==='3d'?'video':state.cap;const note=$('#mode-note');if(note)note.innerHTML=isConfigured(cap)?'真实模式：将调用你配置的 '+cap.toUpperCase()+' API':'<span class="badge demo-badge">演示模式：未配置API</span> 结果为占位演示，不会产生真实生成'}
 function resultHtml(p){if(!p.result)return'';const r=p.result;if(r.type==='text')return`<p>${esc(r.text||'')}</p>`;if(r.type==='image'&&r.url)return`<img class="thumb" src="${r.url}">`;if(r.type==='video'&&r.url)return`<video class="thumb" controls src="${r.url}"></video>`;return`<div class="player g${(p.id%8)+1}" style="height:140px;font-size:28px">▶ 演示结果</div>`}
-function updateProj(id,patch){const list=LS.get('pavo_projects',[]);const p=list.find(x=>x.id===id);if(p)Object.assign(p,patch);LS.set('pavo_projects',list);const bar=$('#prog-'+id);if(bar)bar.style.width=(patch.progress||100)+'%';const st=$('#status-'+id);if(st&&patch.status)st.textContent=patch.status}
+function updateProj(id,patch){const list=LS.get('pavo_projects',[]);const p=list.find(x=>x.id===id);if(p)Object.assign(p,patch);LS.set('pavo_projects',list);const bar=$('#prog-'+id);if(bar)bar.style.width=(patch.progress||100)+'%';const st=$('#status-'+id);if(st&&patch.status)st.textContent=patch.status;if(patch.status&&document.querySelector('#chat-projects'))renderChatProjects()}
 async function generate(){
   let prompt=$('#prompt').value.trim(); if(!prompt)return;
   if(state.skill)prompt=state.skill.tpl.replace('{prompt}',prompt);
@@ -1024,6 +1024,7 @@ async function generate(){
   }catch(e){clearInterval(timer);finalStatus='已完成（演示模式，真实调用失败）';finalResult={type:'video-demo',text:''};finalError=e.message;updateProj(proj.id,{progress:100,status:finalStatus,result:finalResult,error:finalError});alert('真实 API 调用失败：'+e.message+'\n已回退到演示模式完成流程。')}
   addGenerationRecord({id:proj.id,projectId:proj.id,cap,prompt,model:state.model,mode:state.mode,created:proj.created,status:finalStatus,result:finalResult,error:finalError});
   renderProjects();
+  if(document.querySelector('#chat-projects'))renderChatProjects();
 }
 function setMode(m){state.mode=m;$('#tab-free').classList.toggle('active',m==='free');$('#tab-3d').classList.toggle('active',m==='3d');$('#free-params').style.display=m==='free'?'flex':'none';$('#d3-params').style.display=m==='3d'?'block':'none';updateSend()}
 
@@ -1098,7 +1099,7 @@ function renderChatProjects(){
 }
 function newChatWork(){const p=createProjectObj('新作品 '+(LS.get('pavo_projects',[]).length+1));state.chatProjectId=p.id;renderChatProjects();renderChatResults();const cp=$('#chat-prompt');if(cp)cp.focus()}
 function chatResults(){return LS.get('pavo_chat_results',[])}
-function addGenerationRecord(rec){const all=chatResults();all.unshift(rec);LS.set('pavo_chat_results',all)}
+function addGenerationRecord(rec){const all=chatResults();all.unshift(rec);LS.set('pavo_chat_results',all);if(document.querySelector('#chat-results'))renderChatResults();if(document.querySelector('#chat-projects'))renderChatProjects()}
 async function chatGenerate(){
   const prompt=$('#chat-prompt').value.trim();if(!prompt)return alert('先输入提示词');
   const cap=chatCap();
