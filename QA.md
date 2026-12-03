@@ -702,3 +702,29 @@ V13 的三视图是把同一张图塞进 3 个带标签的格子（正面/侧面
 | qa-api.js 真实 API | 41 / 0 | **41 / 0**（无变化，无回归） |
 | standalone.html | 312,276 B | **314,994 B**（块替换法重建；内联 JS/CSS 与源文件逐字节一致、`new Function` 语法通过） |
 | 发布 | V15 已发布 | **已发布**：提交「V16 one-click download of all asset images」推送 GitHub Pages，线上校验标记「下载全部资产图片」通过（见仓库提交记录） |
+
+## V17 — 分集生成接通资产库参考图（2026-12-03，用户投诉立项）
+
+### 审计结论（修复前，分集详情的真实行为）
+用户投诉属实。逐路追踪修复前的代码：
+
+- **关键帧「生成」按钮** → `genSegmentUI(si,gi,'image')` → `genSegmentCore(ep,sh,sg,'image')` → `genMedia('image', 提示词, {onPoll})`。全程**没有传任何参考图参数**：`genMedia`/`callReal` 的图片分支只认 `opts.refImage`（单张，三视图功能专用），分集路径从不设置它。分镜的 `sh.refs` 只被 `playletEpisodeHtml` 渲染成展示用 @芯片，**资产库里已生成的形象图（look.src）从未被读取过一次**。
+- **视频「生成」按钮** → 同一 `genSegmentCore(...,'video')` → `genMedia('video', 提示词, {onPoll})`。**既不传首帧、也不传参考图**：`buildVideoSubmitBody` 本来支持按 `opts.firstFrame`/`opts.images` 决定 `mode`（keyframe/reference），但分集路径两样都不给，所以提交体永远是 `mode:'text'`。甚至片段自己已生成的关键帧 `sg.src` 也没有被当作 `first_frame` 传过——keyframe 模式从分集详情根本触发不了。
+- 一句话：**@引用此前纯属摆设**，关键帧与视频都是纯文字生成，资产库的图只在资产库里好看。
+
+### 修复
+- **引用解析** `resolveShotRefs(p,sh,sg)`：把分镜的 @refs（「张飞 - 基础形象」「隆中 - 雪景」或裸名）解析到本项目资产库——按名查 角色/场景/道具、按形象名选 look（缺省第一个），取该 look 的主图（角色=正面照 src，场景/道具=src）；同时扫描分镜/片段提示词里 refs 未覆盖的 @提及，一并纳入；按 @引用顺序去重返回。
+- **关键帧（图片）**：引用资产里有真实图的（http URL 或 data: URI 都收），按引用顺序取前 5 张进顶层 `image: [...]` 数组做图生图（`callReal` 图片分支新增 `opts.refImages` 数组支持，单张 `refImage` 旧路不变）；结果与历史条目记 `kfNote`「参考：张飞、隆中」；接口若拒绝参考字段（沿用既有降级重试）则标注「参考图未被接口接受，已按文字生成」。引用资产全无图时纯文字生成并标注「参考资产尚未生成形象，已按文字生成」——不再静默。
+- **视频**：优先级——片段关键帧是 http(s) URL → keyframe 模式（`first_frame`，标注「首帧：本片段关键帧」）；否则引用资产里的 http 图 → reference 模式（`images: [...]` ≤5，标注「参考：…」）；引用图只有 data: URI（Agnes 需公开 URL）→ 跳过、回退 text 并标注「本地图片无法作视频参考，已按文字生成」；引用资产全无图 → text + 「参考资产尚未生成形象，已按文字生成」。以上仅对 Agnes 形态接口（提交路径 `/videos`）生效；其他形态的视频接口标注「当前视频接口不支持参考图，已按文字生成」。视频历史条目同样记 `videoNote`。
+- **批量同路**：`genSegmentCore` 增加项目参数，单个生成（`genSegmentUI`）与批量（`runEpisodeBatch`，含 V13 批量选择）共用同一接线，无第二套逻辑。
+- **UI 透明**：分集详情的 @芯片（含片段提示词内芯片）按解析结果着色——有生成图的带绿点（`ref-has`），没图的变暗（`ref-none`）并带 title 说明；片段的关键帧/视频区直接显示本次的参考标注（`kfNote`/`videoNote`）。
+- **演示模式**：不假装真发参考图——标注用「演示：参考 张飞、隆中（未配置API，未真正发送参考图）」等演示等价文案，行为与之前一致。
+
+### V17 总账
+| 检查 | V16 终态 | V17 |
+|---|---|---|
+| qa-check.js 静态 | 997 / 0 | **1006 / 0**（新增 S19 共 9 项：解析器/关键帧 refImages 接线/视频首帧与 reference 接线/两条诚实回退标注/标注落盘与历史/单批共用核心/芯片状态类；S15e 同步更新为数组参考契约） |
+| qa-runtime.js 运行时 | 429 / 0 | **435 / 0**（新增 R41 共 6 项：引用解析顺序与逐 look 图/芯片有图绿点无图变暗/演示关键帧参考标注与历史一致/无图引用诚实标注/演示视频同记/批量选择走同一接线） |
+| qa-api.js 真实 API | 41 / 0 | **49 / 0**（新增 A37–A44 共 8 项：关键帧请求按 @序带 data+http 两张参考图/结果与历史记参考名/视频无关键帧走 reference 只带 http 图/视频历史记参考/仅 data 图回退 text+标注/无图引用纯文字+标注/按名选 雪景 look 的图/http 关键帧驱动 keyframe 模式） |
+| standalone.html | 314,994 B | **320,369 B**（块替换法重建；内联 JS/CSS 与源文件逐字节一致、`new Function` 语法通过） |
+| 发布 | V16 已发布 | **已发布**：提交「V17 episode generation uses asset-library reference images」推送 GitHub Pages，线上校验标记通过（见仓库提交记录） |

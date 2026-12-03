@@ -145,7 +145,7 @@ function isRefImage(v){return typeof v==='string'&&(isHttpUrl(v)||v.startsWith('
 async function callReal(cap,prompt,opts={}){
 const c=getCfg()[cap],base=c.baseUrl.replace(/\/$/,''),model=c.model||opts.model||state.model,headers={Authorization:'Bearer '+c.apiKey,'Content-Type':'application/json'};
 if(cap==='llm'){const r=await fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages:[{role:'user',content:prompt}]})});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();return{type:'text',text:j.choices?.[0]?.message?.content||JSON.stringify(j)}}
-if(cap==='image'){const useRef=isRefImage(opts.refImage);const mkBody=withRef=>{const b={model,prompt,n:1,size:imgSizeTier(opts.size)};if(IMG_RATIOS.includes(opts.ratio))b.ratio=opts.ratio;if(withRef)b.image=[opts.refImage];return b};let r=await fetch(base+'/images/generations',{method:'POST',headers,body:JSON.stringify(mkBody(useRef))});let refDropped=false;if(!r.ok&&useRef){refDropped=true;r=await fetch(base+'/images/generations',{method:'POST',headers,body:JSON.stringify(mkBody(false))})}if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();const d=j.data?.[0]||{};return{type:'image',url:d.url||(d.b64_json?('data:image/png;base64,'+d.b64_json):''),refUsed:useRef&&!refDropped,refDropped}}
+if(cap==='image'){const refList=[...new Set([...(Array.isArray(opts.refImages)?opts.refImages:[]),...(isRefImage(opts.refImage)?[opts.refImage]:[])].filter(isRefImage))];const useRef=refList.length>0;const mkBody=withRef=>{const b={model,prompt,n:1,size:imgSizeTier(opts.size)};if(IMG_RATIOS.includes(opts.ratio))b.ratio=opts.ratio;if(withRef)b.image=refList.slice();return b};let r=await fetch(base+'/images/generations',{method:'POST',headers,body:JSON.stringify(mkBody(useRef))});let refDropped=false;if(!r.ok&&useRef){refDropped=true;r=await fetch(base+'/images/generations',{method:'POST',headers,body:JSON.stringify(mkBody(false))})}if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();const d=j.data?.[0]||{};return{type:'image',url:d.url||(d.b64_json?('data:image/png;base64,'+d.b64_json):''),refUsed:useRef&&!refDropped,refDropped,refCount:refList.length}}
 const submitBody=buildVideoSubmitBody(model,prompt,opts,c);
 const r=await fetch(buildVideoSubmitUrl(base,c),{method:'POST',headers,body:JSON.stringify(submitBody)});const j=await readJsonResponse(r);
 if(!r.ok)throw new Error(videoResponseError(j)||('HTTP '+r.status));
@@ -1079,7 +1079,7 @@ function playlets(){return LS.get('pavo_playlets',[])}
 function savePlaylets(l){LS.set('pavo_playlets',l)}
 function customStyles(){return LS.get('pavo_playlet_styles',[])}
 function fmtDateTime(d){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
-function makeSeg(k){return{name:'片段'+k,duration:3+k*2,prompt:'',status:'未生成',kf:'未生成',video:'未生成',src:'',videoUrl:'',log:[],kfHist:[],videoHist:[]}}
+function makeSeg(k){return{name:'片段'+k,duration:3+k*2,prompt:'',status:'未生成',kf:'未生成',video:'未生成',src:'',videoUrl:'',kfNote:'',videoNote:'',log:[],kfHist:[],videoHist:[]}}
 function makeShot(i,refs){return{name:SHOT_NAMES[i%SHOT_NAMES.length],prompt:SHOT_PROMPTS[i%SHOT_PROMPTS.length],refs:(refs||[]).slice(),segments:[makeSeg(1),makeSeg(2)]}}
 function makeEpisode(n,title,refs){const count=3+((n*7)%3);const shots=[];for(let i=0;i<count;i++)shots.push(makeShot(i,refs));return{n,title:title||('第'+n+'集'),status:'已完成',final:false,shots}}
 // ----- playlet asset model v2: every asset carries looks[] （形象）, each look has its own desc （生成提示词） + src -----
@@ -1521,7 +1521,7 @@ function tplAsset(kind,name,prompt,lead,extraLooks){
   if(lead)a.lead=true;
   return a;
 }
-function tplSeg(name,duration,prompt){return{name,duration,prompt,status:'未生成',kf:'未生成',video:'未生成',src:'',videoUrl:'',log:[],kfHist:[],videoHist:[]}}
+function tplSeg(name,duration,prompt){return{name,duration,prompt,status:'未生成',kf:'未生成',video:'未生成',src:'',videoUrl:'',kfNote:'',videoNote:'',log:[],kfHist:[],videoHist:[]}}
 function tplShot(title,refs,segs){return{name:title,prompt:segs.map(s=>s.prompt).join(' '),refs:refs.slice(),segments:segs}}
 function buildTemplatePlaylet(){
   const STY='三国真人古风';
@@ -1891,6 +1891,45 @@ async function genMedia(cap,prompt,opts={}){
   await new Promise(r=>setTimeout(r,1200));
   return{url:'',real:false};
 }
+// ----- step-3 reference wiring (V17) -----
+// A shot's @refs ("张飞 - 基础形象", "隆中 - 雪景", or a bare asset name)
+// resolve against the project's OWN asset library, and generation feeds the
+// referenced looks' generated images back in as reference inputs: keyframes
+// are generated image-to-image from them, videos use keyframe/reference
+// modes. Before V17 the refs were display-only chips and generation never
+// read a single asset image.
+function parseRefLabel(r){
+  const parts=String(r||'').trim().split(/\s+-\s+/);
+  return{name:(parts[0]||'').trim(),look:(parts[1]||'').trim()};
+}
+function findPlayletAsset(p,name){
+  for(const kind of ['角色','场景','道具']){const a=playletAssetsOf(p,kind).find(x=>x.name===name);if(a)return{a,kind}}
+  return null;
+}
+function resolveShotRefs(p,sh,sg){
+  const out=[];const seen=new Set();
+  const push=(name,lookName)=>{
+    name=String(name||'').trim();if(!name)return;
+    const f=findPlayletAsset(p,name);if(!f)return;
+    const looks=assetLooks(f.a);
+    const look=(lookName&&looks.find(l=>l.name===lookName))||looks[0];if(!look)return;
+    const key=f.a.name+'|'+look.name;if(seen.has(key))return;seen.add(key);
+    out.push({name:f.a.name,lookName:look.name,kind:f.kind,src:look.src||''});
+  };
+  (sh.refs||[]).forEach(r=>{const pr=parseRefLabel(r);push(pr.name,pr.look)});
+  // @mentions inside the shot/segment prompt text that sh.refs does not cover
+  const text=(sh.prompt||'')+' '+(sg?(sg.prompt||''):'');
+  if(text.includes('@')){
+    ['角色','场景','道具'].forEach(kind=>{playletAssetsOf(p,kind).forEach(a=>{
+      const idx=text.indexOf('@'+a.name);if(idx<0)return;
+      const rest=text.slice(idx+a.name.length+1);
+      const lm=rest.match(/^\s*-\s*([一-龥A-Za-z0-9·]+)/)||rest.match(/^\s+-\s+([一-龥A-Za-z0-9·]+)/);
+      push(a.name,lm?lm[1]:'');
+    })});
+  }
+  return out;
+}
+function refImgNames(refs){return new Set(refs.filter(r=>isRealImageSrc(r.src)).map(r=>r.name))}
 function segDone(seg){return seg.video==='已生成'}
 function shotStatus(sh){const segs=sh.segments||[];if(segs.some(s=>s.status==='正在生成'))return'正在生成';if(segs.length&&segs.every(segDone))return'已生成';return'未生成'}
 function shotStatusTag(sh){const st=shotStatus(sh);const cls=st==='已生成'?'tag-ok':st==='正在生成'?'tag-run':'tag-none';return `<span class="badge ${cls}">${st}</span>`}
@@ -2083,18 +2122,18 @@ function currentEpisode(p){return (p.episodes||[]).find(e=>e.n===state.playletEp
 function episodeAllGenerated(ep){return (ep.shots||[]).length>0&&(ep.shots||[]).every(sh=>(sh.segments||[]).length>0&&(sh.segments||[]).every(segDone))}
 function selectPlayletShot(i){state.playletShot=i;renderPlayletReview()}
 function refChipLabel(r){return r.includes(' - ')?r:r+' - 基础形象'}
-function segPromptHtml(text){return esc(text).replace(/@([一-龥A-Za-z0-9·]+(?: - [一-龥A-Za-z0-9·]+)?)/g,'<span class="chip">@$1</span>')}
-function segBlockHtml(si,sg,gi){
+function segPromptHtml(text,imgNames){return esc(text).replace(/@([一-龥A-Za-z0-9·]+(?: - [一-龥A-Za-z0-9·]+)?)/g,(m,name)=>{if(!imgNames)return '<span class="chip">@'+name+'</span>';const has=imgNames.has(name.split(' - ')[0]);return '<span class="chip '+(has?'ref-has':'ref-none')+'" title="'+(has?'该资产已有生成图，生成时将作参考图':'该资产尚未生成形象，生成时将按文字处理')+'">@'+name+'</span>'})}
+function segBlockHtml(si,sg,gi,refInfo){
   const kfHist=sg.kfHist||[],videoHist=sg.videoHist||[];
   return `<div class="pl-segblock">
   <div class="row between"><b>${esc(sg.name)}</b><span class="badge">${sg.duration}s</span></div>
-  ${sg.prompt?`<p class="pl-segprompt">${segPromptHtml(sg.prompt)}</p>`:''}
+  ${sg.prompt?`<p class="pl-segprompt">${segPromptHtml(sg.prompt,refInfo?refInfo.imgNames:null)}</p>`:''}
   <div class="pl-zone"><div class="row between"><span class="muted">(关键帧展示片段内容。可选择用作参考，或跳过生成)</span><span class="row"><button title="添加关键帧" onclick="segAddKeyframe(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'image')">生成</button><button ${sg.src?'':'disabled'} onclick="previewSegImage(${si},${gi})">Preview</button><button ${sg.src?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'image')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
   ${sg.status==='正在生成'&&sg.genKind==='image'?genProgHtml('seg-'+si+'-'+gi+'-image','关键帧生成中'):''}
-  <div class="row" style="margin-top:8px">${sg.src?`<img class="seg-thumb zoomable" src="${sg.src}" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb g${((si+gi)%8)+1}"></span>`}${kfHist.map(h=>h.src?`<img class="seg-thumb zoomable" src="${h.src}" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb g${h.grad||1}"></span>`).join('')}<span class="muted">关键帧：${esc(sg.kf||'未生成')}</span></div></div>
+  <div class="row" style="margin-top:8px">${sg.src?`<img class="seg-thumb zoomable" src="${sg.src}" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb g${((si+gi)%8)+1}"></span>`}${kfHist.map(h=>h.src?`<img class="seg-thumb zoomable" src="${h.src}" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb g${h.grad||1}"></span>`).join('')}<span class="muted">关键帧：${esc(sg.kf||'未生成')}</span>${sg.kfNote?`<span class="muted pl-refnote">${esc(sg.kfNote)}</span>`:''}</div></div>
   <div class="pl-zone"><div class="row between"><span class="muted">视频</span><span class="row"><button title="添加视频" onclick="segAddVideo(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'video')">生成</button><button ${sg.videoUrl?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'video')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
   ${sg.status==='正在生成'&&sg.genKind==='video'?genProgHtml('seg-'+si+'-'+gi+'-video','视频生成中'):''}
-  <div class="row" style="margin-top:8px">${sg.videoUrl?`<video src="${sg.videoUrl}" controls style="max-width:220px"></video>`:`<span class="player g${((si+gi)%8)+1}" style="width:120px;height:68px;font-size:20px">▶</span>`}${videoHist.map(h=>`<span class="seg-thumb g${h.grad||3}"></span>`).join('')}<span class="muted">视频：${esc(sg.video||'未生成')}</span></div></div>
+  <div class="row" style="margin-top:8px">${sg.videoUrl?`<video src="${sg.videoUrl}" controls style="max-width:220px"></video>`:`<span class="player g${((si+gi)%8)+1}" style="width:120px;height:68px;font-size:20px">▶</span>`}${videoHist.map(h=>`<span class="seg-thumb g${h.grad||3}"></span>`).join('')}<span class="muted">视频：${esc(sg.video||'未生成')}</span>${sg.videoNote?`<span class="muted pl-refnote">${esc(sg.videoNote)}</span>`:''}</div></div>
   </div>`;
 }
 function playletEpisodeHtml(p,epN){
@@ -2104,14 +2143,17 @@ function playletEpisodeHtml(p,epN){
   const thumbs=(ep.shots||[]).map((sh,si)=>`<button class="${state.playletShot===si?'sel':''}" onclick="selectPlayletShot(${si})">分镜 ${si+1} · ${esc(sh.name)}</button>`).join('');
   const shots=(ep.shots||[]).map((sh,si)=>{
     const segs=sh.segments||[];
+    const shotRefs=resolveShotRefs(p,sh,null);
+    const refInfo={refs:shotRefs,imgNames:refImgNames(shotRefs)};
+    const refChips=(sh.refs||[]).map(r=>{const pr=parseRefLabel(r);const ri=shotRefs.find(x=>x.name===pr.name&&(!pr.look||x.lookName===pr.look))||shotRefs.find(x=>x.name===pr.name);const has=!!(ri&&isRealImageSrc(ri.src));return `<span class="chip ${has?'ref-has':'ref-none'}" title="${has?'该资产已有生成图，生成时将作参考图':'该资产尚未生成形象，生成时将按文字处理'}">@${esc(refChipLabel(r))}${has?' <span class="ref-dot">●</span>':''}</span>`}).join('');
     const waiting=shotStatus(sh)==='未生成'?`<div class="pl-wait"><b>等待生成</b><p class="muted" style="margin:4px 0 0">建议先生成分镜图片，以获得更统一的角色形象和更流畅的故事呈现。</p></div>`:'';
     return `<div class="pl-shot ${state.playletShot===si?'sel':''}"><div class="row between"><span class="row">${state.epBatch?`<label class="pl-batchcheck"><input type="checkbox" ${state.epBatchSel.includes(si)?'checked':''} onchange="toggleEpShotSel(${si},this.checked)"> 选择</label>`:''}<span class="pl-shot-badge">分镜 ${si+1}</span><b>${esc(sh.name)}</b></span><span class="row"><button title="编辑" onclick="openShotPrompt(${si})">✎</button><button title="删除" style="color:#F26D6D" onclick="deleteShot(${si})">🗑</button></span></div>
     <p class="muted" style="margin:6px 0">片段时长请限制在4-15s，输入"@"可引用角色、场景</p>
     <div class="muted">根据以下分镜生成视频</div>
-    <div class="row" style="margin:6px 0">${(sh.refs||[]).map(r=>`<span class="chip">@${esc(refChipLabel(r))}</span>`).join('')||'<span class="muted">暂无引用资产</span>'}</div>
+    <div class="row" style="margin:6px 0">${refChips||'<span class="muted">暂无引用资产</span>'}</div>
     <p style="margin:8px 0">${esc(sh.prompt||'')}</p>
     ${waiting}
-    ${segs.map((sg,gi)=>segBlockHtml(si,sg,gi)).join('')}
+    ${segs.map((sg,gi)=>segBlockHtml(si,sg,gi,refInfo)).join('')}
     <div class="row" style="margin-top:10px"><button onclick="addSegment(${si})">Add segment</button></div></div>`;
   }).join('');
   return `<div class="row"><button onclick="playletGoStep(3)">← 返回分集视频</button><h2 style="margin:0">第${ep.n}集 ${esc(ep.title)}</h2></div>
@@ -2126,15 +2168,48 @@ function previewSegImage(si,gi){const p=currentPlaylet();if(!p)return;const ep=c
 function downloadSegAsset(si,gi,kind){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(!sg)return;const url=kind==='image'?sg.src:sg.videoUrl;if(!url)return;const a=document.createElement('a');a.href=url;a.download=sg.name+(kind==='image'?'-关键帧.png':'-视频.mp4');a.target='_blank';a.click()}
 function segAddKeyframe(si,gi){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(!sg)return;sg.kfHist=sg.kfHist||[];sg.kfHist.push({src:'',grad:1+Math.floor(Math.random()*8)});sg.log.push(new Date().toLocaleTimeString()+' 手动添加关键帧参考（本地）');persistPlaylet(p);renderPlayletReview()}
 function segAddVideo(si,gi){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(!sg)return;sg.videoHist=sg.videoHist||[];sg.videoHist.push({url:'',grad:1+Math.floor(Math.random()*8)});sg.log.push(new Date().toLocaleTimeString()+' 手动添加视频参考（本地）');persistPlaylet(p);renderPlayletReview()}
-async function genSegmentCore(ep,sh,sg,kind,ctrl){
+async function genSegmentCore(p,ep,sh,sg,kind,ctrl){
   const cap=kind==='image'?'image':'video';
-  sg.status='正在生成';sg.log.push(new Date().toLocaleTimeString()+' 开始生成'+(kind==='image'?'关键帧':'视频')+'（'+(isConfigured(cap)?'真实API':'演示模式')+'）');
+  const configured=isConfigured(cap);
+  sg.status='正在生成';sg.log.push(new Date().toLocaleTimeString()+' 开始生成'+(kind==='image'?'关键帧':'视频')+'（'+(configured?'真实API':'演示模式')+'）');
+  const prompt=(sg.prompt||sh.prompt||'')+' '+sg.name;
+  // V17: resolve the shot's @refs against the project's asset library and
+  // feed the referenced looks' generated images into the request.
+  const refs=resolveShotRefs(p,sh,sg);
+  const withImg=refs.filter(r=>isRealImageSrc(r.src));
   try{
-    const r=await genMedia(cap,(sg.prompt||sh.prompt||'')+' '+sg.name,{onPoll:()=>ctrl&&ctrl.boost(5)});
-    if(kind==='image'){sg.kf='已生成';if(r.url)sg.src=r.url;sg.kfHist=sg.kfHist||[];sg.kfHist.push({src:sg.src||'',grad:1+Math.floor(Math.random()*8)})}
-    else{sg.video='已生成';if(r.url)sg.videoUrl=r.url;sg.status='已生成';sg.videoHist=sg.videoHist||[];sg.videoHist.push({url:sg.videoUrl||'',grad:1+Math.floor(Math.random()*8)})}
-    if(kind==='image'&&sg.video!=='已生成')sg.status='未生成';
-    sg.log.push(new Date().toLocaleTimeString()+' '+(kind==='image'?'关键帧':'视频')+'生成完成（'+(r.real?'真实API':'演示模式')+'）');
+    let r,note='';
+    if(kind==='image'){
+      const use=withImg.slice(0,5);
+      const opts={onPoll:()=>ctrl&&ctrl.boost(5)};
+      if(use.length&&configured){opts.refImages=use.map(x=>x.src);note='参考：'+use.map(x=>x.name).join('、')}
+      else if(use.length){note='演示：参考 '+use.map(x=>x.name).join('、')+'（未配置API，未真正发送参考图）'}
+      else if(refs.length){note='参考资产尚未生成形象，已按文字生成'+(configured?'':'（演示模式）')}
+      r=await genMedia(cap,prompt,opts);
+      if(r.real&&use.length&&r.refDropped)note='参考图未被接口接受，已按文字生成';
+      sg.kf='已生成';if(r.url)sg.src=r.url;sg.kfHist=sg.kfHist||[];sg.kfHist.push({src:sg.src||'',grad:1+Math.floor(Math.random()*8),note});
+      sg.kfNote=note;
+      if(sg.video!=='已生成')sg.status='未生成';
+    }else{
+      const opts={onPoll:()=>ctrl&&ctrl.boost(5)};
+      const agnesVideo=String(getCfg().video.videoSubmitPath||'/videos')==='/videos';
+      if(configured&&agnesVideo&&isHttpUrl(sg.src)){opts.firstFrame=sg.src;note='首帧：本片段关键帧'}
+      else if(configured&&agnesVideo){
+        const httpRefs=withImg.filter(x=>isHttpUrl(x.src)).slice(0,5);
+        if(httpRefs.length){opts.images=httpRefs.map(x=>x.src);note='参考：'+httpRefs.map(x=>x.name).join('、')}
+        else if(withImg.length)note='本地图片无法作视频参考，已按文字生成';
+        else if(refs.length)note='参考资产尚未生成形象，已按文字生成';
+      }
+      else if(configured&&(withImg.length||isHttpUrl(sg.src)))note='当前视频接口不支持参考图，已按文字生成';
+      else if(!configured){
+        if(withImg.length)note='演示：参考 '+withImg.map(x=>x.name).join('、')+'（未配置API，未真正发送参考图）';
+        else if(refs.length)note='参考资产尚未生成形象，已按文字生成（演示模式）';
+      }
+      r=await genMedia(cap,prompt,opts);
+      sg.video='已生成';if(r.url)sg.videoUrl=r.url;sg.status='已生成';sg.videoHist=sg.videoHist||[];sg.videoHist.push({url:sg.videoUrl||'',grad:1+Math.floor(Math.random()*8),note});
+      sg.videoNote=note;
+    }
+    sg.log.push(new Date().toLocaleTimeString()+' '+(kind==='image'?'关键帧':'视频')+'生成完成（'+(r.real?'真实API':'演示模式')+'）'+(note?' · '+note:''));
     return true;
   }catch(e){
     sg.status=sg.video==='已生成'?'已生成':'未生成';
@@ -2147,7 +2222,7 @@ async function genSegmentUI(si,gi,kind){
   sg.genKind=kind;
   persistPlaylet(p);renderPlayletReview();
   const ctrl=startGenProgress('seg-'+si+'-'+gi+'-'+kind);
-  const okFlag=await genSegmentCore(ep,sh,sg,kind,ctrl);
+  const okFlag=await genSegmentCore(p,ep,sh,sg,kind,ctrl);
   ctrl.finish(okFlag);
   sg.genKind=null;
   persistPlaylet(p);renderPlayletReview();
@@ -2166,7 +2241,7 @@ async function runEpisodeBatch(kind,shotIdxs){
   let done=0,okN=0,failN=0;
   await runPool(tasks,3,async t=>{
     const ctrl=startGenProgress('seg-'+t.si+'-'+t.gi+'-'+kind);
-    const okFlag=await genSegmentCore(ep,t.sh,t.sg,kind,ctrl);
+    const okFlag=await genSegmentCore(p,ep,t.sh,t.sg,kind,ctrl);
     ctrl.finish(okFlag);
     if(okFlag)okN++;else failN++;
     done++;overall.set(done/tasks.length*90);

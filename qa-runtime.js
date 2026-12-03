@@ -1184,6 +1184,42 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   sandbox.fetch = origFetch40;
   localStorage.removeItem('pavo_playlets');
 
+  // ---------- R41: V17 episode generation wired to asset-library references ----------
+  const seg41 = (prompt) => ({ name: '片段1', duration: 5, prompt, status: '未生成', kf: '未生成', video: '未生成', src: '', videoUrl: '', kfNote: '', videoNote: '', log: [], kfHist: [], videoHist: [] });
+  localStorage.setItem('pavo_playlets', JSON.stringify([{ id: 777201, title: '参考测试', style: '三国真人古风', ratio: '9:16', step: 3, unlocked: 3,
+    assets: { characters: [
+      { id: 'c41a', name: '张飞', grad: 1, src: '', gen: 1, looks: [{ name: '基础形象', desc: '张飞', src: 'data:image/png;base64,ZF41', grad: 1 }] },
+      { id: 'c41b', name: '关羽', grad: 2, src: '', gen: 1, looks: [{ name: '基础形象', desc: '关羽', src: '', grad: 2 }] }],
+      scenes: [{ id: 's41', name: '隆中', grad: 3, src: '', gen: 1, looks: [{ name: '基础形象', desc: '隆中', src: 'https://cdn.example.com/lz.png', grad: 3 }] }], props: [] },
+    episodes: [{ n: 1, title: '第一集', shots: [
+      { name: '拜访', prompt: '@张飞 走进隆中', refs: ['张飞 - 基础形象', '隆中 - 基础形象', '关羽 - 基础形象'], segments: [seg41('@张飞 走进隆中')] },
+      { name: '独行', prompt: '@关羽 独行', refs: ['关羽 - 基础形象'], segments: [seg41('@关羽 独行')] },
+      { name: '再访', prompt: '@张飞 再访隆中', refs: ['张飞 - 基础形象'], segments: [seg41('@张飞 再访隆中')] }] }] }]));
+  G('openPlayletProject')(777201); G('route')();
+  G('goPlayletEpisode')(1); G('route')();
+  const p41 = G('currentPlaylet')();
+  const resolved41 = G('resolveShotRefs')(p41, p41.episodes[0].shots[0], p41.episodes[0].shots[0].segments[0]);
+  ok(resolved41.length === 3 && resolved41[0].name === '张飞' && resolved41[0].src.startsWith('data:image') && resolved41[1].name === '隆中' && resolved41[1].src.startsWith('https://') && resolved41[2].name === '关羽' && resolved41[2].src === '', 'R41a @refs resolve against the project asset library in order, with per-look images', JSON.stringify(resolved41.map(r => r.name)));
+  const epHtml41 = $id('pl-review-content').innerHTML;
+  ok(epHtml41.includes('chip ref-has') && epHtml41.includes('ref-dot') && epHtml41.includes('chip ref-none') && epHtml41.includes('该资产尚未生成形象'), 'R41b @chips distinguish assets with a generated image (dot) from those without (dimmed + title)');
+  await G('genSegmentUI')(0, 0, 'image');
+  let sg41 = G('currentPlaylet')().episodes[0].shots[0].segments[0];
+  ok(sg41.kf === '已生成' && sg41.kfNote.startsWith('演示：参考 张飞、隆中') && (sg41.kfHist[sg41.kfHist.length - 1] || {}).note === sg41.kfNote, 'R41c demo keyframe records the would-be references （张飞+隆中， imageless 关羽 excluded), honestly labeled as demo', sg41.kfNote);
+  await G('genSegmentUI')(1, 0, 'image');
+  sg41 = G('currentPlaylet')().episodes[0].shots[1].segments[0];
+  ok(sg41.kfNote === '参考资产尚未生成形象，已按文字生成（演示模式）', 'R41d referenced asset without an image gets the honest text-only label', sg41.kfNote);
+  await G('genSegmentUI')(0, 0, 'video');
+  sg41 = G('currentPlaylet')().episodes[0].shots[0].segments[0];
+  ok(sg41.video === '已生成' && sg41.videoNote.startsWith('演示：参考 张飞、隆中') && (sg41.videoHist[sg41.videoHist.length - 1] || {}).note === sg41.videoNote, 'R41e demo video records its would-be references the same way', sg41.videoNote);
+  // batch-select path uses the same wiring
+  G('toggleEpBatch')(); G('toggleEpShotSel')(2, true);
+  await G('batchGenSelectedShots')('image');
+  sg41 = G('currentPlaylet')().episodes[0].shots[2].segments[0];
+  const sum41 = G('getState')().lastBatchSummary;
+  ok(sg41.kf === '已生成' && sg41.kfNote.startsWith('演示：参考 张飞') && sum41 && sum41.ok === 1 && sum41.fail === 0, 'R41f batch-selected generation uses the same reference wiring', sg41.kfNote + ' / ' + JSON.stringify(sum41));
+  G('toggleEpBatch')();
+  localStorage.removeItem('pavo_playlets');
+
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));
   process.exit(fail ? 1 : 0);

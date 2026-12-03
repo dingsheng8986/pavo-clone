@@ -237,6 +237,70 @@ async function waitFor(fn, timeoutMs = 8000) {
     await G('genPlayletAssetImage')();
     pstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
     ok(pstats.lastImageBody.prompt === verbDesc, 'A36b verbatim prompt is sent as-is (no framing suffix appended)', String(pstats.lastImageBody.prompt).slice(0, 40));
+
+    // V17: episode segment generation is wired to the project's OWN asset
+    // library — a shot's @referenced looks' generated images are fed into the
+    // keyframe (image) and video requests instead of being display-only.
+    const segP17 = (over = {}) => Object.assign({ name: '片段1', duration: 5, prompt: '@张飞 - 基础形象 走进 @隆中 - 基础形象', status: '未生成', kf: '未生成', video: '未生成', src: '', videoUrl: '', log: [], kfHist: [], videoHist: [] }, over);
+    const proj17 = { id: 987001, title: 'V17参考测试', style: '三国真人古风', assets: {
+      characters: [{ id: 'v17c1', name: '张飞', looks: [{ name: '基础形象', desc: '张飞', src: 'data:image/png;base64,REFZF', grad: 1 }] }],
+      scenes: [{ id: 'v17s1', name: '隆中', looks: [{ name: '基础形象', desc: '隆中', src: 'https://cdn.example.test/longzhong.png', grad: 2 }, { name: '雪景', desc: '隆中雪景', src: 'https://cdn.example.test/longzhong-snow.png', grad: 3 }] }],
+      props: [] }, episodes: [] };
+    const sh17 = { name: '拜访', prompt: '@张飞 - 基础形象 走进 @隆中 - 基础形象', refs: ['张飞 - 基础形象', '隆中 - 基础形象'], segments: [] };
+    const ep17 = { n: 1, title: '测试集', shots: [sh17] };
+    const sgA = segP17(); sh17.segments.push(sgA);
+    const okA = await G('genSegmentCore')(proj17, ep17, sh17, sgA, 'image', null);
+    let s17 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(okA && Array.isArray(s17.lastImageBody.image) && s17.lastImageBody.image.length === 2 && s17.lastImageBody.image[0] === 'data:image/png;base64,REFZF' && s17.lastImageBody.image[1] === 'https://cdn.example.test/longzhong.png', 'A37 keyframe request carries the referenced asset-library images in @ref order (data URI + http URL)', JSON.stringify(s17.lastImageBody.image || null));
+    ok(sgA.kf === '已生成' && sgA.kfNote === '参考：张飞、隆中' && (sgA.kfHist[sgA.kfHist.length - 1] || {}).note === '参考：张飞、隆中', 'A38 keyframe result + history entry record which references were used', sgA.kfNote);
+
+    // Video with http asset images but no keyframe yet -> Agnes reference mode
+    // (data-URI references cannot be used for video and are skipped).
+    const sgB = segP17(); sh17.segments.push(sgB);
+    const okB = await G('genSegmentCore')(proj17, ep17, sh17, sgB, 'video', null);
+    s17 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(okB && s17.lastAgnesBody.mode === 'reference' && JSON.stringify(s17.lastAgnesBody.images) === JSON.stringify(['https://cdn.example.test/longzhong.png']), 'A39 video submits reference mode with the http asset images only', JSON.stringify(s17.lastAgnesBody));
+    ok(sgB.video === '已生成' && sgB.videoNote === '参考：隆中' && (sgB.videoHist[sgB.videoHist.length - 1] || {}).note === '参考：隆中', 'A40 video history entry records the reference used', sgB.videoNote);
+
+    // Video where the only referenced image is a local data URI -> text mode
+    // with the honest label (Agnes needs public URLs).
+    const proj17b = { id: 987002, title: 'V17本地图测试', style: '现代都市写实风', assets: {
+      characters: [{ id: 'v17c2', name: '张飞', looks: [{ name: '基础形象', desc: '张飞', src: 'data:image/png;base64,REFZF', grad: 1 }] }],
+      scenes: [{ id: 'v17s2', name: '隆中', looks: [{ name: '基础形象', desc: '隆中', src: '', grad: 2 }] }],
+      props: [] }, episodes: [] };
+    const sh17b = { name: '独行', prompt: '@张飞 - 基础形象', refs: ['张飞 - 基础形象', '隆中 - 基础形象'], segments: [] };
+    const ep17b = { n: 1, title: '测试集', shots: [sh17b] };
+    const sgC = segP17({ prompt: '@张飞 - 基础形象' }); sh17b.segments.push(sgC);
+    const okC = await G('genSegmentCore')(proj17b, ep17b, sh17b, sgC, 'video', null);
+    s17 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(okC && s17.lastAgnesBody.mode === 'text' && !s17.lastAgnesBody.images && sgC.videoNote === '本地图片无法作视频参考，已按文字生成', 'A41 data-URI-only references fall back to text mode with the honest label', sgC.videoNote + ' / ' + JSON.stringify(s17.lastAgnesBody));
+
+    // Referenced assets with NO generated image -> text-only keyframe + label;
+    // and a named look （雪景） resolves to that look's image, not the default.
+    const proj17c = { id: 987003, title: 'V17未生成测试', style: '现代都市写实风', assets: {
+      characters: [{ id: 'v17c3', name: '张飞', looks: [{ name: '基础形象', desc: '张飞', src: '', grad: 1 }] }],
+      scenes: [{ id: 'v17s3', name: '隆中', looks: [{ name: '基础形象', desc: '隆中', src: '', grad: 2 }] }],
+      props: [] }, episodes: [] };
+    const sh17c = { name: '空镜', prompt: '@张飞 - 基础形象', refs: ['张飞 - 基础形象', '隆中 - 基础形象'], segments: [] };
+    const ep17c = { n: 1, title: '测试集', shots: [sh17c] };
+    const sgD = segP17({ prompt: '@张飞 - 基础形象' }); sh17c.segments.push(sgD);
+    await G('genSegmentCore')(proj17c, ep17c, sh17c, sgD, 'image', null);
+    s17 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(s17.lastImageBody && !s17.lastImageBody.image && sgD.kfNote === '参考资产尚未生成形象，已按文字生成', 'A42 un-generated referenced assets -> text-only keyframe with the honest label', sgD.kfNote);
+    proj17c.assets.scenes[0].looks.push({ name: '雪景', desc: '隆中雪景', src: 'https://cdn.example.test/snow.png', grad: 3 });
+    const sh17d = { name: '雪夜', prompt: '@隆中 - 雪景', refs: ['隆中 - 雪景'], segments: [] };
+    const ep17d = { n: 1, title: '测试集', shots: [sh17d] };
+    const sgE = segP17({ prompt: '@隆中 - 雪景' }); sh17d.segments.push(sgE);
+    await G('genSegmentCore')(proj17c, ep17d, sh17d, sgE, 'image', null);
+    s17 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(Array.isArray(s17.lastImageBody.image) && s17.lastImageBody.image.length === 1 && s17.lastImageBody.image[0] === 'https://cdn.example.test/snow.png' && sgE.kfNote === '参考：隆中', 'A43 a named look （雪景） resolves to that look image, not the default look', JSON.stringify(s17.lastImageBody.image || null));
+
+    // A segment whose generated keyframe is a public URL drives video
+    // keyframe mode (first_frame), ahead of asset references.
+    const sgF = segP17({ src: 'https://cdn.example.test/kf.png', kf: '已生成' }); sh17.segments.push(sgF);
+    const okF = await G('genSegmentCore')(proj17, ep17, sh17, sgF, 'video', null);
+    s17 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(okF && s17.lastAgnesBody.mode === 'keyframe' && s17.lastAgnesBody.first_frame === 'https://cdn.example.test/kf.png' && sgF.videoNote === '首帧：本片段关键帧', 'A44 http keyframe drives video keyframe mode (first_frame) with its label', JSON.stringify(s17.lastAgnesBody));
   } catch (e) {
     fail++; fails.push('HARNESS ' + e.message); console.error('HARNESS ERROR', e);
   } finally {

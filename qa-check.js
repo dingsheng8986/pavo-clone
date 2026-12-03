@@ -284,7 +284,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   const cssSrc = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
   ok(cssSrc.includes('.genprog') && cssSrc.includes('.genprog-track') && cssSrc.includes('.pl-batchbar') && cssSrc.includes('.pl-batchcheck'), 'S15c V13 styles present (progress + batch)');
   ok(js.includes("genProgHtml('epbatch'") && js.includes("genProgHtml('assetbatch'") && js.includes("genProgHtml('plad3v'") && js.includes("genProgHtml('chat-'"), 'S15d overall / three-view / chat progress bars wired');
-  ok(js.includes('b.image=[opts.refImage]') && js.includes("size:imgSizeTier(opts.size)") && js.includes('IMG_RATIOS'), 'S15e image requests follow the official contract (image: string[], size tier, ratio)');
+  ok(js.includes('b.image=refList.slice()') && js.includes('opts.refImages') && js.includes("size:imgSizeTier(opts.size)") && js.includes('IMG_RATIOS'), 'S15e image requests follow the official contract (image: string[] from refImages/refImage, size tier, ratio)');
 }
 
 // S16: V14 — three-view is ONE wide character sheet (not a 3-cell puzzle)
@@ -316,6 +316,19 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes('暂无已生成的图片可下载'), 'S18c zero-image project shows the empty notice');
   ok(js.includes("'_'+sanitizeDlName(l.name)+'.png'") && js.includes("'_三视图.png'"), 'S18d filename pattern {资产名}_{形象名}.png + {资产名}_{形象名}_三视图.png');
   ok(js.includes('正在下载 ') && js.includes('state.lastAssetImgDl') && js.includes("a.target='_blank'"), 'S18e live progress label, summary state, and new-tab fallback wired');
+}
+
+// S19: V17 — episode generation is wired to the project's asset-library images
+{
+  ok(js.includes('function resolveShotRefs') && js.includes('function parseRefLabel') && js.includes('function findPlayletAsset'), 'S19a V17 ref resolver defined (refs -> project asset library looks)');
+  ok(js.includes('opts.refImages=use.map(x=>x.src)'), 'S19b keyframe generation passes referenced asset images as refImages');
+  ok(js.includes("opts.firstFrame=sg.src") && js.includes("note='首帧：本片段关键帧'"), 'S19c video uses the segment keyframe as first_frame when it is a public URL');
+  ok(js.includes('opts.images=httpRefs.map(x=>x.src)'), 'S19d video falls back to reference mode with http asset images');
+  ok(js.includes('本地图片无法作视频参考，已按文字生成'), 'S19e data-URI-only references honestly fall back to text mode with a label');
+  ok(js.includes('参考资产尚未生成形象，已按文字生成'), 'S19f un-generated referenced assets produce the honest text-only label');
+  ok(js.includes('sg.kfNote=note') && js.includes('sg.videoNote=note') && js.includes('kfHist.push({src:sg.src') && js.includes('videoHist.push({url:sg.videoUrl'), 'S19g reference notes recorded on the segment + history entries');
+  ok(js.includes("genSegmentCore(p,ep,sh,sg,kind,ctrl)") && js.includes("genSegmentCore(p,ep,t.sh,t.sg,kind,ctrl)"), 'S19h single + batch segment generation share the wired core (project passed in)');
+  ok(js.includes('ref-has') && js.includes('ref-none') && js.includes('该资产尚未生成形象，生成时将按文字处理'), 'S19i @chips visually distinguish assets with/without generated images');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);
