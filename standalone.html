@@ -123,6 +123,7 @@ span:has(> .inmenu){position:relative}
 .pl-epcard{cursor:pointer}
 .pl-check{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.65);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;margin:0}
 .pl-check input{width:18px;height:18px}
+.pl-paste-preview{white-space:pre-wrap;word-break:break-word}
 
 </style></head>
 <body><div class="layout">
@@ -1015,10 +1016,13 @@ async function generate(){
   const projects=LS.get('pavo_projects',[]);projects.unshift(proj);LS.set('pavo_projects',projects);
   go('canvas');renderProjects();
   let pct=0;const timer=setInterval(()=>{pct=Math.min(pct+8,92);updateProj(proj.id,{progress:pct})},250);
+  let finalStatus,finalResult,finalError;
   try{
     const {result,real}=await runGeneration(cap,prompt,{model:state.model});
-    clearInterval(timer);updateProj(proj.id,{progress:100,status:real?'已完成（真实API）':'已完成（演示模式）',result});
-  }catch(e){clearInterval(timer);updateProj(proj.id,{progress:100,status:'已完成（演示模式，真实调用失败）',result:{type:'video-demo',text:''},error:e.message});alert('真实 API 调用失败：'+e.message+'\n已回退到演示模式完成流程。')}
+    clearInterval(timer);finalStatus=real?'已完成（真实API）':'已完成（演示模式）';finalResult=result;
+    updateProj(proj.id,{progress:100,status:finalStatus,result});
+  }catch(e){clearInterval(timer);finalStatus='已完成（演示模式，真实调用失败）';finalResult={type:'video-demo',text:''};finalError=e.message;updateProj(proj.id,{progress:100,status:finalStatus,result:finalResult,error:finalError});alert('真实 API 调用失败：'+e.message+'\n已回退到演示模式完成流程。')}
+  addGenerationRecord({id:proj.id,projectId:proj.id,cap,prompt,model:state.model,mode:state.mode,created:proj.created,status:finalStatus,result:finalResult,error:finalError});
   renderProjects();
 }
 function setMode(m){state.mode=m;$('#tab-free').classList.toggle('active',m==='free');$('#tab-3d').classList.toggle('active',m==='3d');$('#free-params').style.display=m==='free'?'flex':'none';$('#d3-params').style.display=m==='3d'?'block':'none';updateSend()}
@@ -1094,6 +1098,7 @@ function renderChatProjects(){
 }
 function newChatWork(){const p=createProjectObj('新作品 '+(LS.get('pavo_projects',[]).length+1));state.chatProjectId=p.id;renderChatProjects();renderChatResults();const cp=$('#chat-prompt');if(cp)cp.focus()}
 function chatResults(){return LS.get('pavo_chat_results',[])}
+function addGenerationRecord(rec){const all=chatResults();all.unshift(rec);LS.set('pavo_chat_results',all)}
 async function chatGenerate(){
   const prompt=$('#chat-prompt').value.trim();if(!prompt)return alert('先输入提示词');
   const cap=chatCap();
@@ -1109,7 +1114,7 @@ async function chatGenerate(){
 function renderChatResults(){
   const el=$('#chat-results');if(!el)return;
   const list=chatResults().filter(r=>!state.chatProjectId||r.projectId===state.chatProjectId||!r.projectId);
-  el.innerHTML=list.length?list.map(r=>`<div class="panel"><div class="row between"><b>${r.cap==='video'?'🎥 视频':'🖼 图像'} · ${esc(r.model)}</b><span class="muted">${esc(r.created)} · ${esc(r.status)}</span></div><p>${esc(r.prompt)}</p>${r.result?resultHtml({id:r.id,result:r.result}):'<div class="progress"><i style="width:60%"></i></div>'}${r.error?`<div class="muted">错误：${esc(r.error)}</div>`:''}<div class="row" style="margin-top:8px"><button onclick="saveResultToProject(${r.id})">保存到项目</button><button onclick="downloadResult(${r.id})">下载占位</button><button onclick="copyResultPrompt(${r.id})">复制提示词</button></div></div>`).join(''):'<p class="muted">暂无生成记录，在上方输入提示词点发送。</p>';
+  el.innerHTML=list.length?list.map(r=>`<div class="panel"><div class="row between"><b>${r.cap==='video'?'🎥 视频':r.cap==='llm'?'💬 文本':'🖼 图像'} · ${esc(r.model)}</b><span class="muted">${esc(r.created)} · ${esc(r.status)}</span></div><p>${esc(r.prompt)}</p>${r.result?resultHtml({id:r.id,result:r.result}):'<div class="progress"><i style="width:60%"></i></div>'}${r.error?`<div class="muted">错误：${esc(r.error)}</div>`:''}<div class="row" style="margin-top:8px"><button onclick="saveResultToProject(${r.id})">保存到项目</button><button onclick="downloadResult(${r.id})">下载占位</button><button onclick="copyResultPrompt(${r.id})">复制提示词</button></div></div>`).join(''):'<p class="muted">暂无生成记录，在上方输入提示词点发送。</p>';
 }
 function saveResultToProject(id){const r=chatResults().find(x=>x.id===id);if(!r)return;const list=LS.get('pavo_projects',[]);let p=list.find(x=>x.id===r.projectId);if(!p){p=createProjectObj(r.prompt.slice(0,24)||'生成项目');}p.result=r.result;p.status=r.status;p.prompt=r.prompt;LS.set('pavo_projects',LS.get('pavo_projects',[]).map(x=>x.id===p.id?p:x));alert('已保存到项目「'+p.title+'」，在画布页可查看')}
 function downloadResult(id){const r=chatResults().find(x=>x.id===id);if(!r)return;if(r.result&&r.result.url){const a=document.createElement('a');a.href=r.result.url;a.download='pavo-result';a.target='_blank';a.click();return}const blob=new Blob(['Pavo Clone 演示结果占位\n提示词：'+r.prompt+'\n模型：'+r.model+'\n时间：'+r.created],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pavo-result-'+r.id+'.txt';a.click();URL.revokeObjectURL(a.href)}
@@ -1467,15 +1472,21 @@ function makeEpisode(n,title,refs){const count=3+((n*7)%3);const shots=[];for(le
 function derivePlayletAssets(){let gi=0;const mk=(name,extra)=>Object.assign({id:'pa'+Date.now().toString(36)+(gi++)+Math.random().toString(36).slice(2,5),name,grad:(gi%8)+1,src:'',gen:1},extra||{});
   return{characters:[mk('主角',{badge:'主角'}),mk('配角')],scenes:[mk('场景一'),mk('场景二')],props:[mk('道具一')]}}
 function splitScriptEpisodes(text){
-  const marker=/^第[一二三四五六七八九十百零〇\d]+集[：:\s、．.]*/;
-  const eps=[];let cur=null;
-  String(text||'').split(/\r?\n/).forEach(ln=>{
-    const t=ln.trim();
-    if(marker.test(t)){if(cur)eps.push(cur);cur={title:t.replace(marker,'').trim(),lines:[]}}
-    else if(cur)cur.lines.push(ln);
+  // Split on 第X集 markers ANYWHERE in the text (line starts or inline in one line).
+  const src=String(text||'');
+  const re=/第[一二三四五六七八九十百零〇\d]+集/g;
+  const marks=[];let m;
+  while((m=re.exec(src))!==null)marks.push({start:m.index,end:re.lastIndex});
+  if(!marks.length)return [];
+  return marks.map((mk,i)=>{
+    const body=src.slice(mk.end,i+1<marks.length?marks[i+1].start:src.length);
+    const cleaned=body.replace(/^[\s：:、．.·—-]+/,'');
+    const firstLine=cleaned.split(/\r?\n/).map(s=>s.trim()).find(Boolean)||'';
+    let title='';
+    if(firstLine&&firstLine.length<=24&&!/[。！？!?]/.test(firstLine))title=firstLine;
+    else{const mm=cleaned.trim().match(/^[^。！？!?\n]{1,24}/);title=mm?mm[0].trim():firstLine.slice(0,24)}
+    return{title:title.slice(0,24),text:body.trim()};
   });
-  if(cur)eps.push(cur);
-  return eps.map(e=>({title:e.title,text:e.lines.join('\n')}));
 }
 function guessGenre(text){const t=String(text||'');if(/古代|穿越|朝堂|皇宫|江湖/.test(t))return'古装穿越';if(/总裁|霸总|豪门|契约/.test(t))return'都市情感';if(/仙|修仙|门派|灵气/.test(t))return'仙侠玄幻';if(/悬疑|凶手|谜|侦探/.test(t))return'悬疑推理';if(/末世|丧尸|废土/.test(t))return'末世求生';return'都市情感'}
 function buildPlayletOutline(text,llmData){
@@ -1508,9 +1519,11 @@ async function buildPlayletProject(opts){
   const title=(llmData&&llmData.title)||opts.title||'未命名短剧';
   return{id:Date.now()+Math.floor(Math.random()*999),title:String(title).slice(0,40),style:opts.style||'',ratio:opts.ratio||'9:16',source:opts.source||'upload',scriptText:opts.scriptText||'',ideaText:opts.ideaText||'',outline:buildPlayletOutline(sourceText,llmData),episodes,assets,autoSync:true,step:1,unlocked:1,grad:1+Math.floor(Math.random()*8),created:fmtDateTime(new Date()),sample:false};
 }
+function clearPlayletNote(){const n=$('#pl-create-note');if(n)n.textContent=''}
 function finishPlayletCreate(p){
   const l=playlets();l.unshift(p);savePlaylets(l);
   state.playletScript=null;state.playletSampleObj=null;state.playletEpisode=null;
+  clearPlayletNote();
   location.hash='#/playlet/review/'+p.id;
 }
 // ----- create page: tabs / script intake -----
@@ -1534,7 +1547,7 @@ function renderPlayletScriptArea(){
   dz.style.display='none';card.style.display='';
   const isPaste=s.kind==='paste';
   const preview=s.content?esc(s.content.slice(0,120)):'（docx 文件已接收：本地不解析正文，按文件名创建项目）';
-  card.innerHTML=`<div class="panel" style="margin:0"><div class="row between"><b>📄 ${esc(s.title)}</b><button onclick="removePlayletScript()">✕ 移除</button></div><div class="muted">${isPaste?'已粘贴文本':('文件：'+esc(s.name||''))} · ${s.content?s.content.length+' 字':'正文未解析'}</div><p class="muted" style="margin:8px 0 0">${preview}</p></div>`;
+  card.innerHTML=`<div class="panel" style="margin:0"><div class="row between"><b>📄 ${esc(s.title)}</b><button onclick="removePlayletScript()">✕ 移除</button></div><div class="muted">${isPaste?'已粘贴文本':('文件：'+esc(s.name||''))} · ${s.content?s.content.length+' 字':'正文未解析'}</div><p class="muted pl-paste-preview" style="margin:8px 0 0">${preview}</p></div>`;
   if(btn){btn.disabled=false;btn.textContent='剧本解析'}
 }
 function renderPlayletStyleBtns(){const label=state.playletStyle||'风格库 ▾';['pl-style-btn','pl-style-btn2'].forEach(id=>{const b=$('#'+id);if(b)b.textContent=label})}
@@ -1565,15 +1578,19 @@ function playletEpisodeCount(){const sel=$('#pl-episodes');if(!sel)return 5;if(s
 async function startPlayletCreate(){
   const s=state.playletScript;if(!s)return;
   const note=$('#pl-create-note');if(note)note.textContent='正在解析剧本…';
-  const firstLine=(s.content||'').split(/\r?\n/).map(x=>x.trim()).find(Boolean);
-  const p=await buildPlayletProject({source:'upload',scriptText:s.content||'',title:s.title||firstLine||'未命名短剧',style:state.playletStyle,ratio:$('#pl-ratio')?.value||'9:16',episodeCount:1,wantLLM:true});
-  finishPlayletCreate(p);
+  try{
+    const firstLine=(s.content||'').split(/\r?\n/).map(x=>x.trim()).find(Boolean);
+    const p=await buildPlayletProject({source:'upload',scriptText:s.content||'',title:s.title||firstLine||'未命名短剧',style:state.playletStyle,ratio:$('#pl-ratio')?.value||'9:16',episodeCount:1,wantLLM:true});
+    finishPlayletCreate(p);
+  }catch(e){clearPlayletNote();alert('剧本解析失败：'+e.message)}
 }
 async function startPlayletCreateAI(){
   const idea=($('#pl-ai-text')?.value||'').trim();if(!idea)return;
   const note=$('#pl-create-note');if(note)note.textContent='正在生成剧本…';
-  const p=await buildPlayletProject({source:'ai',ideaText:idea,scriptText:'',title:idea.slice(0,24),style:state.playletStyle,ratio:$('#pl-ratio2')?.value||'9:16',episodeCount:playletEpisodeCount(),wantLLM:true});
-  finishPlayletCreate(p);
+  try{
+    const p=await buildPlayletProject({source:'ai',ideaText:idea,scriptText:'',title:idea.slice(0,24),style:state.playletStyle,ratio:$('#pl-ratio2')?.value||'9:16',episodeCount:playletEpisodeCount(),wantLLM:true});
+    finishPlayletCreate(p);
+  }catch(e){clearPlayletNote();alert('剧本生成失败：'+e.message)}
 }
 
 
@@ -1593,6 +1610,7 @@ function currentPlaylet(){
 function persistPlaylet(p){if(!p||p.sample)return;const l=playlets();const i=l.findIndex(x=>x.id===p.id);if(i>=0)l[i]=p;else l.unshift(p);savePlaylets(l)}
 function setPlayletListTab(t){state.playletListTab=t;const b1=$('#pl-list-tab-mine'),b2=$('#pl-list-tab-featured');if(b1)b1.classList.toggle('active',t==='mine');if(b2)b2.classList.toggle('active',t==='featured');renderPlayletGrid()}
 function renderPlaylet(){
+  clearPlayletNote();
   setPlayletTab(state.playletTab);
   renderPlayletScriptArea();renderPlayletStyleBtns();playletAiInput();playletEpSel();
   const mb=$('#pl-manage-btn');if(mb)mb.textContent=state.playletManage?'完成':'管理';
@@ -1786,7 +1804,7 @@ function playletEpisodeHtml(p,epN){
     const segs=sh.segments||[];
     const kfN=segs.filter(s=>s.kf==='已生成').length,vidN=segs.filter(segDone).length;
     const dur=segs.reduce((a,s)=>a+(s.duration||0),0);
-    const segRows=segs.map((sg,gi)=>`<div class="pl-seg">${sg.src?`<img class="seg-thumb" src="${sg.src}" style="object-fit:cover">`:`<span class="seg-thumb g${((si+gi)%8)+1}"></span>`}<b>${esc(sg.name)}</b><span class="muted">${sg.duration}s · ${esc(sg.status)}</span><span class="row"><button onclick="genSegmentUI(${si},${gi},'image')">关键帧 生成</button><button onclick="genSegmentUI(${si},${gi},'video')">视频 生成</button><button onclick="segHistory(${si},${gi})">历史</button></span></div>`).join('');
+    const segRows=segs.map((sg,gi)=>`<div class="pl-seg">${sg.src?`<img class="seg-thumb" src="${sg.src}" style="object-fit:cover">`:`<span class="seg-thumb g${((si+gi)%8)+1}"></span>`}<b>${esc(sg.name)}</b><span class="muted">${sg.duration}s · 关键帧：${esc(sg.kf||'未生成')} · 视频：${esc(sg.video||'未生成')}</span><span class="row"><button onclick="genSegmentUI(${si},${gi},'image')">关键帧 生成</button><button onclick="genSegmentUI(${si},${gi},'video')">视频 生成</button><button onclick="segHistory(${si},${gi})">历史</button></span></div>`).join('');
     return `<div class="pl-shot ${state.playletShot===si?'sel':''}"><div class="row between"><b>分镜${si+1}：${esc(sh.name)}</b>${shotStatusTag(sh)}</div>
     <div class="muted">分镜时长 ${dur}s / 关键帧 ${kfN}/${segs.length} / 视频 ${vidN}/${segs.length}</div>
     <p style="margin:8px 0">分镜提示词：${esc(sh.prompt||'')} <button onclick="openShotPrompt(${si})">✎ 编辑</button></p>

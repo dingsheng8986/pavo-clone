@@ -770,6 +770,62 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(lsGet('pavo_playlets', []).length === 0, 'R30o3 sample projects are not persisted');
   G('go')('playlet'); G('route')();
 
+  // ---------- R31: V7 real-browser defect fixes ----------
+  const TEST_SCRIPT = '第一集 初入江湖\n少年推开客栈大门。\n第二集 夜探山庄\n少年夜里潜入山庄。';
+
+  // R31a defect 2 (unit): 第X集 markers split anywhere — multiline and inline
+  const spA = G('splitScriptEpisodes')(TEST_SCRIPT);
+  ok(spA.length === 2 && spA[0].title.includes('初入江湖') && spA[1].title.includes('夜探山庄'), 'R31a1 multiline script splits into 2 titled episodes', JSON.stringify(spA.map(e => e.title)));
+  const spB = G('splitScriptEpisodes')('第一集 初入江湖。少年推开客栈大门。第二集 夜探山庄。少年夜里潜入山庄。');
+  ok(spB.length === 2 && spB[0].title.includes('初入江湖') && spB[1].title.includes('夜探山庄'), 'R31a2 inline markers in a single line split into 2 episodes', JSON.stringify(spB.map(e => e.title)));
+
+  // R31b defect 1: paste preserves newlines verbatim; counter counts raw text; card renders pre-wrap
+  G('go')('playlet'); G('route')();
+  G('openPasteModal')();
+  $id('plm-paste-text').value = TEST_SCRIPT;
+  G('playletPasteInput')();
+  ok(Number($id('plm-paste-count').textContent) === TEST_SCRIPT.length, 'R31b1 paste counter counts raw text incl. newlines', String($id('plm-paste-count').textContent) + ' vs ' + TEST_SCRIPT.length);
+  G('submitPaste')();
+  const pst = G('getState')().playletScript;
+  ok(pst && pst.content === TEST_SCRIPT, 'R31b2 stored paste preserves newlines verbatim');
+  const cardHtml = $id('pl-script-card').innerHTML;
+  ok(cardHtml.includes('pl-paste-preview') && cardHtml.includes('初入江湖\n少年推开客栈大门'), 'R31b3 pasted card renders pre-wrap with newlines intact in markup');
+
+  // R31c defect 4 + defect 2 end-to-end: parse creates the 2-episode project; status note cleared (also on re-render)
+  await G('startPlayletCreate')();
+  const plsV7 = lsGet('pavo_playlets', []);
+  ok(plsV7.length === 1 && plsV7[0].episodes.length === 2 && plsV7[0].episodes[0].title.includes('初入江湖') && plsV7[0].episodes[1].title.includes('夜探山庄'), 'R31c1 parse of pasted script creates 2 titled episodes', JSON.stringify(plsV7[0] && plsV7[0].episodes.map(e => e.title)));
+  ok($id('pl-create-note').textContent === '', 'R31c2 parse status cleared after completion');
+  $id('pl-create-note').textContent = '正在解析剧本…';
+  G('go')('playlet'); G('route')();
+  ok($id('pl-create-note').textContent === '', 'R31c3 stale parse status cleared when playlet page re-renders');
+
+  // R31d defect 3: segment row shows BOTH states; keyframe click flips its own status text
+  G('openPlayletProject')(plsV7[0].id); G('route')();
+  G('goPlayletEpisode')(1); G('route')();
+  let epHtml = $id('pl-review-content').innerHTML;
+  ok(epHtml.includes('关键帧：未生成') && epHtml.includes('视频：未生成'), 'R31d1 segment row shows explicit 关键帧/视频 未生成 states');
+  await G('genSegmentUI')(0, 0, 'image');
+  epHtml = $id('pl-review-content').innerHTML;
+  ok(epHtml.includes('关键帧：已生成') && epHtml.includes('视频：未生成'), 'R31d2 keyframe generation flips segment keyframe status text to 已生成');
+  ok(epHtml.includes('关键帧 1/'), 'R31d3 shot keyframe counter derives from the same flags');
+  const segV7 = G('currentPlaylet')().episodes[0].shots[0].segments[0];
+  ok(segV7.kf === '已生成' && segV7.video === '未生成', 'R31d4 segment flags consistent (keyframe done, video pending)');
+
+  // R31e defect 5: home demo generation appends a workbench generation record
+  const recBefore = lsGet('pavo_chat_results', []).length;
+  $id('prompt').value = 'R31首页演示生成';
+  await G('generate')();
+  await sleep(50);
+  const recs = lsGet('pavo_chat_results', []);
+  ok(recs.length === recBefore + 1, 'R31e1 home demo generation appends exactly one generation record', recs.length + ' vs ' + recBefore);
+  const rec = recs[0];
+  ok(rec && rec.prompt.includes('R31首页演示生成') && rec.status.includes('演示模式') && !!rec.result && !!rec.model && !!rec.created && !!rec.projectId, 'R31e2 record carries prompt/model/status/result/timestamp', rec && rec.status);
+  G('getState')().chatProjectId = rec.projectId;
+  G('renderChatResults')();
+  const crHtml = $id('chat-results').innerHTML;
+  ok(crHtml.includes('R31首页演示生成') && !crHtml.includes('暂无生成记录'), 'R31e3 workbench 生成记录 renders the home generation entry');
+
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));
   process.exit(fail ? 1 : 0);
