@@ -183,14 +183,14 @@ function renderAvatarMenu(){
   <button onclick="openAccountModal();hideMenus()">账号</button>
   <button onclick="openWatermarkModal();hideMenus()">AI生成水印设置</button>
   <button onclick="openRedeemModal();hideMenus()">权益兑换</button>
-  <button style="color:#f87171" onclick="logout();hideMenus()">退出登录</button>`;
+  <button style="color:#F26D6D" onclick="logout();hideMenus()">退出登录</button>`;
 }
 function onUserBtn(){const u=getUser();if(!u){go('login');return}$('#settings-menu').classList.remove('open');renderAvatarMenu();$('#user-menu').classList.toggle('open')}
 function logout(){localStorage.removeItem('pavo_user');renderUser();alert('已退出登录（本地）');go('home')}
 function copyUserId(){if(navigator.clipboard)navigator.clipboard.writeText(getUserId());alert('用户ID已复制')}
 function deleteAccount(){if(!confirm('确定删除账号？将清除本机用户、积分与对话数据（本地演示，不影响任何服务器）。'))return;['pavo_user','pavo_user_id','pavo_credits','pavo_agent_sessions'].forEach(k=>localStorage.removeItem(k));closeModal();renderUser();alert('账号已删除（本地）');go('home')}
 function openAccountModal(){const u=getUser();if(!u)return alert('请先登录');
-  openModal(`<h3>账户信息</h3><p>用户名：${esc(u.nickname)}</p><p>手机号：${esc(maskPhone(u.phone))}</p><p>微信号：<span class="badge">绑定</span></p><p>用户ID：<span class="kv">${esc(getUserId())}</span></p><div class="row"><button onclick="copyUserId()">复制用户ID</button><button style="color:#f87171" onclick="deleteAccount()">删除账号</button><button onclick="closeModal()">关闭</button></div>`)}
+  openModal(`<h3>账户信息</h3><p>用户名：${esc(u.nickname)}</p><p>手机号：${esc(maskPhone(u.phone))}</p><p>微信号：<span class="badge">绑定</span></p><p>用户ID：<span class="kv">${esc(getUserId())}</span></p><div class="row"><button onclick="copyUserId()">复制用户ID</button><button style="color:#F26D6D" onclick="deleteAccount()">删除账号</button><button onclick="closeModal()">关闭</button></div>`)}
 function openWatermarkModal(){const w=LS.get('pavo_watermark',{remove:true});
   openModal(`<h3>AI生成水印设置</h3><p class="muted">开启后，生成内容将去除水印（本地设置，保存到本机）。</p><label><input type="checkbox" id="wm-remove" ${w.remove?'checked':''} style="width:auto"> 去除水印</label><div class="row" style="margin-top:12px"><button class="primary" onclick="saveWatermark()">保存设置</button><button onclick="closeModal()">取消</button></div>`)}
 function saveWatermark(){LS.set('pavo_watermark',{remove:!!$('#wm-remove').checked});closeModal();alert('水印设置已保存（本地）')}
@@ -720,7 +720,7 @@ function delAsset(id,silent){
   else{const h=LS.get('pavo_assets_hidden',[]);if(!h.includes(id))h.push(id);LS.set('pavo_assets_hidden',h)}
   if(!silent)renderVisuals();
 }
-function assetMore(id){openModal('<h3>更多操作</h3><p class="muted">该资产的更多操作（本地）。</p><button style="color:#f87171" onclick="delAsset(\''+id+'\');closeModal();renderVisuals()">删除</button> <button onclick="closeModal()">取消</button>')}
+function assetMore(id){openModal('<h3>更多操作</h3><p class="muted">该资产的更多操作（本地）。</p><button style="color:#F26D6D" onclick="delAsset(\''+id+'\');closeModal();renderVisuals()">删除</button> <button onclick="closeModal()">取消</button>')}
 function downloadAsset(id){const a=allVisualItems().find(x=>x.id===id);if(!a)return;if(a.src){const l=document.createElement('a');l.href=a.src;l.download=a.name;l.target='_blank';l.click();return}const blob=new Blob(['Pavo Clone 资产占位\n名称：'+a.name],{type:'text/plain'});const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download=a.name+'.txt';l.click();URL.revokeObjectURL(l.href)}
 function sendAssetToCanvas(id){const a=allVisualItems().find(x=>x.id===id);let p=currentProject()||LS.get('pavo_projects',[])[0];if(!p)p=createProjectObj('未命名项目','画布项目');editingId=p.id;go('editor',p.id);addNode(a&&(a.kind==='video'||a.kind==='short')?'视频':'图片',a?a.name:'资产')}
 function visualUpload(e){const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const assets=LS.get('pavo_assets',[]);assets.unshift({id:'up'+Date.now(),kind:'image',name:f.name,src:r.result,source:'上传'});LS.set('pavo_assets',assets);renderVisuals()};r.readAsDataURL(f)}
@@ -737,7 +737,7 @@ function renderAssets(){renderVisuals()}
 
 // ---------- 3D-BOX list + editor ----------
 function update3DSend(){const sb=$('#d3-list-send');if(sb)sb.disabled=!($('#d3-prompt')?.value||'').trim()}
-function new3DItem(name,prompt){return{id:Date.now()+Math.floor(Math.random()*999),name:name||'未命名3D项目',prompt:prompt||'',model:$('#d3-model')?.value||'Agnes Video 2.5 Flash',ratio:$('#d3-list-ratio')?.value||'16:9',duration:$('#d3-list-duration')?.value||'自动',objects:[],lights:[],cameras:[],keyframes:[],settings:{bg:'#0a0a0a',ground:'#1a1a1a',fog:false,grid:true,axis:true,rotate:false},shots:[{scene:'默认场景',camera:'全景固定机位',role:'主角',desc:'开场镜头，交代环境'}]}}
+function new3DItem(name,prompt){return{id:Date.now()+Math.floor(Math.random()*999),name:name||'未命名3D项目',prompt:prompt||'',model:$('#d3-model')?.value||'Agnes Video 2.5 Flash',ratio:$('#d3-list-ratio')?.value||'16:9',duration:$('#d3-list-duration')?.value||'自动',objects:[],lights:[],cameras:[],keyframes:[],settings:{bg:'#0D1017',ground:'#1A2130',fog:false,grid:true,axis:true,rotate:false},shots:[{scene:'默认场景',camera:'全景固定机位',role:'主角',desc:'开场镜头，交代环境'}]}}
 function create3DFromPrompt(){const prompt=$('#d3-prompt').value.trim();if(!prompt)return;const item=new3DItem(prompt.slice(0,24),prompt);const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);render3D();go('3deditor',item.id)}
 function create3D(){const item=new3DItem('未命名3D项目','');const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);render3D();go('3deditor',item.id);return item}
 function createNew3DProject(){const item=new3DItem('未命名3D项目','');const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);state.editing3dId=item.id;go('3deditor',item.id);render3DEditor()}
@@ -754,12 +754,12 @@ function render3DEditor(){
   if(!d){title.textContent='3D 项目（先在列表新建/选择一条）';return}
   title.textContent=d.name;
   renderUser();
-  const stage=$('#d3-stage');if(stage)stage.style.background=d.settings?.bg||'#0a0a0a';
+  const stage=$('#d3-stage');if(stage)stage.style.background=d.settings?.bg||'#0D1017';
   ensure3DTransforms(d.objects);ensure3DTransforms(d.lights,1.5);ensure3DTransforms(d.cameras,2);
-  const tree=$('#d3-tree');if(tree){const items=[...(d.objects||[]).map(o=>({sec:'objects',o})),...(d.lights||[]).map(o=>({sec:'lights',o})),...(d.cameras||[]).map(o=>({sec:'cameras',o}))];tree.innerHTML=items.length?items.map(({sec,o})=>`<div class="row between" style="padding:3px 0;${state.selected3d&&state.selected3d.sec===sec&&state.selected3d.id===o.id?'background:#12312a;border-radius:6px':''}"><span style="cursor:pointer" onclick="selectSceneObj('${sec}',${o.id})">${sec==='objects'?'🧊':sec==='lights'?'💡':'🎥'} ${esc(o.label)}</span><button onclick="delSceneObj('${sec}',${o.id})">删</button></div>`).join(''):'<p class="muted">场景为空</p>'}
+  const tree=$('#d3-tree');if(tree){const items=[...(d.objects||[]).map(o=>({sec:'objects',o})),...(d.lights||[]).map(o=>({sec:'lights',o})),...(d.cameras||[]).map(o=>({sec:'cameras',o}))];tree.innerHTML=items.length?items.map(({sec,o})=>`<div class="row between" style="padding:3px 0;${state.selected3d&&state.selected3d.sec===sec&&state.selected3d.id===o.id?'background:rgba(124,140,255,.16);border-radius:6px':''}"><span style="cursor:pointer" onclick="selectSceneObj('${sec}',${o.id})">${sec==='objects'?'🧊':sec==='lights'?'💡':'🎥'} ${esc(o.label)}</span><button onclick="delSceneObj('${sec}',${o.id})">删</button></div>`).join(''):'<p class="muted">场景为空</p>'}
   const lights=$('#d3-lights');if(lights)lights.innerHTML=(d.lights||[]).length?d.lights.map(o=>`<div class="muted">💡 ${esc(o.label)}</div>`).join(''):'<p class="muted">暂无光源</p>';
   const cams=$('#d3-cameras');if(cams)cams.innerHTML=(d.cameras||[]).length?d.cameras.map(o=>`<div class="muted">🎥 ${esc(o.label)}</div>`).join(''):'<p class="muted">暂无机位</p>';
-  if(d.settings){const bg=$('#d3-bg'),gr=$('#d3-ground');if(bg)bg.value=d.settings.bg||'#0a0a0a';if(gr)gr.value=d.settings.ground||'#1a1a1a';const fog=$('#d3-fog'),grid=$('#d3-grid'),axis=$('#d3-axis'),rot=$('#d3-rotate');if(fog)fog.checked=!!d.settings.fog;if(grid)grid.checked=!!d.settings.grid;if(axis)axis.checked=!!d.settings.axis;if(rot)rot.checked=!!d.settings.rotate}
+  if(d.settings){const bg=$('#d3-bg'),gr=$('#d3-ground');if(bg)bg.value=d.settings.bg||'#0D1017';if(gr)gr.value=d.settings.ground||'#1A2130';const fog=$('#d3-fog'),grid=$('#d3-grid'),axis=$('#d3-axis'),rot=$('#d3-rotate');if(fog)fog.checked=!!d.settings.fog;if(grid)grid.checked=!!d.settings.grid;if(axis)axis.checked=!!d.settings.axis;if(rot)rot.checked=!!d.settings.rotate}
   renderKeyframes();update3DTimeLabel();render3DScene();
 }
 function selectSceneObj(sec,id){state.selected3d={sec,id};render3DEditor()}
@@ -787,33 +787,33 @@ function compute3DScene(W=900,H=430){
   (d.objects||[]).forEach(o=>push('objects',o));(d.lights||[]).forEach(o=>push('lights',o));(d.cameras||[]).forEach(o=>push('cameras',o));
   return items.sort((a,b)=>b.depth-a.depth);
 }
-function draw3DFace(ctx,pts,fill,alpha){if(pts.length<3)return;ctx.globalAlpha=alpha;ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='rgba(0,229,160,.7)';ctx.stroke();ctx.globalAlpha=1}
+function draw3DFace(ctx,pts,fill,alpha){if(pts.length<3)return;ctx.globalAlpha=alpha;ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='rgba(124,140,255,.75)';ctx.stroke();ctx.globalAlpha=1}
 function render3DScene(){
   const d=current3D();const cv=$('#d3-canvas');const items=d?compute3DScene(cv?.width||900,cv?.height||430):[];
   state.lastScene3D=items;
   const objs=$('#d3-objects');if(objs)objs.innerHTML=items.map(it=>`<div class="d3-obj" style="left:${Math.round(it.sx-32)}px;top:${Math.round(it.sy-52)}px;opacity:${it.alpha.toFixed(2)}">${esc(it.label)}</div>`).join('');
   if(!cv||typeof cv.getContext!=='function')return;
   const ctx=cv.getContext('2d');if(!ctx)return;const W=cv.width,H=cv.height,s=d.settings||{};
-  ctx.clearRect(0,0,W,H);ctx.fillStyle=s.bg||'#0a0a0a';ctx.fillRect(0,0,W,H);
+  ctx.clearRect(0,0,W,H);ctx.fillStyle=s.bg||'#0D1017';ctx.fillRect(0,0,W,H);
   // ground plane
-  const gcol=s.ground||'#1a1a1a';const corners=[[-4,0,-4],[4,0,-4],[4,0,4],[-4,0,4]].map(c=>project3D(c[0],c[1],c[2],W,H));
+  const gcol=s.ground||'#1A2130';const corners=[[-4,0,-4],[4,0,-4],[4,0,4],[-4,0,4]].map(c=>project3D(c[0],c[1],c[2],W,H));
   draw3DFace(ctx,corners,gcol,0.9);
-  if(s.grid){ctx.strokeStyle='rgba(120,120,120,.35)';for(let i=-4;i<=4;i++){const a=project3D(i,0,-4,W,H),b=project3D(i,0,4,W,H);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();const c2=project3D(-4,0,i,W,H),e2=project3D(4,0,i,W,H);ctx.beginPath();ctx.moveTo(c2.x,c2.y);ctx.lineTo(e2.x,e2.y);ctx.stroke()}}
-  if(s.axis){const o=project3D(0,0,0,W,H);[['#ef4444',[2.2,0,0]],['#22c55e',[0,2.2,0]],['#3b82f6',[0,0,2.2]]].forEach(([col,v])=>{const e=project3D(v[0],v[1],v[2],W,H);ctx.strokeStyle=col;ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(e.x,e.y);ctx.stroke()})}
+  if(s.grid){ctx.strokeStyle='rgba(153,163,184,.30)';for(let i=-4;i<=4;i++){const a=project3D(i,0,-4,W,H),b=project3D(i,0,4,W,H);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();const c2=project3D(-4,0,i,W,H),e2=project3D(4,0,i,W,H);ctx.beginPath();ctx.moveTo(c2.x,c2.y);ctx.lineTo(e2.x,e2.y);ctx.stroke()}}
+  if(s.axis){const o=project3D(0,0,0,W,H);[['#F26D6D',[2.2,0,0]],['#3ECF8E',[0,2.2,0]],['#6EA8FF',[0,0,2.2]]].forEach(([col,v])=>{const e=project3D(v[0],v[1],v[2],W,H);ctx.strokeStyle=col;ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(e.x,e.y);ctx.stroke()})}
   for(const it of items){
     const cx=it.sx,cy=it.sy,r=Math.max(6,it.scalePx/2),sel=it.selected;
     ctx.globalAlpha=it.alpha;
-    if(it.sec==='lights'){ctx.fillStyle='#fde68a';ctx.beginPath();ctx.arc(cx,cy,6,0,7);ctx.fill();if(sel){ctx.strokeStyle='#00E5A0';ctx.beginPath();ctx.arc(cx,cy,10,0,7);ctx.stroke()}}
-    else if(it.sec==='cameras'){ctx.fillStyle='#93c5fd';ctx.beginPath();ctx.moveTo(cx,cy-9);ctx.lineTo(cx+11,cy+8);ctx.lineTo(cx-11,cy+8);ctx.closePath();ctx.fill();if(sel){ctx.strokeStyle='#00E5A0';ctx.stroke()}}
-    else if(it.label.startsWith('球体')||it.kind==='球体'){const grd=ctx.createRadialGradient?ctx.createRadialGradient(cx-r*0.3,cy-r*0.3,r*0.1,cx,cy,r):null;ctx.fillStyle=grd||'#38bdf8';if(grd){grd.addColorStop(0,'#bae6fd');grd.addColorStop(1,'#0369a1')}ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();if(sel){ctx.strokeStyle='#00E5A0';ctx.lineWidth=2;ctx.stroke();ctx.lineWidth=1}}
-    else if(it.label.startsWith('棱锥')||it.kind==='棱锥'){const d2=current3D();const o=(d2.objects||[]).find(x=>x.id===it.id);const sc=(o?.scale||1);const base=[[-0.6,0,-0.6],[0.6,0,-0.6],[0.6,0,0.6],[-0.6,0,0.6]].map(c=>{const wx=(o?.pos.x||0)+c[0]*sc,wz=(o?.pos.z||0)+c[2]*sc;return project3D(wx,0,wz,W,H)});const apex=project3D(o?.pos.x||0,(o?.pos.y||0)+1.1*sc,o?.pos.z||0,W,H);draw3DFace(ctx,[base[0],base[1],apex],'#7c3aed',it.alpha);draw3DFace(ctx,[base[1],base[2],apex],'#9333ea',it.alpha);draw3DFace(ctx,[base[2],base[3],apex],'#6d28d9',it.alpha);draw3DFace(ctx,[base[3],base[0],apex],'#8b5cf6',it.alpha)}
+    if(it.sec==='lights'){ctx.fillStyle='#F5D98A';ctx.beginPath();ctx.arc(cx,cy,6,0,7);ctx.fill();if(sel){ctx.strokeStyle='#7C8CFF';ctx.beginPath();ctx.arc(cx,cy,10,0,7);ctx.stroke()}}
+    else if(it.sec==='cameras'){ctx.fillStyle='#A9C6F5';ctx.beginPath();ctx.moveTo(cx,cy-9);ctx.lineTo(cx+11,cy+8);ctx.lineTo(cx-11,cy+8);ctx.closePath();ctx.fill();if(sel){ctx.strokeStyle='#7C8CFF';ctx.stroke()}}
+    else if(it.label.startsWith('球体')||it.kind==='球体'){const grd=ctx.createRadialGradient?ctx.createRadialGradient(cx-r*0.3,cy-r*0.3,r*0.1,cx,cy,r):null;ctx.fillStyle=grd||'#7FB2E5';if(grd){grd.addColorStop(0,'#C7D7FA');grd.addColorStop(1,'#3D5A99')}ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();if(sel){ctx.strokeStyle='#7C8CFF';ctx.lineWidth=2;ctx.stroke();ctx.lineWidth=1}}
+    else if(it.label.startsWith('棱锥')||it.kind==='棱锥'){const d2=current3D();const o=(d2.objects||[]).find(x=>x.id===it.id);const sc=(o?.scale||1);const base=[[-0.6,0,-0.6],[0.6,0,-0.6],[0.6,0,0.6],[-0.6,0,0.6]].map(c=>{const wx=(o?.pos.x||0)+c[0]*sc,wz=(o?.pos.z||0)+c[2]*sc;return project3D(wx,0,wz,W,H)});const apex=project3D(o?.pos.x||0,(o?.pos.y||0)+1.1*sc,o?.pos.z||0,W,H);draw3DFace(ctx,[base[0],base[1],apex],'#5B4BC4',it.alpha);draw3DFace(ctx,[base[1],base[2],apex],'#7A5AE0',it.alpha);draw3DFace(ctx,[base[2],base[3],apex],'#4A3A9E',it.alpha);draw3DFace(ctx,[base[3],base[0],apex],'#8B76E8',it.alpha)}
     else{ // box / glb: projected cube
       const d2=current3D();const o=(d2?.objects||[]).find(x=>x.id===it.id);const sc=(o?.scale||1)*0.55,px=o?.pos.x||0,py=o?.pos.y||0,pz=o?.pos.z||0,rot=o?.rot||0,cr=Math.cos(rot),sr=Math.sin(rot);
       const verts=[];for(const [vx,vy,vz] of [[-1,0,-1],[1,0,-1],[1,0,1],[-1,0,1],[-1,1.1,-1],[1,1.1,-1],[1,1.1,1],[-1,1.1,1]]){const lx=vx*sc,lz=vz*sc;verts.push(project3D(px+lx*cr-lz*sr,py+vy*sc,pz+lx*sr+lz*cr,W,H))}
-      draw3DFace(ctx,[verts[4],verts[5],verts[6],verts[7]],'#334155',it.alpha);draw3DFace(ctx,[verts[1],verts[2],verts[6],verts[5]],'#1e3a5f',it.alpha);draw3DFace(ctx,[verts[0],verts[1],verts[5],verts[4]],'#0f766e',it.alpha);
-      if(sel){ctx.strokeStyle='#00E5A0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,r+6,0,7);ctx.stroke();ctx.lineWidth=1}
+      draw3DFace(ctx,[verts[4],verts[5],verts[6],verts[7]],'#3E4C63',it.alpha);draw3DFace(ctx,[verts[1],verts[2],verts[6],verts[5]],'#2F4A73',it.alpha);draw3DFace(ctx,[verts[0],verts[1],verts[5],verts[4]],'#1F7A6D',it.alpha);
+      if(sel){ctx.strokeStyle='#7C8CFF';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,r+6,0,7);ctx.stroke();ctx.lineWidth=1}
     }
-    ctx.globalAlpha=1;ctx.fillStyle='rgba(238,238,238,.85)';ctx.font='11px sans-serif';ctx.fillText(it.label,cx-18,cy-r-8);
+    ctx.globalAlpha=1;ctx.fillStyle='rgba(237,240,247,.88)';ctx.font='11px sans-serif';ctx.fillText(it.label,cx-18,cy-r-8);
   }
 }
 let d3RafStarted=false;
@@ -825,7 +825,7 @@ function addToScene(kind){const d=current3D();if(!d)return alert('先新建一�
 function addLight(type){const d=current3D();if(!d)return alert('先新建一个 3D 项目');d.lights=d.lights||[];d.lights.push({id:Date.now()+d.lights.length,kind:'light',label:type+(d.lights.length+1),pos:{x:(d.lights.length-1)*1.5,y:2.4,z:0},rot:0,scale:1});save3DItem(d);render3DEditor()}
 function addCamera(){const d=current3D();if(!d)return alert('先新建一个 3D 项目');d.cameras=d.cameras||[];d.cameras.push({id:Date.now()+d.cameras.length,kind:'camera',label:'机位'+(d.cameras.length+1),pos:{x:0,y:1.6,z:4.5},rot:0,scale:1});save3DItem(d);render3DEditor()}
 function importGLB(e){const f=e.target.files&&e.target.files[0];if(!f)return;const d=current3D();if(!d)return;d.objects=d.objects||[];d.objects.push({id:Date.now(),kind:'glb',label:f.name,x:60,y:60,pos:{x:0,y:0.6,z:0},rot:0,scale:1});save3DItem(d);render3DEditor()}
-function save3DSettings(){const d=current3D();if(!d)return;d.settings={bg:$('#d3-bg')?.value||'#0a0a0a',ground:$('#d3-ground')?.value||'#1a1a1a',fog:!!$('#d3-fog')?.checked,grid:!!$('#d3-grid')?.checked,axis:!!$('#d3-axis')?.checked,rotate:!!$('#d3-rotate')?.checked};save3DItem(d);render3DEditor()}
+function save3DSettings(){const d=current3D();if(!d)return;d.settings={bg:$('#d3-bg')?.value||'#0D1017',ground:$('#d3-ground')?.value||'#1A2130',fog:!!$('#d3-fog')?.checked,grid:!!$('#d3-grid')?.checked,axis:!!$('#d3-axis')?.checked,rotate:!!$('#d3-rotate')?.checked};save3DItem(d);render3DEditor()}
 function save3DEditor(){const d=current3D();if(!d)return;save3DSettings();const st=$('#d3e-status');if(st)st.textContent='已保存（本地） '+new Date().toLocaleTimeString()}
 function deleteCurrent3D(){const d=current3D();if(!d)return;if(!confirm('删除当前3D项目？'))return;LS.set('pavo_3d',LS.get('pavo_3d',[]).filter(x=>x.id!==d.id));go('3dbox')}
 function openCurrentCanvas(){let p=currentProject()||LS.get('pavo_projects',[])[0];if(!p)p=createProjectObj('未命名项目','画布项目');editingId=p.id;go('editor',p.id)}
@@ -1022,8 +1022,8 @@ function renderPlaylet(){
 function playletCardHtml(p){
   const manage=state.playletManage&&state.playletListTab==='mine';
   const checked=state.playletChecked.includes(p.id);
-  return `<div class="card"><div class="cover g${p.grad||1} pl-epcard" style="height:130px;position:relative" onclick="playletCardClick(${p.id})">${p.sample?'<span class="badge" style="position:absolute;top:8px;left:8px;background:#00E5A0;color:#000">示例</span>':''}${manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''}</div>
-  <div class="body"><div class="row between"><b>${esc(p.title)}</b>${p.sample?'':`<span class="row" style="gap:2px"><button title="重命名" onclick="openRenamePlaylet(${p.id})">✎</button><span style="position:relative"><button onclick="event.stopPropagation();this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button onclick="openRenamePlaylet(${p.id})">重命名</button><button style="color:#f87171" onclick="deletePlaylet(${p.id})">删除</button></span></span></span>`}</div>
+  return `<div class="card"><div class="cover g${p.grad||1} pl-epcard" style="height:130px;position:relative" onclick="playletCardClick(${p.id})">${p.sample?'<span class="badge" style="position:absolute;top:8px;left:8px;background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D">示例</span>':''}${manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''}</div>
+  <div class="body"><div class="row between"><b>${esc(p.title)}</b>${p.sample?'':`<span class="row" style="gap:2px"><button title="重命名" onclick="openRenamePlaylet(${p.id})">✎</button><span style="position:relative"><button onclick="event.stopPropagation();this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button onclick="openRenamePlaylet(${p.id})">重命名</button><button style="color:#F26D6D" onclick="deletePlaylet(${p.id})">删除</button></span></span></span>`}</div>
   <div class="muted">${(p.episodes||[]).length}集 · ${esc(p.created||'')}</div></div></div>`;
 }
 function renderPlayletGrid(){
@@ -1127,7 +1127,7 @@ alert(added?('已同步资产：补齐 '+added+' 个资产（本地演示）。'
 function playletStep2Html(p){
 const kind=state.playletAssetTab,key=ASSET_KIND_KEY[kind];
 const list=playletAssetsOf(p,kind);
-const cards=list.map(a=>`<div class="card">${a.src?`<img src="${a.src}" style="width:100%;height:130px;object-fit:cover">`:`<div class="cover g${a.grad||1}" style="height:130px"></div>`}<div class="body"><div class="row between"><b>${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#f87171" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.badge?`<span class="badge" style="background:#00E5A0;color:#000">${esc(a.badge)}</span>`:''}<div class="muted">已添加形象 ${a.gen||1}/1 · 基础形象</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}<button style="margin-top:8px" onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button></div></div>`).join('');
+const cards=list.map(a=>`<div class="card">${a.src?`<img src="${a.src}" style="width:100%;height:130px;object-fit:cover">`:`<div class="cover g${a.grad||1}" style="height:130px"></div>`}<div class="body"><div class="row between"><b>${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#F26D6D" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.badge?`<span class="badge" style="background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D">${esc(a.badge)}</span>`:''}<div class="muted">已添加形象 ${a.gen||1}/1 · 基础形象</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}<button style="margin-top:8px" onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button></div></div>`).join('');
 return `<button onclick="go('playlet')">← 返回短剧</button>
 <h2 style="margin:12px 0 4px">${esc(p.title)} · 资产库</h2>
 <div class="row"><button class="accent" onclick="syncPlayletAssets()">同步资产</button><label style="margin:0"><input type="checkbox" ${p.autoSync?'checked':''} style="width:auto" onchange="setPlayletAutoSync(this.checked)"> 自动同步</label></div>
@@ -1180,7 +1180,7 @@ function episodeStatusText(p,ep){
   return'未生成';
 }
 function playletStep3Html(p){
-  const cards=(p.episodes||[]).map(ep=>{const st=episodeStats(p,ep);return `<div class="card"><div class="body"><div class="row between"><b class="pl-epcard" onclick="goPlayletEpisode(${ep.n})">第${ep.n}集 ${esc(ep.title)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#f87171" onclick="deletePlayletEpisode(${ep.n})">删除剧集</button></span></span></div><div class="muted">${st.chars}角色 ${st.scenes}场景 ${st.shots}镜头 ${st.secs}秒 · ${episodeStatusText(p,ep)}</div><button style="margin-top:8px" onclick="goPlayletEpisode(${ep.n})">打开分集</button></div></div>`}).join('');
+  const cards=(p.episodes||[]).map(ep=>{const st=episodeStats(p,ep);return `<div class="card"><div class="body"><div class="row between"><b class="pl-epcard" onclick="goPlayletEpisode(${ep.n})">第${ep.n}集 ${esc(ep.title)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#F26D6D" onclick="deletePlayletEpisode(${ep.n})">删除剧集</button></span></span></div><div class="muted">${st.chars}角色 ${st.scenes}场景 ${st.shots}镜头 ${st.secs}秒 · ${episodeStatusText(p,ep)}</div><button style="margin-top:8px" onclick="goPlayletEpisode(${ep.n})">打开分集</button></div></div>`}).join('');
   return `<button onclick="go('playlet')">← 返回短剧</button>
   <h2 style="margin:12px 0 4px">${esc(p.title)} · 分集视频</h2>
   <div class="row"><b>${(p.episodes||[]).length}集</b><button class="accent" onclick="addPlayletEpisode()">新剧集</button><button disabled title="批量选择：原站同款入口，本版暂以逐集管理代替">批量选择</button></div>
@@ -1212,7 +1212,7 @@ function playletEpisodeHtml(p,epN){
     <p style="margin:8px 0">分镜提示词：${esc(sh.prompt||'')} <button onclick="openShotPrompt(${si})">✎ 编辑</button></p>
     <div class="row">${(sh.refs||[]).map(r=>`<span class="chip">@${esc(r)}</span>`).join('')}</div>
     ${segRows}
-    <div class="row" style="margin-top:8px"><button onclick="addSegment(${si})">+ 添加片段</button><button onclick="openShotPrompt(${si})">✎ 编辑</button><button style="color:#f87171" onclick="deleteShot(${si})">🗑 删除</button></div></div>`;
+    <div class="row" style="margin-top:8px"><button onclick="addSegment(${si})">+ 添加片段</button><button onclick="openShotPrompt(${si})">✎ 编辑</button><button style="color:#F26D6D" onclick="deleteShot(${si})">🗑 删除</button></div></div>`;
   }).join('');
   return `<div class="row"><button onclick="playletGoStep(3)">← 返回分集视频</button><h2 style="margin:0">第${ep.n}集 ${esc(ep.title)}</h2></div>
   <p class="muted">${st.chars}角色 ${st.scenes}场景 ${st.shots}镜头 ${st.secs}秒 · ${episodeStatusText(p,ep)}</p>

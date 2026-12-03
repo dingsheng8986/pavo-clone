@@ -1,27 +1,50 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pavo Clone — AI视频生成工具（复刻版）</title><style>
-*{box-sizing:border-box}body{margin:0;background:#0a0a0a;color:#eee;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
-a{color:#00E5A0}button{cursor:pointer;border:1px solid #333;background:#1a1a1a;color:#eee;border-radius:999px;padding:8px 16px}button.primary{background:#fff;color:#000;border-color:#fff;font-weight:700}button.accent{background:#00E5A0;color:#000;border-color:#00E5A0;font-weight:700}button:disabled{opacity:.4;cursor:not-allowed}input,select,textarea{background:#1a1a1a;border:1px solid #333;color:#eee;border-radius:10px;padding:10px;width:100%}label{font-size:13px;color:#aaa;display:block;margin:10px 0 4px}
+:root{
+  --bg:#0D1017;            /* page background: deep blue-black */
+  --chrome:#11151F;        /* sidebar / top chrome */
+  --surface:#171D2B;       /* panel / card surface */
+  --surface2:#1E2637;      /* raised surface / hover */
+  --border:#28324A;
+  --text:#EDF0F7;          /* primary text */
+  --muted:#99A3B8;         /* muted text */
+  --accent:#7C8CFF;        /* soft indigo */
+  --accent2:#4FD1C5;       /* teal */
+  --accent-grad:linear-gradient(135deg,#7C8CFF,#4FD1C5);
+  --accent-soft:rgba(124,140,255,.14);
+  --accent-soft-text:#A5B0FF;
+  --on-accent:#0C0F1D;     /* text on accent gradient */
+  --success:#3ECF8E;
+  --warn:#F5B84C;
+  --danger:#F26D6D;
+  --input-bg:#12172A;
+  --scrim:rgba(5,8,15,.72);
+  --shadow:0 10px 30px rgba(3,5,10,.55);
+}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif}
+a{color:var(--accent)}button{cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 16px}button.primary{background:var(--accent-grad);color:var(--on-accent);border-color:transparent;font-weight:700}button.accent{background:var(--accent-grad);color:var(--on-accent);border-color:transparent;font-weight:700}button:disabled{opacity:.4;cursor:not-allowed}input,select,textarea{background:var(--input-bg);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:10px;width:100%}input:focus,select:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(124,140,255,.18);outline:none}label{font-size:13px;color:var(--muted);display:block;margin:10px 0 4px}
+::selection{background:rgba(124,140,255,.35)}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#2A3550;border-radius:99px;border:2px solid var(--bg)}::-webkit-scrollbar-track{background:transparent}
 .layout{display:flex;min-height:100vh}
-nav.side{position:fixed;left:14px;top:50%;transform:translateY(-50%);width:64px;background:#161616;border:1px solid #262626;border-radius:32px;display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:8px;z-index:50}
-nav.side button{width:44px;height:44px;border-radius:50%;padding:0;font-size:18px;border:none;background:transparent}nav.side button.active{background:#00E5A0;color:#000}nav.side .logo{background:#fff;color:#000;font-weight:900}nav.side .spacer{flex:1;min-height:40px}nav.side .api-btn{background:#00E5A0;color:#000;font-size:11px;font-weight:800}
+nav.side{position:fixed;left:14px;top:50%;transform:translateY(-50%);width:64px;background:var(--chrome);border:1px solid var(--border);border-radius:32px;display:flex;flex-direction:column;align-items:center;padding:14px 0;gap:8px;z-index:50}
+nav.side button{width:44px;height:44px;border-radius:50%;padding:0;font-size:18px;border:none;background:transparent}nav.side button.active{background:var(--accent-grad);color:var(--on-accent)}nav.side .logo{background:var(--accent-grad);color:var(--on-accent);font-weight:900}nav.side .spacer{flex:1;min-height:40px}nav.side .api-btn{background:var(--accent-grad);color:var(--on-accent);font-size:11px;font-weight:800}
 main{flex:1;margin-left:96px;padding:20px 28px;max-width:1360px}
-.promo{background:linear-gradient(90deg,#123,#0f3);background:#14362a;border:1px solid #00E5A055;padding:8px 14px;border-radius:10px;text-align:center;font-size:13px}
-h1.hero{font-size:40px;text-align:center;margin:36px 0 18px}.tabs{display:flex;gap:8px;justify-content:center;margin:12px 0}.tabs button.active{background:#fff;color:#000}
-.promptbox{max-width:720px;margin:0 auto;background:#1a1a1a;border:1px solid #2c2c2c;border-radius:24px;padding:16px}
-.promptbox textarea{background:transparent;border:none;resize:vertical;min-height:70px;font-size:16px}.promptbox textarea:focus{outline:none}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row.between{justify-content:space-between}.chip{background:#00E5A0;color:#000;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
+.promo{background:linear-gradient(90deg,rgba(124,140,255,.20),rgba(79,209,197,.12));border:1px solid rgba(124,140,255,.35);padding:8px 14px;border-radius:10px;text-align:center;font-size:13px}
+h1.hero{font-size:40px;text-align:center;margin:36px 0 18px}.tabs{display:flex;gap:8px;justify-content:center;margin:12px 0}.tabs button.active{background:var(--accent-grad);color:var(--on-accent);border-color:transparent}
+.promptbox{max-width:720px;margin:0 auto;background:var(--surface);border:1px solid var(--border);border-radius:24px;padding:16px}
+.promptbox textarea{background:transparent;border:none;resize:vertical;min-height:70px;font-size:16px}.promptbox textarea:focus{outline:none;box-shadow:none}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row.between{justify-content:space-between}.chip{background:var(--accent-grad);color:var(--on-accent);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700}
 .banners{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:24px 0}.banner{height:150px;border-radius:16px;padding:18px;font-size:20px;font-weight:800;display:flex;align-items:flex-end}
-.g1{background:linear-gradient(135deg,#5b2ee5,#00E5A0)}.g2{background:linear-gradient(135deg,#e52e7a,#f5a623)}.g3{background:linear-gradient(135deg,#2e7ae5,#7a2ee5)}.g4{background:linear-gradient(135deg,#0f766e,#84cc16)}.g5{background:linear-gradient(135deg,#b45309,#ef4444)}.g6{background:linear-gradient(135deg,#334155,#0ea5e9)}.g7{background:linear-gradient(135deg,#831843,#f59e0b)}.g8{background:linear-gradient(135deg,#14532d,#22c55e)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}.card{background:#1a1a1a;border:1px solid #262626;border-radius:16px;overflow:hidden}.card .cover{height:150px}.card .body{padding:12px}.muted{color:#999;font-size:13px}.green{color:#00E5A0}
-.panel{background:#141414;border:1px solid #2a2a2a;border-radius:16px;padding:18px;margin:14px 0}.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:100}.modal.open{display:flex}.modal .box{background:#1a1a1a;border-radius:16px;padding:22px;max-width:640px;width:92%;max-height:85vh;overflow:auto}
-.modelpanel{display:none;background:#181818;border:1px solid #333;border-radius:14px;padding:14px;margin-top:10px}.modelpanel.open{display:block}.modelpanel button{margin:3px;font-size:12px;padding:6px 10px}.modelpanel button.sel{background:#00E5A0;color:#000}
-.progress{height:8px;background:#222;border-radius:99px;overflow:hidden}.progress i{display:block;height:100%;background:#00E5A0;transition:width .3s}
-.badge{background:#333;border-radius:6px;padding:2px 6px;font-size:11px}.demo-badge{background:#7c2d12;color:#fdba74}
+.g1{background:linear-gradient(135deg,#4338A8,#7B61C9)}.g2{background:linear-gradient(135deg,#0E7490,#2AA5A0)}.g3{background:linear-gradient(135deg,#8A3B63,#C05B7E)}.g4{background:linear-gradient(135deg,#8F5E24,#C07F3E)}.g5{background:linear-gradient(135deg,#1F7A5C,#2E9E7B)}.g6{background:linear-gradient(135deg,#2F5D8A,#4A86B8)}.g7{background:linear-gradient(135deg,#7A3E8C,#A85BA8)}.g8{background:linear-gradient(135deg,#3E4C63,#61748C)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden}.card .cover{height:150px}.card .body{padding:12px}.muted{color:var(--muted);font-size:13px}.green{color:var(--accent)}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:18px;margin:14px 0}.modal{position:fixed;inset:0;background:var(--scrim);display:none;align-items:center;justify-content:center;z-index:100}.modal.open{display:flex}.modal .box{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:22px;max-width:640px;width:92%;max-height:85vh;overflow:auto}
+.modelpanel{display:none;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px;margin-top:10px}.modelpanel.open{display:block}.modelpanel button{margin:3px;font-size:12px;padding:6px 10px}.modelpanel button.sel{background:var(--accent-grad);color:var(--on-accent)}
+.progress{height:8px;background:#232C42;border-radius:99px;overflow:hidden}.progress i{display:block;height:100%;background:var(--accent-grad);transition:width .3s}
+.badge{background:var(--surface2);border-radius:6px;padding:2px 6px;font-size:11px}.demo-badge{background:rgba(245,184,76,.15);color:var(--warn)}
 .view{display:none}.view.active{display:block}.thumb{max-width:180px;border-radius:10px;margin-top:8px}
-.canvas-area{position:relative;height:520px;background:#111;border:1px dashed #333;border-radius:16px;overflow:hidden}
-.node{position:absolute;width:180px;background:#1f1f1f;border:1px solid #444;border-radius:12px;padding:10px;font-size:13px}
+.canvas-area{position:relative;height:520px;background:#0A0D14;border:1px dashed var(--border);border-radius:16px;overflow:hidden}
+.node{position:absolute;width:180px;background:var(--surface2);border:1px solid #3A4763;border-radius:12px;padding:10px;font-size:13px}
 .player{height:340px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:48px}
 .split{display:grid;grid-template-columns:1fr 1fr;gap:0;min-height:70vh;border-radius:16px;overflow:hidden}.split .left{padding:30px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;font-size:28px;font-weight:800}
 .kv{font-family:monospace;font-size:12px;word-break:break-all}
@@ -29,102 +52,101 @@ h1.hero{font-size:40px;text-align:center;margin:36px 0 18px}.tabs{display:flex;g
 
 /* --- V2 additions: full page coverage --- */
 .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;min-height:36px}
-.popmenu{position:fixed;left:86px;bottom:110px;background:#1c1c1c;border:1px solid #333;border-radius:14px;padding:8px;display:none;z-index:120;min-width:180px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.popmenu{position:fixed;left:86px;bottom:110px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:8px;display:none;z-index:120;min-width:180px;box-shadow:var(--shadow)}
 .popmenu.open{display:block}
 .popmenu button{display:block;width:100%;text-align:left;border:none;background:transparent;padding:8px 10px;border-radius:8px}
-.popmenu button:hover{background:#2a2a2a}
+.popmenu button:hover{background:var(--surface2)}
 #user-menu{bottom:60px}
-.contest-banner{grid-column:1/-1;height:110px;background:linear-gradient(135deg,#7c2d12,#b45309,#00E5A0);margin:0 0 8px;cursor:pointer}
+.contest-banner{grid-column:1/-1;height:110px;background:linear-gradient(135deg,#43307A,#8A4B9E,#C2703D);margin:0 0 8px;cursor:pointer}
 .filmstrip{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px}
-.film{flex:0 0 180px;background:#1a1a1a;border:1px solid #262626;border-radius:12px;overflow:hidden;cursor:pointer}
+.film{flex:0 0 180px;background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer}
 .film .cover{border-radius:0}
-.doc{background:#fafafa;color:#1a1a1a;border-radius:16px;padding:28px 34px;max-width:820px;margin:10px auto;line-height:1.75}
-.doc h1{font-size:26px}.doc h3{margin-top:20px}.doc button{background:#fff;color:#000;border-color:#ccc}
-.doc .muted{color:#666}
-.qr{width:170px;height:170px;margin:14px auto;background:repeating-conic-gradient(#eee 0% 25%,#222 0% 50%) 0 0/26px 26px;border:8px solid #eee;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:44px;color:#00E5A0}
+.doc{background:#F4F6FB;color:#1B2334;border-radius:16px;padding:28px 34px;max-width:820px;margin:10px auto;line-height:1.75}
+.doc h1{font-size:26px}.doc h3{margin-top:20px}.doc button{background:#fff;color:#1B2334;border-color:#C6CEDE}
+.doc .muted{color:#5B6B84}
+.qr{width:170px;height:170px;margin:14px auto;background:repeating-conic-gradient(#EDF0F7 0% 25%,#1B2334 0% 50%) 0 0/26px 26px;border:8px solid #EDF0F7;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:44px;color:var(--accent)}
 .chat-layout{display:grid;grid-template-columns:260px 1fr;gap:16px;align-items:start}
-.chat-side{background:#141414;border:1px solid #2a2a2a;border-radius:16px;padding:14px;position:sticky;top:14px}
+.chat-side{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;position:sticky;top:14px}
 .chat-proj{display:block;width:100%;text-align:left;margin:6px 0;border-radius:10px}
-.chat-proj.active{background:#00E5A0;color:#000}
+.chat-proj.active{background:var(--accent-grad);color:var(--on-accent)}
 .chat-proj small{display:block;opacity:.75;font-size:11px}
 .chat-main{min-width:0}
 #skill-drawer button{margin:3px;font-size:12px;padding:6px 10px}
-#skill-drawer button.sel{background:#00E5A0;color:#000}
+#skill-drawer button.sel{background:var(--accent-grad);color:var(--on-accent)}
 .login-dots button{min-width:30px}
 @media(max-width:800px){.chat-layout{grid-template-columns:1fr}.chat-side{position:static}}
 
 /* --- V3 additions: logged-in alignment --- */
-.logo-badge{display:inline-flex;width:30px;height:30px;border-radius:50%;background:#fff;color:#000;font-weight:900;align-items:center;justify-content:center}
+.logo-badge{display:inline-flex;width:30px;height:30px;border-radius:50%;background:var(--accent-grad);color:var(--on-accent);font-weight:900;align-items:center;justify-content:center}
 .rightmenu{left:auto;right:18px;top:56px;bottom:auto}
 .inmenu{position:absolute;left:0;top:calc(100% + 6px);bottom:auto;z-index:130}
 .inmenu.up{top:auto;bottom:calc(100% + 6px)}
 span:has(> .inmenu){position:relative}
 .editor-layout{display:grid;grid-template-columns:250px 1fr 400px;gap:14px;align-items:start}
-.editor-left{background:#141414;border:1px solid #2a2a2a;border-radius:16px;padding:12px}
+.editor-left{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:12px}
 .editor-center{min-width:0}
-.canvas-empty{position:absolute;left:50%;top:34%;transform:translateX(-50%);color:#777;font-size:18px;pointer-events:none}
+.canvas-empty{position:absolute;left:50%;top:34%;transform:translateX(-50%);color:#5E6B85;font-size:18px;pointer-events:none}
 .quick-cards{position:absolute;left:50%;top:46%;transform:translateX(-50%);display:flex;gap:12px}
-.qcard{padding:16px 20px;border-radius:14px;font-weight:800;cursor:pointer;background:#222}
-.qcard.purple{background:linear-gradient(135deg,#5b2ee5,#9333ea)}
-.qcard.blue{background:linear-gradient(135deg,#1d4ed8,#0ea5e9)}
-.qcard.red{background:linear-gradient(135deg,#b91c1c,#ef4444)}
+.qcard{padding:16px 20px;border-radius:14px;font-weight:800;cursor:pointer;background:var(--surface2)}
+.qcard.purple{background:linear-gradient(135deg,#4F46A5,#7C5CFF)}
+.qcard.blue{background:linear-gradient(135deg,#2B5EA7,#4FA3C4)}
+.qcard.red{background:linear-gradient(135deg,#9E3A5C,#D1607A)}
 #canvas-nodes{transform-origin:0 0}
-.minimap{position:absolute;right:10px;bottom:10px;width:130px;height:84px;background:#0d0d0d;border:1px solid #00E5A0;border-radius:8px;color:#00E5A0;font-size:11px;display:flex;align-items:center;justify-content:center}
+.minimap{position:absolute;right:10px;bottom:10px;width:130px;height:84px;background:#0A0D14;border:1px solid var(--accent);border-radius:8px;color:var(--accent);font-size:11px;display:flex;align-items:center;justify-content:center}
 .editor-bottombar{display:flex;gap:8px;justify-content:center;margin-top:12px;position:relative}
 .editor-bottomleft{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
-.agent-panel{background:#141414;border:1px solid #2a2a2a;border-radius:16px;padding:12px;max-height:86vh;overflow:auto}
-.amsg{background:#1d1d1d;border:1px solid #2c2c2c;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}
-.amsg.user{background:#12312a}
+.agent-panel{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:12px;max-height:86vh;overflow:auto}
+.amsg{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:6px 0;font-size:13px}
+.amsg.user{background:#1C2542}
 .d3-layout{display:grid;grid-template-columns:64px 1fr 320px;gap:14px;margin-top:12px;align-items:start}
 .d3-tools{display:flex;flex-direction:column;gap:6px}
-.d3-tools button.active{background:#00E5A0;color:#000}
-.d3-stage{position:relative;height:430px;background:#0a0a0a;border:1px solid #333;border-radius:14px;overflow:hidden;margin-top:10px}
-.d3-obj{position:absolute;min-width:64px;padding:14px 8px;background:#1f2937;border:2px solid #00E5A0;border-radius:10px;text-align:center;font-size:12px}
+.d3-tools button.active{background:var(--accent-grad);color:var(--on-accent)}
+.d3-stage{position:relative;height:430px;background:var(--bg);border:1px solid var(--border);border-radius:14px;overflow:hidden;margin-top:10px}
+.d3-obj{position:absolute;min-width:64px;padding:14px 8px;background:#232E47;border:2px solid var(--accent);border-radius:10px;text-align:center;font-size:12px}
 #d3-objects{position:absolute;inset:0;pointer-events:none}
-#d3-objects .d3-obj{padding:2px 8px;min-width:0;background:rgba(31,41,55,.75)}
-.node .port{position:absolute;top:50%;transform:translateY(-50%);font-size:11px;color:#555;cursor:pointer;z-index:2}
+#d3-objects .d3-obj{padding:2px 8px;min-width:0;background:rgba(35,46,71,.8)}
+.node .port{position:absolute;top:50%;transform:translateY(-50%);font-size:11px;color:#5E6B85;cursor:pointer;z-index:2}
 .node .port.in{left:-7px}.node .port.out{right:-7px}
-.node .port:hover{color:#00E5A0}
-.node.linking{outline:2px solid #00E5A0}
-#canvas-edges path.edge{fill:none;stroke:#00E5A0;stroke-width:2;opacity:.75;cursor:pointer;pointer-events:stroke}
-#canvas-edges path.edge.sel{stroke:#f59e0b;stroke-width:3;opacity:1}
-.d3-right{background:#141414;border:1px solid #2a2a2a;border-radius:16px;padding:12px}
-.d3-timeline{margin-top:12px;background:#141414;border:1px solid #2a2a2a;border-radius:12px;padding:10px}
-.kf-track{position:relative;height:16px;background:#222;border-radius:8px;margin:8px 0}
-.kf{position:absolute;top:2px;width:10px;height:12px;background:#00E5A0;border-radius:3px;transform:translateX(-50%)}
+.node .port:hover{color:var(--accent)}
+.node.linking{outline:2px solid var(--accent)}
+#canvas-edges path.edge{fill:none;stroke:var(--accent);stroke-width:2;opacity:.75;cursor:pointer;pointer-events:stroke}
+#canvas-edges path.edge.sel{stroke:var(--warn);stroke-width:3;opacity:1}
+.d3-right{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:12px}
+.d3-timeline{margin-top:12px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px}
+.kf-track{position:relative;height:16px;background:#232C42;border-radius:8px;margin:8px 0}
+.kf{position:absolute;top:2px;width:10px;height:12px;background:var(--accent-grad);border-radius:3px;transform:translateX(-50%)}
 @media(max-width:1100px){.editor-layout{grid-template-columns:1fr}.d3-layout{grid-template-columns:1fr}}
 
 
 /* --- V6 additions: playlet （短剧） module --- */
-.pl-drop{border:2px dashed #444;border-radius:16px;padding:34px 18px;text-align:center;background:#141414;transition:border-color .15s,background .15s}
-.pl-drop.over{border-color:#00E5A0;background:#12312a}
+.pl-drop{border:2px dashed #3A4763;border-radius:16px;padding:34px 18px;text-align:center;background:var(--surface);transition:border-color .15s,background .15s}
+.pl-drop.over{border-color:var(--accent);background:rgba(124,140,255,.08)}
 .pl-grid{grid-template-columns:repeat(4,1fr)}
 @media(max-width:1100px){.pl-grid{grid-template-columns:repeat(2,1fr)}}
-.pl-managebar{position:sticky;bottom:12px;background:#1c1c1c;border:1px solid #333;border-radius:12px;padding:10px 14px;justify-content:space-between;align-items:center;margin-top:14px;z-index:5;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.pl-managebar{position:sticky;bottom:12px;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 14px;justify-content:space-between;align-items:center;margin-top:14px;z-index:5;box-shadow:var(--shadow)}
 .pl-stepper{display:flex;gap:8px;margin:14px 0}
-.pl-step{flex:1;text-align:center;padding:10px;border-radius:10px;background:#1a1a1a;border:1px solid #333;color:#999;cursor:pointer}
-.pl-step.active{background:#00E5A0;color:#000;font-weight:700;border-color:#00E5A0}
-.pl-step.done{color:#eee;border-color:#00E5A055}
+.pl-step{flex:1;text-align:center;padding:10px;border-radius:10px;background:var(--surface);border:1px solid var(--border);color:var(--muted);cursor:pointer}
+.pl-step.active{background:var(--accent-grad);color:var(--on-accent);font-weight:700;border-color:transparent}
+.pl-step.done{color:var(--text);border-color:rgba(124,140,255,.4)}
 .pl-step.locked{opacity:.45;cursor:not-allowed}
-.pl-bottombar{position:sticky;bottom:12px;background:#14362a;border:1px solid #00E5A055;border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;margin-top:16px;z-index:5}
-.tag-ok{background:#14532d;color:#86efac}
-.tag-run{background:#713f12;color:#fcd34d}
-.tag-none{background:#333;color:#bbb}
-.pl-shot{border:1px solid #2c2c2c;border-radius:12px;padding:12px;margin:10px 0;background:#161616}
-.pl-shot.sel{border-color:#00E5A0}
-.pl-seg{display:flex;gap:10px;align-items:center;border-top:1px solid #262626;padding:8px 0;flex-wrap:wrap}
+.pl-bottombar{position:sticky;bottom:12px;background:linear-gradient(90deg,rgba(124,140,255,.16),rgba(79,209,197,.10));border:1px solid rgba(124,140,255,.35);border-radius:12px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;margin-top:16px;z-index:5}
+.tag-ok{background:rgba(62,207,142,.15);color:var(--success)}
+.tag-run{background:rgba(245,184,76,.15);color:var(--warn)}
+.tag-none{background:var(--surface2);color:var(--muted)}
+.pl-shot{border:1px solid var(--border);border-radius:12px;padding:12px;margin:10px 0;background:var(--surface)}
+.pl-shot.sel{border-color:var(--accent)}
+.pl-seg{display:flex;gap:10px;align-items:center;border-top:1px solid var(--border);padding:8px 0;flex-wrap:wrap}
 .pl-seg .seg-thumb{width:64px;height:40px;border-radius:8px;flex:0 0 64px}
 .pl-style{cursor:pointer;text-align:center}
-.pl-style:hover .cover{outline:2px solid #00E5A0}
+.pl-style:hover .cover{outline:2px solid var(--accent)}
 .pl-stylegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px;max-height:46vh;overflow:auto}
 .ep-layout{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:start;margin-top:12px}
 .ep-thumbs button{display:block;width:100%;text-align:left;margin:0 0 6px}
-.ep-thumbs button.sel{background:#00E5A0;color:#000}
+.ep-thumbs button.sel{background:var(--accent-grad);color:var(--on-accent)}
 .pl-epcard{cursor:pointer}
-.pl-check{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.65);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;margin:0}
+.pl-check{position:absolute;top:8px;left:8px;background:rgba(5,8,15,.65);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;margin:0}
 .pl-check input{width:18px;height:18px}
 .pl-paste-preview{white-space:pre-wrap;word-break:break-word}
-
 </style></head>
 <body><div class="layout">
 <nav class="side">
@@ -162,7 +184,7 @@ span:has(> .inmenu){position:relative}
     <textarea id="prompt" placeholder="你只管发出指令或上传参考，Pavo来搞定一切"></textarea>
     <div id="ref-preview"></div>
     <div class="row between">
-      <label style="margin:0"><input type="file" id="ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#222;color:#eee;border:1px solid #444">+ 上传参考</span></label>
+      <label style="margin:0"><input type="file" id="ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#1E2637;color:#EDF0F7;border:1px solid #28324A">+ 上传参考</span></label>
       <button id="send-btn" class="primary" disabled onclick="generate()">发送</button>
     </div>
     <div id="free-params" class="row" style="margin-top:10px">
@@ -226,7 +248,7 @@ span:has(> .inmenu){position:relative}
   <div class="promptbox" style="margin-top:22px">
     <textarea id="skills-prompt" placeholder="你只管发出指令或上传参考，Pavo来搞定一切" oninput="updateSkillsSend()"></textarea>
     <div class="row between">
-      <label style="margin:0"><input type="file" id="skills-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#222;color:#eee;border:1px solid #444">+ 上传参考</span></label>
+      <label style="margin:0"><input type="file" id="skills-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#1E2637;color:#EDF0F7;border:1px solid #28324A">+ 上传参考</span></label>
       <button id="skills-send" class="primary" disabled onclick="skillsPromptGo()">发送</button>
     </div>
   </div>
@@ -244,7 +266,7 @@ span:has(> .inmenu){position:relative}
     <div id="pl-upload-pane">
       <div id="pl-dropzone" class="pl-drop" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="playletDrop(event)">
         <div class="row" style="justify-content:center">
-          <label style="margin:0"><input type="file" id="pl-file" accept=".txt,.docx" style="display:none" onchange="playletFileChosen(event)"><span class="chip" style="background:#fff;color:#000;padding:10px 18px;font-size:14px;cursor:pointer">⬆ 上传我的剧本</span></label>
+          <label style="margin:0"><input type="file" id="pl-file" accept=".txt,.docx" style="display:none" onchange="playletFileChosen(event)"><span class="chip" style="background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D;padding:10px 18px;font-size:14px;cursor:pointer">⬆ 上传我的剧本</span></label>
           <button onclick="openPasteModal()">粘贴剧本</button>
         </div>
         <p class="muted" style="text-align:center;margin-top:14px">支持txt/docx格式，剧本字数不超过10万字，可拖拽至此处上传</p>
@@ -313,7 +335,7 @@ span:has(> .inmenu){position:relative}
         <div id="chat-asset-chip"></div>
         <textarea id="chat-prompt" placeholder="你只管发出指令或上传参考，Pavo来搞定一切" oninput="updateChatSend()"></textarea>
         <div class="row" style="margin-top:8px;gap:6px">
-          <label style="margin:0"><input type="file" id="chat-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#222;color:#eee;border:1px solid #444">＋ 上传参考</span></label>
+          <label style="margin:0"><input type="file" id="chat-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#1E2637;color:#EDF0F7;border:1px solid #28324A">＋ 上传参考</span></label>
           <label style="margin:0">模式 <select id="chat-mode-sel" style="width:auto" onchange="setChatMode(this.value)"><option value="story">剧情短片</option><option value="image">图片生成</option><option value="video" selected>视频生成</option></select></label>
           <span id="chat-model-wrap"><label style="margin:0">模型 <select id="chat-model" style="width:auto" onchange="state.chatModel=this.value"></select></label></span>
           <span id="chat-model2-wrap" style="display:none"><label style="margin:0">模型2 <select id="chat-model2" style="width:auto" onchange="state.chatModel2=this.value"></select></label></span>
@@ -403,7 +425,7 @@ span:has(> .inmenu){position:relative}
       <p class="muted">提示：输入 @ 引用资产，输入 / 调用技能。</p>
       <textarea id="agent-input" placeholder="输入内容..." style="min-height:56px"></textarea>
       <div class="row" style="margin-top:6px">
-        <label style="margin:0"><input type="file" id="agent-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#222;color:#eee;border:1px solid #444">上传参考</span></label>
+        <label style="margin:0"><input type="file" id="agent-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#1E2637;color:#EDF0F7;border:1px solid #28324A">上传参考</span></label>
         <button onclick="cycleAgentModel()">模型：<span id="agent-model-name">DeepSeek V4.1 Flash</span></button>
         <button onclick="openAgentSkillPicker()">技能</button>
         <button class="accent" onclick="agentSend()">发送</button>
@@ -424,7 +446,7 @@ span:has(> .inmenu){position:relative}
   <div id="visual-created">
     <div class="row"><div id="visual-subcats" class="row"></div>
     <input id="visual-search" placeholder="搜索资产" style="width:200px" oninput="renderVisuals()">
-    <label style="margin:0"><input type="file" id="visual-upload" style="display:none" onchange="visualUpload(event)"><span class="chip" style="background:#00E5A0;color:#000">上传</span></label>
+    <label style="margin:0"><input type="file" id="visual-upload" style="display:none" onchange="visualUpload(event)"><span class="chip" style="background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D">上传</span></label>
     <span style="position:relative"><button onclick="toggleBatchMenu(event)">批量操作 ▾</button>
     <span id="batch-menu" class="popmenu inmenu"><button onclick="toggleMultiMode();hideMenus()">进入多选模式</button></span></span>
     <button id="batch-delete-btn" style="display:none" onclick="batchDeleteAssets()">批量删除</button></div>
@@ -448,7 +470,7 @@ span:has(> .inmenu){position:relative}
   <div class="promptbox" style="max-width:820px;margin:0">
     <textarea id="d3-prompt" placeholder="3D 预演描述" oninput="update3DSend()"></textarea>
     <div class="row" style="margin-top:8px">
-      <label style="margin:0"><input type="file" id="d3-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#222;color:#eee;border:1px solid #444">上传参考</span></label>
+      <label style="margin:0"><input type="file" id="d3-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#1E2637;color:#EDF0F7;border:1px solid #28324A">上传参考</span></label>
       <label style="margin:0">选择模型 <select id="d3-model" style="width:auto"><option>Agnes Video 2.5 Flash</option><option>Agnes Image 2.5 Flash</option><option>Kling 2.5 Turbo Pro</option><option>Veo 3.1 Fast</option><option>Sora 2</option></select></label>
       <label style="margin:0">比例 <select id="d3-list-ratio" style="width:auto"><option>16:9</option><option>9:16</option><option>3:4</option><option>1:1</option><option>4:3</option><option>21:9</option></select></label>
       <label style="margin:0">时长 <select id="d3-list-duration" style="width:auto"><option>自动</option><option>4s</option><option>8s</option><option>12s</option></select></label>
@@ -468,7 +490,7 @@ span:has(> .inmenu){position:relative}
       <button onclick="createNew3DProject();hideMenus()">创建新3D项目</button>
       <span class="muted" style="display:block;padding:6px 10px">已同步到云端</span>
       <button onclick="save3DEditor();hideMenus()">保存当前项目</button>
-      <button style="color:#f87171" onclick="deleteCurrent3D();hideMenus()">删除当前3D项目</button>
+      <button style="color:#F26D6D" onclick="deleteCurrent3D();hideMenus()">删除当前3D项目</button>
     </span></span>
     <b>3D 视图</b>
     <span class="row"><button onclick="openCredits()">积分超市</button><button class="chip" onclick="openPricing()">✦ <span class="credits-val">100</span> 升级</button><button onclick="onUserBtn()">👤</button></span>
@@ -514,8 +536,8 @@ span:has(> .inmenu){position:relative}
         <div class="row"><button onclick="addLight('太阳光')">太阳光</button><button onclick="addLight('点光源')">点光源</button><button onclick="addLight('聚光灯')">聚光灯</button><button onclick="addLight('环境光')">环境光</button></div>
         <h4>光源列表</h4><div id="d3-lights"></div>
         <h4>场景属性</h4>
-        <label>背景颜色 <input type="color" id="d3-bg" value="#0a0a0a" onchange="save3DSettings()"></label>
-        <label>地面颜色 <input type="color" id="d3-ground" value="#1a1a1a" onchange="save3DSettings()"></label>
+        <label>背景颜色 <input type="color" id="d3-bg" value="#0D1017" onchange="save3DSettings()"></label>
+        <label>地面颜色 <input type="color" id="d3-ground" value="#1A2130" onchange="save3DSettings()"></label>
         <label><input type="checkbox" id="d3-fog" style="width:auto" onchange="save3DSettings()"> 雾效</label>
         <label><input type="checkbox" id="d3-grid" checked style="width:auto" onchange="save3DSettings()"> 地面网格</label>
         <label><input type="checkbox" id="d3-axis" checked style="width:auto" onchange="save3DSettings()"> 世界坐标轴</label>
@@ -782,14 +804,14 @@ function renderAvatarMenu(){
   <button onclick="openAccountModal();hideMenus()">账号</button>
   <button onclick="openWatermarkModal();hideMenus()">AI生成水印设置</button>
   <button onclick="openRedeemModal();hideMenus()">权益兑换</button>
-  <button style="color:#f87171" onclick="logout();hideMenus()">退出登录</button>`;
+  <button style="color:#F26D6D" onclick="logout();hideMenus()">退出登录</button>`;
 }
 function onUserBtn(){const u=getUser();if(!u){go('login');return}$('#settings-menu').classList.remove('open');renderAvatarMenu();$('#user-menu').classList.toggle('open')}
 function logout(){localStorage.removeItem('pavo_user');renderUser();alert('已退出登录（本地）');go('home')}
 function copyUserId(){if(navigator.clipboard)navigator.clipboard.writeText(getUserId());alert('用户ID已复制')}
 function deleteAccount(){if(!confirm('确定删除账号？将清除本机用户、积分与对话数据（本地演示，不影响任何服务器）。'))return;['pavo_user','pavo_user_id','pavo_credits','pavo_agent_sessions'].forEach(k=>localStorage.removeItem(k));closeModal();renderUser();alert('账号已删除（本地）');go('home')}
 function openAccountModal(){const u=getUser();if(!u)return alert('请先登录');
-  openModal(`<h3>账户信息</h3><p>用户名：${esc(u.nickname)}</p><p>手机号：${esc(maskPhone(u.phone))}</p><p>微信号：<span class="badge">绑定</span></p><p>用户ID：<span class="kv">${esc(getUserId())}</span></p><div class="row"><button onclick="copyUserId()">复制用户ID</button><button style="color:#f87171" onclick="deleteAccount()">删除账号</button><button onclick="closeModal()">关闭</button></div>`)}
+  openModal(`<h3>账户信息</h3><p>用户名：${esc(u.nickname)}</p><p>手机号：${esc(maskPhone(u.phone))}</p><p>微信号：<span class="badge">绑定</span></p><p>用户ID：<span class="kv">${esc(getUserId())}</span></p><div class="row"><button onclick="copyUserId()">复制用户ID</button><button style="color:#F26D6D" onclick="deleteAccount()">删除账号</button><button onclick="closeModal()">关闭</button></div>`)}
 function openWatermarkModal(){const w=LS.get('pavo_watermark',{remove:true});
   openModal(`<h3>AI生成水印设置</h3><p class="muted">开启后，生成内容将去除水印（本地设置，保存到本机）。</p><label><input type="checkbox" id="wm-remove" ${w.remove?'checked':''} style="width:auto"> 去除水印</label><div class="row" style="margin-top:12px"><button class="primary" onclick="saveWatermark()">保存设置</button><button onclick="closeModal()">取消</button></div>`)}
 function saveWatermark(){LS.set('pavo_watermark',{remove:!!$('#wm-remove').checked});closeModal();alert('水印设置已保存（本地）')}
@@ -1319,7 +1341,7 @@ function delAsset(id,silent){
   else{const h=LS.get('pavo_assets_hidden',[]);if(!h.includes(id))h.push(id);LS.set('pavo_assets_hidden',h)}
   if(!silent)renderVisuals();
 }
-function assetMore(id){openModal('<h3>更多操作</h3><p class="muted">该资产的更多操作（本地）。</p><button style="color:#f87171" onclick="delAsset(\''+id+'\');closeModal();renderVisuals()">删除</button> <button onclick="closeModal()">取消</button>')}
+function assetMore(id){openModal('<h3>更多操作</h3><p class="muted">该资产的更多操作（本地）。</p><button style="color:#F26D6D" onclick="delAsset(\''+id+'\');closeModal();renderVisuals()">删除</button> <button onclick="closeModal()">取消</button>')}
 function downloadAsset(id){const a=allVisualItems().find(x=>x.id===id);if(!a)return;if(a.src){const l=document.createElement('a');l.href=a.src;l.download=a.name;l.target='_blank';l.click();return}const blob=new Blob(['Pavo Clone 资产占位\n名称：'+a.name],{type:'text/plain'});const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download=a.name+'.txt';l.click();URL.revokeObjectURL(l.href)}
 function sendAssetToCanvas(id){const a=allVisualItems().find(x=>x.id===id);let p=currentProject()||LS.get('pavo_projects',[])[0];if(!p)p=createProjectObj('未命名项目','画布项目');editingId=p.id;go('editor',p.id);addNode(a&&(a.kind==='video'||a.kind==='short')?'视频':'图片',a?a.name:'资产')}
 function visualUpload(e){const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const assets=LS.get('pavo_assets',[]);assets.unshift({id:'up'+Date.now(),kind:'image',name:f.name,src:r.result,source:'上传'});LS.set('pavo_assets',assets);renderVisuals()};r.readAsDataURL(f)}
@@ -1336,7 +1358,7 @@ function renderAssets(){renderVisuals()}
 
 // ---------- 3D-BOX list + editor ----------
 function update3DSend(){const sb=$('#d3-list-send');if(sb)sb.disabled=!($('#d3-prompt')?.value||'').trim()}
-function new3DItem(name,prompt){return{id:Date.now()+Math.floor(Math.random()*999),name:name||'未命名3D项目',prompt:prompt||'',model:$('#d3-model')?.value||'Agnes Video 2.5 Flash',ratio:$('#d3-list-ratio')?.value||'16:9',duration:$('#d3-list-duration')?.value||'自动',objects:[],lights:[],cameras:[],keyframes:[],settings:{bg:'#0a0a0a',ground:'#1a1a1a',fog:false,grid:true,axis:true,rotate:false},shots:[{scene:'默认场景',camera:'全景固定机位',role:'主角',desc:'开场镜头，交代环境'}]}}
+function new3DItem(name,prompt){return{id:Date.now()+Math.floor(Math.random()*999),name:name||'未命名3D项目',prompt:prompt||'',model:$('#d3-model')?.value||'Agnes Video 2.5 Flash',ratio:$('#d3-list-ratio')?.value||'16:9',duration:$('#d3-list-duration')?.value||'自动',objects:[],lights:[],cameras:[],keyframes:[],settings:{bg:'#0D1017',ground:'#1A2130',fog:false,grid:true,axis:true,rotate:false},shots:[{scene:'默认场景',camera:'全景固定机位',role:'主角',desc:'开场镜头，交代环境'}]}}
 function create3DFromPrompt(){const prompt=$('#d3-prompt').value.trim();if(!prompt)return;const item=new3DItem(prompt.slice(0,24),prompt);const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);render3D();go('3deditor',item.id)}
 function create3D(){const item=new3DItem('未命名3D项目','');const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);render3D();go('3deditor',item.id);return item}
 function createNew3DProject(){const item=new3DItem('未命名3D项目','');const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);state.editing3dId=item.id;go('3deditor',item.id);render3DEditor()}
@@ -1353,12 +1375,12 @@ function render3DEditor(){
   if(!d){title.textContent='3D 项目（先在列表新建/选择一条）';return}
   title.textContent=d.name;
   renderUser();
-  const stage=$('#d3-stage');if(stage)stage.style.background=d.settings?.bg||'#0a0a0a';
+  const stage=$('#d3-stage');if(stage)stage.style.background=d.settings?.bg||'#0D1017';
   ensure3DTransforms(d.objects);ensure3DTransforms(d.lights,1.5);ensure3DTransforms(d.cameras,2);
-  const tree=$('#d3-tree');if(tree){const items=[...(d.objects||[]).map(o=>({sec:'objects',o})),...(d.lights||[]).map(o=>({sec:'lights',o})),...(d.cameras||[]).map(o=>({sec:'cameras',o}))];tree.innerHTML=items.length?items.map(({sec,o})=>`<div class="row between" style="padding:3px 0;${state.selected3d&&state.selected3d.sec===sec&&state.selected3d.id===o.id?'background:#12312a;border-radius:6px':''}"><span style="cursor:pointer" onclick="selectSceneObj('${sec}',${o.id})">${sec==='objects'?'🧊':sec==='lights'?'💡':'🎥'} ${esc(o.label)}</span><button onclick="delSceneObj('${sec}',${o.id})">删</button></div>`).join(''):'<p class="muted">场景为空</p>'}
+  const tree=$('#d3-tree');if(tree){const items=[...(d.objects||[]).map(o=>({sec:'objects',o})),...(d.lights||[]).map(o=>({sec:'lights',o})),...(d.cameras||[]).map(o=>({sec:'cameras',o}))];tree.innerHTML=items.length?items.map(({sec,o})=>`<div class="row between" style="padding:3px 0;${state.selected3d&&state.selected3d.sec===sec&&state.selected3d.id===o.id?'background:rgba(124,140,255,.16);border-radius:6px':''}"><span style="cursor:pointer" onclick="selectSceneObj('${sec}',${o.id})">${sec==='objects'?'🧊':sec==='lights'?'💡':'🎥'} ${esc(o.label)}</span><button onclick="delSceneObj('${sec}',${o.id})">删</button></div>`).join(''):'<p class="muted">场景为空</p>'}
   const lights=$('#d3-lights');if(lights)lights.innerHTML=(d.lights||[]).length?d.lights.map(o=>`<div class="muted">💡 ${esc(o.label)}</div>`).join(''):'<p class="muted">暂无光源</p>';
   const cams=$('#d3-cameras');if(cams)cams.innerHTML=(d.cameras||[]).length?d.cameras.map(o=>`<div class="muted">🎥 ${esc(o.label)}</div>`).join(''):'<p class="muted">暂无机位</p>';
-  if(d.settings){const bg=$('#d3-bg'),gr=$('#d3-ground');if(bg)bg.value=d.settings.bg||'#0a0a0a';if(gr)gr.value=d.settings.ground||'#1a1a1a';const fog=$('#d3-fog'),grid=$('#d3-grid'),axis=$('#d3-axis'),rot=$('#d3-rotate');if(fog)fog.checked=!!d.settings.fog;if(grid)grid.checked=!!d.settings.grid;if(axis)axis.checked=!!d.settings.axis;if(rot)rot.checked=!!d.settings.rotate}
+  if(d.settings){const bg=$('#d3-bg'),gr=$('#d3-ground');if(bg)bg.value=d.settings.bg||'#0D1017';if(gr)gr.value=d.settings.ground||'#1A2130';const fog=$('#d3-fog'),grid=$('#d3-grid'),axis=$('#d3-axis'),rot=$('#d3-rotate');if(fog)fog.checked=!!d.settings.fog;if(grid)grid.checked=!!d.settings.grid;if(axis)axis.checked=!!d.settings.axis;if(rot)rot.checked=!!d.settings.rotate}
   renderKeyframes();update3DTimeLabel();render3DScene();
 }
 function selectSceneObj(sec,id){state.selected3d={sec,id};render3DEditor()}
@@ -1386,33 +1408,33 @@ function compute3DScene(W=900,H=430){
   (d.objects||[]).forEach(o=>push('objects',o));(d.lights||[]).forEach(o=>push('lights',o));(d.cameras||[]).forEach(o=>push('cameras',o));
   return items.sort((a,b)=>b.depth-a.depth);
 }
-function draw3DFace(ctx,pts,fill,alpha){if(pts.length<3)return;ctx.globalAlpha=alpha;ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='rgba(0,229,160,.7)';ctx.stroke();ctx.globalAlpha=1}
+function draw3DFace(ctx,pts,fill,alpha){if(pts.length<3)return;ctx.globalAlpha=alpha;ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='rgba(124,140,255,.75)';ctx.stroke();ctx.globalAlpha=1}
 function render3DScene(){
   const d=current3D();const cv=$('#d3-canvas');const items=d?compute3DScene(cv?.width||900,cv?.height||430):[];
   state.lastScene3D=items;
   const objs=$('#d3-objects');if(objs)objs.innerHTML=items.map(it=>`<div class="d3-obj" style="left:${Math.round(it.sx-32)}px;top:${Math.round(it.sy-52)}px;opacity:${it.alpha.toFixed(2)}">${esc(it.label)}</div>`).join('');
   if(!cv||typeof cv.getContext!=='function')return;
   const ctx=cv.getContext('2d');if(!ctx)return;const W=cv.width,H=cv.height,s=d.settings||{};
-  ctx.clearRect(0,0,W,H);ctx.fillStyle=s.bg||'#0a0a0a';ctx.fillRect(0,0,W,H);
+  ctx.clearRect(0,0,W,H);ctx.fillStyle=s.bg||'#0D1017';ctx.fillRect(0,0,W,H);
   // ground plane
-  const gcol=s.ground||'#1a1a1a';const corners=[[-4,0,-4],[4,0,-4],[4,0,4],[-4,0,4]].map(c=>project3D(c[0],c[1],c[2],W,H));
+  const gcol=s.ground||'#1A2130';const corners=[[-4,0,-4],[4,0,-4],[4,0,4],[-4,0,4]].map(c=>project3D(c[0],c[1],c[2],W,H));
   draw3DFace(ctx,corners,gcol,0.9);
-  if(s.grid){ctx.strokeStyle='rgba(120,120,120,.35)';for(let i=-4;i<=4;i++){const a=project3D(i,0,-4,W,H),b=project3D(i,0,4,W,H);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();const c2=project3D(-4,0,i,W,H),e2=project3D(4,0,i,W,H);ctx.beginPath();ctx.moveTo(c2.x,c2.y);ctx.lineTo(e2.x,e2.y);ctx.stroke()}}
-  if(s.axis){const o=project3D(0,0,0,W,H);[['#ef4444',[2.2,0,0]],['#22c55e',[0,2.2,0]],['#3b82f6',[0,0,2.2]]].forEach(([col,v])=>{const e=project3D(v[0],v[1],v[2],W,H);ctx.strokeStyle=col;ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(e.x,e.y);ctx.stroke()})}
+  if(s.grid){ctx.strokeStyle='rgba(153,163,184,.30)';for(let i=-4;i<=4;i++){const a=project3D(i,0,-4,W,H),b=project3D(i,0,4,W,H);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();const c2=project3D(-4,0,i,W,H),e2=project3D(4,0,i,W,H);ctx.beginPath();ctx.moveTo(c2.x,c2.y);ctx.lineTo(e2.x,e2.y);ctx.stroke()}}
+  if(s.axis){const o=project3D(0,0,0,W,H);[['#F26D6D',[2.2,0,0]],['#3ECF8E',[0,2.2,0]],['#6EA8FF',[0,0,2.2]]].forEach(([col,v])=>{const e=project3D(v[0],v[1],v[2],W,H);ctx.strokeStyle=col;ctx.beginPath();ctx.moveTo(o.x,o.y);ctx.lineTo(e.x,e.y);ctx.stroke()})}
   for(const it of items){
     const cx=it.sx,cy=it.sy,r=Math.max(6,it.scalePx/2),sel=it.selected;
     ctx.globalAlpha=it.alpha;
-    if(it.sec==='lights'){ctx.fillStyle='#fde68a';ctx.beginPath();ctx.arc(cx,cy,6,0,7);ctx.fill();if(sel){ctx.strokeStyle='#00E5A0';ctx.beginPath();ctx.arc(cx,cy,10,0,7);ctx.stroke()}}
-    else if(it.sec==='cameras'){ctx.fillStyle='#93c5fd';ctx.beginPath();ctx.moveTo(cx,cy-9);ctx.lineTo(cx+11,cy+8);ctx.lineTo(cx-11,cy+8);ctx.closePath();ctx.fill();if(sel){ctx.strokeStyle='#00E5A0';ctx.stroke()}}
-    else if(it.label.startsWith('球体')||it.kind==='球体'){const grd=ctx.createRadialGradient?ctx.createRadialGradient(cx-r*0.3,cy-r*0.3,r*0.1,cx,cy,r):null;ctx.fillStyle=grd||'#38bdf8';if(grd){grd.addColorStop(0,'#bae6fd');grd.addColorStop(1,'#0369a1')}ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();if(sel){ctx.strokeStyle='#00E5A0';ctx.lineWidth=2;ctx.stroke();ctx.lineWidth=1}}
-    else if(it.label.startsWith('棱锥')||it.kind==='棱锥'){const d2=current3D();const o=(d2.objects||[]).find(x=>x.id===it.id);const sc=(o?.scale||1);const base=[[-0.6,0,-0.6],[0.6,0,-0.6],[0.6,0,0.6],[-0.6,0,0.6]].map(c=>{const wx=(o?.pos.x||0)+c[0]*sc,wz=(o?.pos.z||0)+c[2]*sc;return project3D(wx,0,wz,W,H)});const apex=project3D(o?.pos.x||0,(o?.pos.y||0)+1.1*sc,o?.pos.z||0,W,H);draw3DFace(ctx,[base[0],base[1],apex],'#7c3aed',it.alpha);draw3DFace(ctx,[base[1],base[2],apex],'#9333ea',it.alpha);draw3DFace(ctx,[base[2],base[3],apex],'#6d28d9',it.alpha);draw3DFace(ctx,[base[3],base[0],apex],'#8b5cf6',it.alpha)}
+    if(it.sec==='lights'){ctx.fillStyle='#F5D98A';ctx.beginPath();ctx.arc(cx,cy,6,0,7);ctx.fill();if(sel){ctx.strokeStyle='#7C8CFF';ctx.beginPath();ctx.arc(cx,cy,10,0,7);ctx.stroke()}}
+    else if(it.sec==='cameras'){ctx.fillStyle='#A9C6F5';ctx.beginPath();ctx.moveTo(cx,cy-9);ctx.lineTo(cx+11,cy+8);ctx.lineTo(cx-11,cy+8);ctx.closePath();ctx.fill();if(sel){ctx.strokeStyle='#7C8CFF';ctx.stroke()}}
+    else if(it.label.startsWith('球体')||it.kind==='球体'){const grd=ctx.createRadialGradient?ctx.createRadialGradient(cx-r*0.3,cy-r*0.3,r*0.1,cx,cy,r):null;ctx.fillStyle=grd||'#7FB2E5';if(grd){grd.addColorStop(0,'#C7D7FA');grd.addColorStop(1,'#3D5A99')}ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();if(sel){ctx.strokeStyle='#7C8CFF';ctx.lineWidth=2;ctx.stroke();ctx.lineWidth=1}}
+    else if(it.label.startsWith('棱锥')||it.kind==='棱锥'){const d2=current3D();const o=(d2.objects||[]).find(x=>x.id===it.id);const sc=(o?.scale||1);const base=[[-0.6,0,-0.6],[0.6,0,-0.6],[0.6,0,0.6],[-0.6,0,0.6]].map(c=>{const wx=(o?.pos.x||0)+c[0]*sc,wz=(o?.pos.z||0)+c[2]*sc;return project3D(wx,0,wz,W,H)});const apex=project3D(o?.pos.x||0,(o?.pos.y||0)+1.1*sc,o?.pos.z||0,W,H);draw3DFace(ctx,[base[0],base[1],apex],'#5B4BC4',it.alpha);draw3DFace(ctx,[base[1],base[2],apex],'#7A5AE0',it.alpha);draw3DFace(ctx,[base[2],base[3],apex],'#4A3A9E',it.alpha);draw3DFace(ctx,[base[3],base[0],apex],'#8B76E8',it.alpha)}
     else{ // box / glb: projected cube
       const d2=current3D();const o=(d2?.objects||[]).find(x=>x.id===it.id);const sc=(o?.scale||1)*0.55,px=o?.pos.x||0,py=o?.pos.y||0,pz=o?.pos.z||0,rot=o?.rot||0,cr=Math.cos(rot),sr=Math.sin(rot);
       const verts=[];for(const [vx,vy,vz] of [[-1,0,-1],[1,0,-1],[1,0,1],[-1,0,1],[-1,1.1,-1],[1,1.1,-1],[1,1.1,1],[-1,1.1,1]]){const lx=vx*sc,lz=vz*sc;verts.push(project3D(px+lx*cr-lz*sr,py+vy*sc,pz+lx*sr+lz*cr,W,H))}
-      draw3DFace(ctx,[verts[4],verts[5],verts[6],verts[7]],'#334155',it.alpha);draw3DFace(ctx,[verts[1],verts[2],verts[6],verts[5]],'#1e3a5f',it.alpha);draw3DFace(ctx,[verts[0],verts[1],verts[5],verts[4]],'#0f766e',it.alpha);
-      if(sel){ctx.strokeStyle='#00E5A0';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,r+6,0,7);ctx.stroke();ctx.lineWidth=1}
+      draw3DFace(ctx,[verts[4],verts[5],verts[6],verts[7]],'#3E4C63',it.alpha);draw3DFace(ctx,[verts[1],verts[2],verts[6],verts[5]],'#2F4A73',it.alpha);draw3DFace(ctx,[verts[0],verts[1],verts[5],verts[4]],'#1F7A6D',it.alpha);
+      if(sel){ctx.strokeStyle='#7C8CFF';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,r+6,0,7);ctx.stroke();ctx.lineWidth=1}
     }
-    ctx.globalAlpha=1;ctx.fillStyle='rgba(238,238,238,.85)';ctx.font='11px sans-serif';ctx.fillText(it.label,cx-18,cy-r-8);
+    ctx.globalAlpha=1;ctx.fillStyle='rgba(237,240,247,.88)';ctx.font='11px sans-serif';ctx.fillText(it.label,cx-18,cy-r-8);
   }
 }
 let d3RafStarted=false;
@@ -1424,7 +1446,7 @@ function addToScene(kind){const d=current3D();if(!d)return alert('先新建一�
 function addLight(type){const d=current3D();if(!d)return alert('先新建一个 3D 项目');d.lights=d.lights||[];d.lights.push({id:Date.now()+d.lights.length,kind:'light',label:type+(d.lights.length+1),pos:{x:(d.lights.length-1)*1.5,y:2.4,z:0},rot:0,scale:1});save3DItem(d);render3DEditor()}
 function addCamera(){const d=current3D();if(!d)return alert('先新建一个 3D 项目');d.cameras=d.cameras||[];d.cameras.push({id:Date.now()+d.cameras.length,kind:'camera',label:'机位'+(d.cameras.length+1),pos:{x:0,y:1.6,z:4.5},rot:0,scale:1});save3DItem(d);render3DEditor()}
 function importGLB(e){const f=e.target.files&&e.target.files[0];if(!f)return;const d=current3D();if(!d)return;d.objects=d.objects||[];d.objects.push({id:Date.now(),kind:'glb',label:f.name,x:60,y:60,pos:{x:0,y:0.6,z:0},rot:0,scale:1});save3DItem(d);render3DEditor()}
-function save3DSettings(){const d=current3D();if(!d)return;d.settings={bg:$('#d3-bg')?.value||'#0a0a0a',ground:$('#d3-ground')?.value||'#1a1a1a',fog:!!$('#d3-fog')?.checked,grid:!!$('#d3-grid')?.checked,axis:!!$('#d3-axis')?.checked,rotate:!!$('#d3-rotate')?.checked};save3DItem(d);render3DEditor()}
+function save3DSettings(){const d=current3D();if(!d)return;d.settings={bg:$('#d3-bg')?.value||'#0D1017',ground:$('#d3-ground')?.value||'#1A2130',fog:!!$('#d3-fog')?.checked,grid:!!$('#d3-grid')?.checked,axis:!!$('#d3-axis')?.checked,rotate:!!$('#d3-rotate')?.checked};save3DItem(d);render3DEditor()}
 function save3DEditor(){const d=current3D();if(!d)return;save3DSettings();const st=$('#d3e-status');if(st)st.textContent='已保存（本地） '+new Date().toLocaleTimeString()}
 function deleteCurrent3D(){const d=current3D();if(!d)return;if(!confirm('删除当前3D项目？'))return;LS.set('pavo_3d',LS.get('pavo_3d',[]).filter(x=>x.id!==d.id));go('3dbox')}
 function openCurrentCanvas(){let p=currentProject()||LS.get('pavo_projects',[])[0];if(!p)p=createProjectObj('未命名项目','画布项目');editingId=p.id;go('editor',p.id)}
@@ -1621,8 +1643,8 @@ function renderPlaylet(){
 function playletCardHtml(p){
   const manage=state.playletManage&&state.playletListTab==='mine';
   const checked=state.playletChecked.includes(p.id);
-  return `<div class="card"><div class="cover g${p.grad||1} pl-epcard" style="height:130px;position:relative" onclick="playletCardClick(${p.id})">${p.sample?'<span class="badge" style="position:absolute;top:8px;left:8px;background:#00E5A0;color:#000">示例</span>':''}${manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''}</div>
-  <div class="body"><div class="row between"><b>${esc(p.title)}</b>${p.sample?'':`<span class="row" style="gap:2px"><button title="重命名" onclick="openRenamePlaylet(${p.id})">✎</button><span style="position:relative"><button onclick="event.stopPropagation();this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button onclick="openRenamePlaylet(${p.id})">重命名</button><button style="color:#f87171" onclick="deletePlaylet(${p.id})">删除</button></span></span></span>`}</div>
+  return `<div class="card"><div class="cover g${p.grad||1} pl-epcard" style="height:130px;position:relative" onclick="playletCardClick(${p.id})">${p.sample?'<span class="badge" style="position:absolute;top:8px;left:8px;background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D">示例</span>':''}${manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''}</div>
+  <div class="body"><div class="row between"><b>${esc(p.title)}</b>${p.sample?'':`<span class="row" style="gap:2px"><button title="重命名" onclick="openRenamePlaylet(${p.id})">✎</button><span style="position:relative"><button onclick="event.stopPropagation();this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button onclick="openRenamePlaylet(${p.id})">重命名</button><button style="color:#F26D6D" onclick="deletePlaylet(${p.id})">删除</button></span></span></span>`}</div>
   <div class="muted">${(p.episodes||[]).length}集 · ${esc(p.created||'')}</div></div></div>`;
 }
 function renderPlayletGrid(){
@@ -1726,7 +1748,7 @@ alert(added?('已同步资产：补齐 '+added+' 个资产（本地演示）。'
 function playletStep2Html(p){
 const kind=state.playletAssetTab,key=ASSET_KIND_KEY[kind];
 const list=playletAssetsOf(p,kind);
-const cards=list.map(a=>`<div class="card">${a.src?`<img src="${a.src}" style="width:100%;height:130px;object-fit:cover">`:`<div class="cover g${a.grad||1}" style="height:130px"></div>`}<div class="body"><div class="row between"><b>${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#f87171" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.badge?`<span class="badge" style="background:#00E5A0;color:#000">${esc(a.badge)}</span>`:''}<div class="muted">已添加形象 ${a.gen||1}/1 · 基础形象</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}<button style="margin-top:8px" onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button></div></div>`).join('');
+const cards=list.map(a=>`<div class="card">${a.src?`<img src="${a.src}" style="width:100%;height:130px;object-fit:cover">`:`<div class="cover g${a.grad||1}" style="height:130px"></div>`}<div class="body"><div class="row between"><b>${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#F26D6D" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.badge?`<span class="badge" style="background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D">${esc(a.badge)}</span>`:''}<div class="muted">已添加形象 ${a.gen||1}/1 · 基础形象</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}<button style="margin-top:8px" onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button></div></div>`).join('');
 return `<button onclick="go('playlet')">← 返回短剧</button>
 <h2 style="margin:12px 0 4px">${esc(p.title)} · 资产库</h2>
 <div class="row"><button class="accent" onclick="syncPlayletAssets()">同步资产</button><label style="margin:0"><input type="checkbox" ${p.autoSync?'checked':''} style="width:auto" onchange="setPlayletAutoSync(this.checked)"> 自动同步</label></div>
@@ -1779,7 +1801,7 @@ function episodeStatusText(p,ep){
   return'未生成';
 }
 function playletStep3Html(p){
-  const cards=(p.episodes||[]).map(ep=>{const st=episodeStats(p,ep);return `<div class="card"><div class="body"><div class="row between"><b class="pl-epcard" onclick="goPlayletEpisode(${ep.n})">第${ep.n}集 ${esc(ep.title)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#f87171" onclick="deletePlayletEpisode(${ep.n})">删除剧集</button></span></span></div><div class="muted">${st.chars}角色 ${st.scenes}场景 ${st.shots}镜头 ${st.secs}秒 · ${episodeStatusText(p,ep)}</div><button style="margin-top:8px" onclick="goPlayletEpisode(${ep.n})">打开分集</button></div></div>`}).join('');
+  const cards=(p.episodes||[]).map(ep=>{const st=episodeStats(p,ep);return `<div class="card"><div class="body"><div class="row between"><b class="pl-epcard" onclick="goPlayletEpisode(${ep.n})">第${ep.n}集 ${esc(ep.title)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#F26D6D" onclick="deletePlayletEpisode(${ep.n})">删除剧集</button></span></span></div><div class="muted">${st.chars}角色 ${st.scenes}场景 ${st.shots}镜头 ${st.secs}秒 · ${episodeStatusText(p,ep)}</div><button style="margin-top:8px" onclick="goPlayletEpisode(${ep.n})">打开分集</button></div></div>`}).join('');
   return `<button onclick="go('playlet')">← 返回短剧</button>
   <h2 style="margin:12px 0 4px">${esc(p.title)} · 分集视频</h2>
   <div class="row"><b>${(p.episodes||[]).length}集</b><button class="accent" onclick="addPlayletEpisode()">新剧集</button><button disabled title="批量选择：原站同款入口，本版暂以逐集管理代替">批量选择</button></div>
@@ -1811,7 +1833,7 @@ function playletEpisodeHtml(p,epN){
     <p style="margin:8px 0">分镜提示词：${esc(sh.prompt||'')} <button onclick="openShotPrompt(${si})">✎ 编辑</button></p>
     <div class="row">${(sh.refs||[]).map(r=>`<span class="chip">@${esc(r)}</span>`).join('')}</div>
     ${segRows}
-    <div class="row" style="margin-top:8px"><button onclick="addSegment(${si})">+ 添加片段</button><button onclick="openShotPrompt(${si})">✎ 编辑</button><button style="color:#f87171" onclick="deleteShot(${si})">🗑 删除</button></div></div>`;
+    <div class="row" style="margin-top:8px"><button onclick="addSegment(${si})">+ 添加片段</button><button onclick="openShotPrompt(${si})">✎ 编辑</button><button style="color:#F26D6D" onclick="deleteShot(${si})">🗑 删除</button></div></div>`;
   }).join('');
   return `<div class="row"><button onclick="playletGoStep(3)">← 返回分集视频</button><h2 style="margin:0">第${ep.n}集 ${esc(ep.title)}</h2></div>
   <p class="muted">${st.chars}角色 ${st.scenes}场景 ${st.shots}镜头 ${st.secs}秒 · ${episodeStatusText(p,ep)}</p>
@@ -1917,6 +1939,5 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(d3cv&&d3cv.addEventListener){let drag=null;d3cv.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY}});d3cv.addEventListener('mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};if(d3CanvasDrag(dx,dy))render3DEditor()});d3cv.addEventListener('mouseup',()=>{drag=null});d3cv.addEventListener('click',e=>{const rect=d3cv.getBoundingClientRect?d3cv.getBoundingClientRect():{left:0,top:0};const mx=e.clientX-rect.left,my=e.clientY-rect.top;const items=state.lastScene3D||[];const hit=[...items].reverse().find(it=>Math.hypot(it.sx-mx,it.sy-my)<Math.max(18,it.scalePx/2));if(hit){selectSceneObj(hit.sec,hit.id)}})}
   if(!sessionStorage.getItem('pavo_popup_seen')){$('#activity-popup').classList.add('open')}
 });
-
 </script>
 </body></html>
