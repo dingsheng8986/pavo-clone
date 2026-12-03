@@ -181,10 +181,9 @@ span:has(> .inmenu){position:relative}
 .plad-cap{position:absolute;left:10px;bottom:8px;background:rgba(10,13,20,.6);color:#fff;padding:2px 10px;border-radius:20px;font-size:12px}
 .plad-imgbtns{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:2}
 .plad-imgbtns button{width:32px;height:32px;border-radius:50%;padding:0;background:rgba(10,13,20,.6);color:#fff;border:1px solid rgba(255,255,255,.3)}
-.plad-quad3{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:var(--border)}
-.plad-cell{position:relative;min-height:170px}
-.plad-cell img{width:100%;height:170px;object-fit:cover;display:block}
-.plad-cell span{position:absolute;left:8px;bottom:6px;background:rgba(10,13,20,.6);color:#fff;padding:1px 8px;border-radius:20px;font-size:12px}
+.plad-sheet{min-height:0}
+.plad-sheet>img{width:100%;height:auto;object-fit:contain;background:#fff}
+.plad-sheetph{aspect-ratio:21/9;min-height:120px}
 .plad-thumbs{display:flex;gap:8px}
 .plad-thumb.sel{border-color:var(--accent);color:var(--accent);font-weight:700}
 .pl-shot-badge{background:#2FA36B;color:#fff;border-radius:6px;padding:2px 10px;font-size:13px;font-weight:700}
@@ -2578,16 +2577,22 @@ function downloadPlayletAssetImage(){
 const c=currentAssetDetail();if(!c||!c.look.src)return;
 const a=document.createElement('a');a.href=c.look.src;a.download=c.a.name+'-'+c.look.name+'.png';a.target='_blank';a.click();
 }
-// ----- three-view generation (V13): a SEPARATE image, generated FROM the front portrait -----
+// ----- three-view generation (V13, sheet format fixed in V14) -----
 // The look stores the front portrait (src) and the three-view sheet (threeViewSrc) apart.
-// Flow: no front portrait yet -> generate it first, then the three-view (chained, two bars).
+// The sheet is ONE single wide landscape character-sheet image — four views of the
+// same character in a row on a pure white background: 面部特写 / 正面全身 / 侧面全身 /
+// 背面全身 — exactly like the original site; it is NOT separate cells or tiles.
+// Flow: no front portrait yet -> generate it first, then the sheet (chained, two bars).
 // Per the official Agnes image docs, the reference goes in a top-level image: string[]
 // field and may be a public URL *or* a Data URI — both are valid references. If the
 // provider rejects the field, one text-only retry is made and the look is labeled as
 // downgraded. Only a demo CSS placeholder (not a real image at all) cannot serve as a
 // reference; that is the one case that falls back to text-to-image with a label.
+// The sheet uses a dedicated prompt (never the raw look 描述) and a wide ratio:
+// 21:9 first, with one retry at 16:9 for providers that reject the widest ratio.
 function threeViewPrompt(a,look){
-return '参考正面照中的同一角色，生成该角色的三视图设定图，包含正面、侧面、背面全身视角，纯白色背景，形象、服装与面部特征与正面照保持一致。角色描述：'+(look.desc||a.name);
+const desc=((look.desc||'').trim()||a.name);
+return '角色设定三视图：一张横版宽幅图片，纯白色背景，画面从左到右依次排列同一角色的四个视角——面部特写、正面全身站立、侧面全身站立、背面全身站立；四个视角必须是同一个人、同一套服装发型、同一身高比例，全身完整入镜不裁切，形象与参考图中的正面照完全一致。角色描述：'+desc;
 }
 async function genPlayletThreeView(){
 const c=currentAssetDetail();if(!c||c.d.type!=='characters')return;const{p,a,look}=c;
@@ -2609,8 +2614,15 @@ if(!look.src){
 state.pladTvBusy=true;renderPlayletReview();
 const ctrl=startGenProgress('plad3v');
 const refSrc=look.src||'';
+const sheetOpts=ratio=>({size:'1K',ratio,...(refSrc?{refImage:refSrc}:{})});
 try{
-  const r=await genMedia('image',threeViewPrompt(a,look),{size:'1K',ratio:'9:16',...(refSrc?{refImage:refSrc}:{})});
+  let r;
+  try{
+    r=await genMedia('image',threeViewPrompt(a,look),sheetOpts('21:9'));
+  }catch(eWide){
+    // Provider rejected the widest ratio — one retry at 16:9 (reference kept).
+    r=await genMedia('image',threeViewPrompt(a,look),sheetOpts('16:9'));
+  }
   if(r.real&&r.url){
     look.threeViewSrc=r.url;
     if(r.refDropped)look.tvNote='参考图字段未被接口接受，已自动降级为纯文生图生成';
@@ -2644,7 +2656,7 @@ const imgBtns=src=>`<span class="plad-imgbtns"><button title="重新生成" oncl
 const mainTile=mainSrc?`<div class="plad-tile ${view==='main'?'sel':''}"><img class="zoomable" src="${mainSrc}" onclick="openImagePreview(this.src)">${imgBtns(mainSrc)}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`:`<div class="plad-tile cover g${look.grad||a.grad||1} ${view==='main'?'sel':''}">${imgBtns('')}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`;
 const tvSrc=look.threeViewSrc||'';
 const tvBtns=`<span class="plad-imgbtns"><button title="生成三视图" onclick="genPlayletThreeView()">↻</button><button title="下载" ${tvSrc?'':'disabled'} onclick="downloadPlayletThreeView()">⬇</button></span>`;
-const quad=isChar?`<div class="plad-tile ${view==='quad'?'sel':''}"><div class="plad-quad3">${['正面','侧面','背面'].map(v=>tvSrc?`<div class="plad-cell"><img class="zoomable" src="${tvSrc}" onclick="openImagePreview(this.src)"><span>${v}</span></div>`:`<div class="plad-cell cover g${look.tvGrad||look.grad||a.grad||1}"><span>${v}</span></div>`).join('')}</div>${tvBtns}<span class="plad-cap">三视图拼图</span></div>`:'';
+const sheet=isChar?`<div class="plad-tile plad-sheet ${view==='sheet'?'sel':''}">${tvSrc?`<img class="zoomable" src="${tvSrc}" onclick="openImagePreview(this.src)">`:`<div class="plad-sheetph cover g${look.tvGrad||look.grad||a.grad||1}"></div>`}${tvBtns}<span class="plad-cap">三视图</span></div>`:'';
 const tvControls=isChar?`${state.pladTvBusy?genProgHtml('plad3v','三视图生成中'):''}<div class="row" style="margin:0 0 12px"><button onclick="genPlayletThreeView()">生成三视图</button>${look.tvNote?`<span class="muted">${esc(look.tvNote)}</span>`:''}</div>`:'';
 return `<button onclick="backToAssetLibrary()">← 返回资产库</button>
 <h2 style="margin:12px 0 4px">${esc(a.name)} · ${kindName}详情</h2>
@@ -2661,7 +2673,7 @@ ${a.demoNote?`<p class="muted">${esc(a.demoNote)}</p>`:''}
 <div class="row" style="flex-wrap:wrap"><select id="plad-model" title="选择模型"><option>Agnes Image 2.5 Flash</option></select><select id="plad-style" title="风格"><option>${esc(st)}</option></select><button class="accent" onclick="genPlayletAssetImage()">智能生成</button><button class="primary" onclick="savePlayletAssetDetail()">保存</button></div>
 ${isChar?`<div class="plad-voice"><h3>角色声音</h3><div class="row"><button class="${a.voiceAuto===false?'':'accent'}" onclick="togglePlayletVoiceAuto()">AI自动适配</button><button disabled>Preview voice</button></div><label>音色描述<textarea id="plad-voice" rows="3" maxlength="100" placeholder="描述你想要的音色，例如：中年男声，沉稳有力，带有磁性" oninput="pladVoiceCount()">${esc(a.voiceDesc||'')}</textarea></label><div class="muted" style="text-align:right"><span id="plad-voice-count">${(a.voiceDesc||'').length}/100</span></div><label style="margin:0"><input type="checkbox" id="plad-voice-all" ${a.voiceApplyAll?'checked':''} style="width:auto"> 应用到所有形象</label></div>`:''}
 </div>
-<div class="plad-images"><h3 style="margin-top:0">${esc(a.name)}-${esc(look.name)}</h3>${state.pladBusy?genProgHtml('plad','图片生成中'):''}${mainTile}${quad}${tvControls}<div class="plad-thumbs"><button class="plad-thumb ${view==='main'?'sel':''}" onclick="setPladView('main')">主图</button>${isChar?`<button class="plad-thumb ${view==='quad'?'sel':''}" onclick="setPladView('quad')">三视图</button>`:''}</div></div>
+<div class="plad-images"><h3 style="margin-top:0">${esc(a.name)}-${esc(look.name)}</h3>${state.pladBusy?genProgHtml('plad','图片生成中'):''}${mainTile}${sheet}${tvControls}<div class="plad-thumbs"><button class="plad-thumb ${view==='main'?'sel':''}" onclick="setPladView('main')">主图</button>${isChar?`<button class="plad-thumb ${view==='sheet'?'sel':''}" onclick="setPladView('sheet')">三视图</button>`:''}</div></div>
 </div>`;
 }
 function episodeStatusText(p,ep){

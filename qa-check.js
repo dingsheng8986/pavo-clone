@@ -264,7 +264,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
 
 // S14: V12 — asset detail view, generation prompts, three-view, real-name extraction, template project
 {
-  for (const s of ['音色描述', '添加形象', '智能生成', '应用到所有形象', 'Preview voice', '描述你想要的音色，例如：中年男声，沉稳有力，带有磁性', '导出全部资产', '下载剧本', 'asset/', 'plad-quad3', '三视图拼图'])
+  for (const s of ['音色描述', '添加形象', '智能生成', '应用到所有形象', 'Preview voice', '描述你想要的音色，例如：中年男声，沉稳有力，带有磁性', '导出全部资产', '下载剧本', 'asset/', 'plad-sheet'])
     ok(js.includes(s), 'S14a V12 asset detail text present: ' + s);
   ok(js.includes('以三视图与角色设定图的形式呈现林小夏的形象') && js.includes('学生求助电话——932258') && js.includes('以三视图与角色设定图的形式呈现林默战斗装束的形象'), 'S14b verbatim featured prompts present （林小夏/纸条/林默战斗装束）');
   ok(!js.includes("mk('主角'") && !js.includes("'配角'") && js.includes('function derivePlayletAssets') && js.includes('PROP_LEXICON') && js.includes('SPEAKER_STOP'), 'S14c extraction system present, no placeholder-name derivation');
@@ -272,19 +272,30 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
     ok(js.includes(s), 'S14d template project data present: ' + s);
   ok(js.includes('根据以下分镜生成视频') && js.includes('等待生成') && js.includes('更流畅的故事呈现') && js.includes('(关键帧展示片段内容。可选择用作参考，或跳过生成)') && js.includes('批量下载'), 'S14e episode detail template structure present');
   const cssSrc = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
-  ok(cssSrc.includes('.plad-layout') && cssSrc.includes('.plad-quad3') && cssSrc.includes('.pl-shot-badge'), 'S14f V12 styles present');
+  ok(cssSrc.includes('.plad-layout') && cssSrc.includes('.plad-sheet') && cssSrc.includes('.pl-shot-badge'), 'S14f V12 styles present');
 }
 
 // S15: V13 — generation progress bars, batch-select generation, three-view model
 {
   for (const s of ['function startGenProgress','function genProgHtml','function genProgState','function runPool','function clearBatchState','function toggleAssetBatch','function toggleAssetBatchSel','function assetBatchSelectPage','function assetBatchClear','function batchGenSelectedAssets','function toggleEpBatch','function toggleEpShotSel','function epBatchSelectAll','function epBatchClear','function batchGenSelectedShots','function runEpisodeBatch','function genPlayletThreeView','function downloadPlayletThreeView','function threeViewPrompt','function imgSizeTier','function isRefImage'])
     ok(js.includes(s), 'S15a V13 function defined: ' + s);
-  for (const s of ['批量选择','批量生成所选资产','批量生成图片（所选）','批量生成视频（所选）','全选本页','退出批量选择','生成三视图','threeViewSrc','参考正面照中的同一角色','由正面照参考生成（图生图）','已自动降级为纯文生图','参考生成需要先用真实 API 生成正面照'])
+  for (const s of ['批量选择','批量生成所选资产','批量生成图片（所选）','批量生成视频（所选）','全选本页','退出批量选择','生成三视图','threeViewSrc','由正面照参考生成（图生图）','已自动降级为纯文生图','参考生成需要先用真实 API 生成正面照'])
     ok(js.includes(s), 'S15b V13 text present: ' + s);
   const cssSrc = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
   ok(cssSrc.includes('.genprog') && cssSrc.includes('.genprog-track') && cssSrc.includes('.pl-batchbar') && cssSrc.includes('.pl-batchcheck'), 'S15c V13 styles present (progress + batch)');
   ok(js.includes("genProgHtml('epbatch'") && js.includes("genProgHtml('assetbatch'") && js.includes("genProgHtml('plad3v'") && js.includes("genProgHtml('chat-'"), 'S15d overall / three-view / chat progress bars wired');
   ok(js.includes('b.image=[opts.refImage]') && js.includes("size:imgSizeTier(opts.size)") && js.includes('IMG_RATIOS'), 'S15e image requests follow the official contract (image: string[], size tier, ratio)');
+}
+
+// S16: V14 — three-view is ONE wide character sheet (not a 3-cell puzzle)
+{
+  for (const s of ['角色设定三视图：一张横版宽幅图片', '面部特写', '正面全身站立', '侧面全身站立', '背面全身站立', '全身完整入镜不裁切', '形象与参考图中的正面照完全一致'])
+    ok(js.includes(s), 'S16a V14 sheet prompt marker present: ' + s);
+  ok(js.includes("sheetOpts('21:9')") && js.includes("sheetOpts('16:9')"), 'S16b three-view requests wide 21:9 with a 16:9 fallback retry');
+  ok(!js.includes('plad-quad3') && !js.includes('plad-cell') && !js.includes('三视图拼图'), 'S16c no 3-cell puzzle markup remains in app.js');
+  const cssSrc = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  ok(cssSrc.includes('.plad-sheet') && cssSrc.includes('.plad-sheetph') && !cssSrc.includes('.plad-quad3') && !cssSrc.includes('.plad-cell'), 'S16d sheet styles present, puzzle styles removed');
+  ok(js.includes("setPladView('sheet')") && js.includes('plad-tile plad-sheet'), 'S16e detail page renders the three-view as a single wide tile');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

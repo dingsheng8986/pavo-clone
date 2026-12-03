@@ -178,7 +178,8 @@ async function waitFor(fn, timeoutMs = 8000) {
     let vstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
     const lk0b = G('currentPlaylet')().assets.characters[0].looks[0];
     ok(vstats.imageRefAttempts > refBefore && Array.isArray(vstats.lastImageBody.image) && vstats.lastImageBody.image.includes(refUrl), 'A26 three-view request carries the front portrait in the top-level image: string[] field', JSON.stringify(vstats.lastImageBody).slice(0, 220));
-    ok(vstats.lastImageBody.size === '1K' && vstats.lastImageBody.ratio === '9:16', 'A27 three-view request uses the official size tier + ratio', JSON.stringify({ size: vstats.lastImageBody.size, ratio: vstats.lastImageBody.ratio }));
+    ok(vstats.lastImageBody.size === '1K' && vstats.lastImageBody.ratio === '21:9', 'A27 three-view request uses the official size tier + WIDE 21:9 ratio (single landscape sheet)', JSON.stringify({ size: vstats.lastImageBody.size, ratio: vstats.lastImageBody.ratio }));
+    ok(typeof vstats.lastImageBody.prompt === 'string' && vstats.lastImageBody.prompt.includes('横版宽幅') && vstats.lastImageBody.prompt.includes('面部特写') && vstats.lastImageBody.prompt.includes('侧面全身') && vstats.lastImageBody.prompt.includes('背面全身'), 'A27b three-view request uses the dedicated sheet prompt (four views in a row: 特写/正面/侧面/背面）', String(vstats.lastImageBody.prompt).slice(0, 120));
     ok(lk0b.threeViewSrc.startsWith('data:image/png') && lk0b.src === refUrl && lk0b.tvNote.includes('图生图'), 'A28 three-view stored separately from the portrait and labeled reference-generated', lk0b.tvNote);
 
     // Provider rejects the reference field -> exactly one text-only retry, labeled downgrade
