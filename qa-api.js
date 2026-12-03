@@ -125,6 +125,47 @@ async function waitFor(fn, timeoutMs = 8000) {
 
     // Direct-URL video shape still accepted (unit-level: extractVideoUrl)
     ok(G('extractVideoUrl')({ data: [{ url: 'http://x/v.mp4' }] }) === 'http://x/v.mp4' && G('extractVideoUrl')({ url: 'http://y/v.mp4' }) === 'http://y/v.mp4', 'A14 direct-URL response shapes still parsed (back-compat)');
+
+    // Agnes-shaped video contract: POST /videos + host-root full-URL polling.
+    const agnesCfg = {};
+    for (const cap of ['llm', 'image', 'video']) agnesCfg[cap] = { enabled: true, baseUrl: BASE, apiKey: 'test-key', model: 'mock-' + cap };
+    agnesCfg.video.model = 'video-model-test';
+    agnesCfg.video.videoSubmitPath = '/videos';
+    agnesCfg.video.statusPath = 'http://127.0.0.1:' + PORT + '/agnesapi?video_id={id}';
+    localStorage.setItem('pavo_api_config', JSON.stringify(agnesCfg));
+    ok(G('isConfigured')('video') && G('getCfg')().video.videoSubmitPath === '/videos', 'A15 Agnes-style video config loads (submit path /videos, full-URL status template)');
+
+    const agnesVid = await G('runGeneration')('video', 'agnes harbor at dusk', { duration: 7, size: '720P', ratio: '9:16', pollIntervalMs: 50, pollTimeoutMs: 10000 });
+    ok(agnesVid.real === true && agnesVid.result.type === 'video' && agnesVid.result.url.endsWith('/sample.mp4'), 'A16 Agnes-style video completes via video_id polling', agnesVid.result && agnesVid.result.url);
+    ok(String(agnesVid.result.taskId || '').startsWith('agnes-task-'), 'A17 Agnes submit response video_id extracted as task id', String(agnesVid.result.taskId));
+    let astats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(astats.agnesSubmit >= 1 && astats.lastAgnesBody && astats.lastAgnesBody.mode === 'text' && astats.lastAgnesBody.seconds === '7' && astats.lastAgnesBody.size === '720P' && astats.lastAgnesBody.aspect_ratio === '9:16' && astats.lastAgnesBody.model === 'video-model-test', 'A18 mock received Agnes text-mode body (mode/seconds string/size/aspect_ratio/model)', JSON.stringify(astats.lastAgnesBody));
+    ok(astats.agnesPolls >= 1 && astats.lastAgnesPoll && astats.lastAgnesPoll.video_id === agnesVid.result.taskId && astats.lastAgnesPoll.model_name === '', 'A19 text-mode poll hit full-URL template with video_id and no model_name', JSON.stringify(astats.lastAgnesPoll));
+
+    const keyVid = await G('runGeneration')('video', 'animate the keyframes', { duration: 4, firstFrame: 'https://cdn.example.test/first.png', lastFrame: 'https://cdn.example.test/last.png', pollIntervalMs: 50, pollTimeoutMs: 10000 });
+    astats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(keyVid.real === true && astats.lastAgnesBody.mode === 'keyframe' && astats.lastAgnesBody.first_frame === 'https://cdn.example.test/first.png' && astats.lastAgnesBody.last_frame === 'https://cdn.example.test/last.png', 'A20 keyframe mode sends first_frame/last_frame', JSON.stringify(astats.lastAgnesBody));
+    ok(astats.lastAgnesPoll && astats.lastAgnesPoll.model_name === 'video-model-test', 'A21 keyframe-mode poll appends model_name', JSON.stringify(astats.lastAgnesPoll));
+
+    let submitQueueMsg = '';
+    try { await G('runGeneration')('video', '__queue_full__', { pollIntervalMs: 50, pollTimeoutMs: 10000 }); } catch (e) { submitQueueMsg = e.message; }
+    ok(submitQueueMsg.includes('Video queue is full'), 'A22 submit queue_full error surfaces provider message', submitQueueMsg);
+    let pollQueueMsg = '';
+    try { await G('runGeneration')('video', '__poll_queue_full__', { pollIntervalMs: 50, pollTimeoutMs: 10000 }); } catch (e) { pollQueueMsg = e.message; }
+    ok(pollQueueMsg.includes('Video queue is full'), 'A23 poll queue_full error surfaces provider message', pollQueueMsg);
+
+    const noStatusCfg = { model: 'video-model-test', videoSubmitPath: '/videos', statusPath: 'http://127.0.0.1:' + PORT + '/agnesapi?video_id={id}' };
+    const noStatusUrl = await G('pollVideoResult')(BASE.replace(/\/v1$/, ''), { Authorization: 'Bearer test-key' }, noStatusCfg, 'no-status', { pollIntervalMs: 50, pollTimeoutMs: 10000 });
+    ok(noStatusUrl.endsWith('/sample.mp4'), 'A24 poll response with a video URL but no status field is treated as complete', noStatusUrl);
+
+    // V12: asset detail 智能生成 goes through the configured image API and stores the result on the look
+    const beforeImg = (await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json()).images;
+    const stA = G('getState')();
+    stA.playletId = -1; stA.playletAssetDetail = { type: 'characters', idx: 0 }; stA.playletAssetLook = 0;
+    await G('genPlayletAssetImage')();
+    const afterImg = (await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json()).images;
+    const look0 = G('currentPlaylet')().assets.characters[0].looks[0];
+    ok(afterImg > beforeImg && look0.src.startsWith('data:image/png'), 'A25 asset detail generation calls the image API and stores the PNG on the look', look0.src.slice(0, 30));
   } catch (e) {
     fail++; fails.push('HARNESS ' + e.message); console.error('HARNESS ERROR', e);
   } finally {

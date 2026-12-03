@@ -56,6 +56,7 @@ const sandbox = {
   history: { back() {} },
   alert: msg => alerts.push(String(msg)),
   confirm: () => true,
+  prompt: () => '夜行装',
   navigator: { clipboard: { writeText: t => { clipboardWrites.push(String(t)); return Promise.resolve(); } } },
   fetch: async () => { throw new Error('network blocked in QA harness'); },
   Blob: class { constructor(parts) { this.parts = parts; } },
@@ -90,7 +91,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   docHandlers.DOMContentLoaded();
   ok($id('activity-popup')._classes.has('open'), 'R0a activity popup opens on first visit');
   G('closeActivity')();
-  ok(sessionStorage.getItem('pavo_popup_seen') === '1', 'R0b closeActivity sets session flag');
+  ok(localStorage.getItem('pavo_popup_seen') === '1', 'R0b closeActivity sets persistent localStorage flag (V11: show once ever)');
   docHandlers.DOMContentLoaded();
   ok(!$id('activity-popup')._classes.has('open'), 'R0c activity popup does NOT reopen in same session');
 
@@ -118,7 +119,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   G('setChatMode')('image');
   ok($id('chat-model').innerHTML.includes('Agnes Image 2.5 Flash') && !$id('chat-model').innerHTML.includes('Sora'), 'R3b chat image mode model list limited to image-capable', $id('chat-model').innerHTML.slice(0, 120));
   G('setChatMode')('video');
-  ok($id('chat-model').innerHTML.includes('Agnes Video 2.5 Flash') && $id('chat-model').innerHTML.includes('Agnes Video 1.0') && $id('chat-model').innerHTML.includes('Kling 2.6') && !$id('chat-model').innerHTML.includes('Wan 2.5') && !$id('chat-model').innerHTML.includes('Wan'), 'R3c chat video mode lists the latest 13 video models (Agnes Video 1.0 + Kling 2.6, no Wan)');
+  ok($id('chat-model').innerHTML.includes('Agnes Video 2.5 Flash') && $id('chat-model').innerHTML.includes('Wan 3.0') && $id('chat-model').innerHTML.includes('Kling 4.0') && $id('chat-model').innerHTML.includes('Seedance 2.5') && $id('chat-model').innerHTML.includes('HappyHorse 1.1') && !$id('chat-model').innerHTML.includes('Sora') && !$id('chat-model').innerHTML.includes('Agnes Video 1.0'), 'R3c chat video mode lists the V11 13 video models (Wan 3.0 + Kling 4.0, no Sora)');
 
   // skill chip insertion via useSkill with a VALID index
   const allSkills0 = G('allSkills')();
@@ -170,7 +171,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(!$id('fav-skills').innerHTML.includes('(-1)'), 'R8c favorites skill cards have valid indices');
 
   // (G) import skill via parseSkillMd + 我的 tab; dropdown exists in HTML
-  ok(htmlSrc.includes('id="skill-new-menu"') && htmlSrc.includes('创建新的Skill'), 'R9a new-skill dropdown in HTML');
+  ok(htmlSrc.includes('id="skill-new-menu"') && htmlSrc.includes('创建空白Skill') && htmlSrc.includes('导入Skill文件/文件夹'), 'R9a new-skill dropdown in HTML (V11 3 items)');
   const imported = G('parseSkillMd')('# 我的导入技能\n\n这是描述段落。\n## 用法\n内容', 'SKILL.md');
   ok(imported.name === '我的导入技能' && imported.desc.includes('描述段落'), 'R9b parseSkillMd extracts heading + first paragraph');
   ok(lsGet('pavo_custom_skills', []).some(s => s.name === '我的导入技能'), 'R9c imported skill saved to custom skills');
@@ -251,7 +252,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // (f) detail: play/pause, seek, favorite, copy, publish
   G('renderDetail')(1);
   ok($id('detail-content').innerHTML.includes('明天见'), 'R13a detail renders work 1');
-  ok($id('detail-content').innerHTML.includes('相关作品'), 'R13b detail has related strip');
+  ok($id('detail-content').innerHTML.includes('含AI生成内容') && $id('detail-content').innerHTML.includes('下一个') && $id('detail-content').innerHTML.includes('更新时间：') && !$id('detail-content').innerHTML.includes('相关作品'), 'R13b detail is fullscreen player with AI badge + next button (V11)');
   G('togglePlay')();
   ok($id('play-btn').textContent === '暂停', 'R13c play toggles button to 暂停');
   G('togglePlay')();
@@ -364,13 +365,44 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   llmPanel.querySelector('[name=apiKey]').value = 'sk-test1234567890abcd';
   llmPanel.querySelector('[name=model]').value = 'test-model';
   $id('cfg-image').querySelector('[name=enabled]').checked = false;
-  $id('cfg-video').querySelector('[name=enabled]').checked = false;
+  const videoPanel = $id('cfg-video');
+  videoPanel.querySelector('[name=enabled]').checked = false;
+  videoPanel.querySelector('[name=videoSubmitPath]').value = '/videos';
+  videoPanel.querySelector('[name=statusPath]').value = 'https://poll.example.test/agnesapi?video_id={id}';
   G('saveApi')();
   const savedCfg = lsGet('pavo_api_config', null);
   ok(savedCfg && savedCfg.llm.baseUrl === 'https://api.example.test/v1', 'R17c saveApi persists trimmed baseUrl');
   ok(G('isConfigured')('llm') === true && G('isConfigured')('image') === false, 'R17d isConfigured reflects saved config');
+  ok(savedCfg.video.videoSubmitPath === '/videos', 'R17d2 saveApi persists videoSubmitPath');
+  ok(savedCfg.video.statusPath === 'https://poll.example.test/agnesapi?video_id={id}', 'R17d3 saveApi persists full-URL statusPath template');
   G('renderApi')();
+  ok(videoPanel.querySelector('[name=videoSubmitPath]').value === '/videos', 'R17d4 renderApi restores videoSubmitPath field');
+  ok(videoPanel.querySelector('[name=statusPath]').value === 'https://poll.example.test/agnesapi?video_id={id}', 'R17d5 renderApi restores statusPath field');
   ok(llmPanel.querySelector('.masked').textContent.includes('sk-t****abcd'), 'R17e saved key shown masked', llmPanel.querySelector('.masked').textContent);
+
+  // Agnes-style video request construction (path-gated, generic defaults preserved)
+  const agnesCfg = { model: 'video-model-test', videoSubmitPath: '/videos', statusPath: 'https://poll.example.test/agnesapi?video_id={id}' };
+  const textBody = G('buildVideoSubmitBody')('video-model-test', 'a city at night', { duration: 7, size: '720P', ratio: '9:16' }, agnesCfg);
+  ok(textBody.mode === 'text' && textBody.seconds === '7' && typeof textBody.seconds === 'string' && textBody.size === '720P' && textBody.aspect_ratio === '9:16', 'R17g Agnes-style text body has mode/seconds(string)/size/aspect_ratio', JSON.stringify(textBody));
+  const keyBody = G('buildVideoSubmitBody')('video-model-test', 'animate this', { duration: 4, firstFrame: 'https://cdn.example.test/first.png', lastFrame: 'https://cdn.example.test/last.png' }, agnesCfg);
+  ok(keyBody.mode === 'keyframe' && keyBody.first_frame === 'https://cdn.example.test/first.png' && keyBody.last_frame === 'https://cdn.example.test/last.png' && !('images' in keyBody), 'R17h http first/last frames select keyframe mode with first_frame/last_frame');
+  const refBody = G('buildVideoSubmitBody')('video-model-test', 'use these refs', { duration: 4, images: ['https://cdn.example.test/a.png', 'https://cdn.example.test/b.png'] }, agnesCfg);
+  ok(refBody.mode === 'reference' && Array.isArray(refBody.images) && refBody.images.length === 2 && !('first_frame' in refBody), 'R17i http reference images select reference mode with images[]');
+  const localBody = G('buildVideoSubmitBody')('video-model-test', 'local refs cannot be sent', { duration: 4, firstFrame: 'data:image/png;base64,AAAA', images: ['blob:http://local/x'] }, agnesCfg);
+  ok(localBody.mode === 'text' && !('first_frame' in localBody) && !('images' in localBody), 'R17j local/data/blob refs fall back to text mode');
+  const genericBody = G('buildVideoSubmitBody')('video-model-test', 'generic provider', { duration: 6, ratio: '16:9' }, { videoSubmitPath: '/video/generations' });
+  ok(genericBody.ratio === '16:9' && genericBody.duration === 6 && !('mode' in genericBody) && !('seconds' in genericBody), 'R17k generic submit path keeps the original generic body');
+  ok(G('buildVideoSubmitUrl')('https://api.example.test/v1', agnesCfg) === 'https://api.example.test/v1/videos', 'R17l Agnes-style submit URL is base + /videos');
+  const pollRefUrl = G('buildVideoStatusUrl')('https://api.example.test/v1', agnesCfg, 'task 42', 'video-model-test', 'reference');
+  ok(pollRefUrl === 'https://poll.example.test/agnesapi?video_id=task%2042&model_name=video-model-test', 'R17m full-URL poll template substitutes id and appends model_name for reference mode', pollRefUrl);
+  const pollTextUrl = G('buildVideoStatusUrl')('https://api.example.test/v1', agnesCfg, 'task42', 'video-model-test', 'text');
+  ok(pollTextUrl === 'https://poll.example.test/agnesapi?video_id=task42', 'R17n text-mode poll URL does not append model_name', pollTextUrl);
+  const modelTplUrl = G('buildVideoStatusUrl')('https://api.example.test/v1', { statusPath: '/tasks/{id}?model={model}' }, 't1', 'm 1', 'text');
+  ok(modelTplUrl === 'https://api.example.test/v1/tasks/t1?model=m%201', 'R17o relative status template substitutes {id} and {model}', modelTplUrl);
+  ok(G('extractVideoId')({ data: { video_id: 'vid-9' } }) === 'vid-9' && G('extractVideoId')({ video_id: 'vid-1' }) === 'vid-1', 'R17p video_id extraction covers root and data shapes');
+  ok(G('extractVideoUrl')({ output: { url: 'https://cdn.example.test/out.mp4' } }) === 'https://cdn.example.test/out.mp4' && G('extractVideoUrl')({ data: { url: 'https://cdn.example.test/data.mp4' } }) === 'https://cdn.example.test/data.mp4', 'R17q final video URL extraction covers output.url and data.url');
+  ok(G('videoResponseError')({ code: 'video_queue_full', message: 'Video queue is full', data: null }) === 'Video queue is full', 'R17r queue_full-style error shape surfaces its message');
+  ok(G('videoResponseError')({ error: { code: 'bad_request', message: 'Provider rejected the request' } }) === 'Provider rejected the request', 'R17s nested error shape surfaces its message');
   await G('testApi')('llm');
   ok(llmPanel.querySelector('.test-result').textContent.includes('连接失败'), 'R17f testApi network failure handled gracefully', llmPanel.querySelector('.test-result').textContent);
   localStorage.removeItem('pavo_api_config'); G('renderApi')();
@@ -403,9 +435,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok($id('chat-params-pill').textContent.includes('Auto·4s·720p'), 'R24a video params pill shows Auto·4s·720p', $id('chat-params-pill').textContent);
   $id('chat-duration').value = '8'; G('updateParamsPill')();
   ok($id('chat-params-pill').textContent.includes('Auto·8s·720p'), 'R24b pill updates with duration slider');
-  ok($id('chat-credit').textContent.includes('✦ 0'), 'R24c credit indicator shows 0 in demo');
+  ok(!htmlSrc.includes('id="chat-credit"'), 'R24c chat credit badge removed from page (V11)');
   G('setChatMode')('story');
-  ok($id('chat-model2-wrap').style.display === '' && $id('chat-omni-wrap').style.display === 'none' && $id('chat-params-wrap').style.display === 'none' && $id('chat-asset-wrap').style.display === 'none' && $id('chat-credit').style.display === 'none', 'R24d story mode: two model selectors, no omni/params/@资产/credit');
+  ok($id('chat-model2-wrap').style.display === '' && $id('chat-omni-wrap').style.display === 'none' && $id('chat-params-wrap').style.display === 'none' && $id('chat-asset-wrap').style.display === 'none', 'R24d story mode: two model selectors, no omni/params/@资产');
   ok($id('chat-model').innerHTML.includes('Agnes Image 2.5 Flash') && $id('chat-model2').innerHTML.includes('Agnes Video 2.5 Flash'), 'R24e story mode models are Agnes Image + Agnes Video');
   G('setChatMode')('image');
   $id('chat-ratio').value = 'Auto'; G('updateParamsPill')();
@@ -542,7 +574,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   G('setChatMode')('image');
   ok($id('chat-omni-wrap').style.display === 'none', 'R29a image mode has NO 全能模式 selector');
   ok($id('chat-params-pill').textContent.includes('Auto·1K'), 'R29b image params pill defaults to Auto·1K', $id('chat-params-pill').textContent);
-  ok($id('chat-prompt').placeholder === '描述你想要的图片，尽情发挥想象吧～', 'R29c image mode prompt placeholder matches capture');
+  ok($id('chat-prompt').placeholder === '上传参考素材、输入文字，请描述你想生成的图片', 'R29c image mode prompt placeholder matches V11 capture');
   const optsOf = id => [...$id(id).innerHTML.matchAll(/<option[^>]*>([^<]+)<\/option>/g)].map(m => m[1]);
   const ratioOpts = optsOf('chat-ratio');
   ok(ratioOpts.length === 9 && ratioOpts.includes('2:3') && ratioOpts.includes('3:2'), 'R29d image ratio has 9 options incl 2:3 and 3:2', ratioOpts.join(','));
@@ -551,15 +583,15 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   $id('chat-ratio').value = '9:16'; $id('chat-size').value = '4K'; G('updateParamsPill')();
   ok($id('chat-params-pill').textContent.includes('9:16·4K'), 'R29f changing ratio+resolution updates pill to 9:16·4K', $id('chat-params-pill').textContent);
   const imgOpts = optsOf('chat-model');
-  ok(imgOpts.length === 18 && imgOpts[0] === 'Agnes Image 2.5 Flash' && imgOpts.includes('Seedream 5.5') && imgOpts.includes('全能图片模型G2.6 Pro'), 'R29g image mode lists 18 models, default Agnes Image 2.5 Flash', 'n=' + imgOpts.length);
-  ok($id('chat-credit').textContent.includes('✦ 0'), 'R29h image mode credit indicator stays ✦0 in demo');
+  ok(imgOpts.length === 18 && imgOpts[0] === 'Agnes Image 2.5 Flash' && imgOpts.includes('Seedream 5.5') && imgOpts.includes('G2.6 Pro') && imgOpts.includes('影像美学 N7') && imgOpts.includes('Qwen 3') && !imgOpts.includes('全能图片模型G2.6 Pro'), 'R29g image mode lists V11 18 models, default Agnes Image 2.5 Flash', 'n=' + imgOpts.length);
+  ok(!htmlSrc.includes('id="chat-credit"'), 'R29h chat credit badge absent in all modes (V11)');
   G('setChatMode')('story');
   const d1 = optsOf('chat-model');
   const d2 = optsOf('chat-model2');
   ok(d1.length === 10 && d1[0] === 'Agnes Image 2.5 Flash' && d1.includes('全能图片G2.6'), 'R29i drama image selector: 10 models, default Agnes Image 2.5 Flash', 'n=' + d1.length);
-  ok(d2.length === 13 && d2[0] === 'Agnes Video 2.5 Flash' && d2.includes('Agnes Video 1.0') && d2.includes('Kling 2.6') && !d2.includes('Wan 2.5'), 'R29j drama video selector = latest 13-model video list', 'n=' + d2.length);
+  ok(d2.length === 13 && d2[0] === 'Agnes Video 2.5 Flash' && d2.includes('Wan 3.0') && d2.includes('Kling 4.0') && d2.includes('Seedance 2.5') && !d2.includes('Sora 2'), 'R29j drama video selector = V11 13-model video list', 'n=' + d2.length);
   G('setChatMode')('video');
-  ok($id('chat-omni-wrap').style.display === '' && $id('chat-asset-wrap').style.display === '' && $id('chat-credit').style.display === '', 'R29k video mode restores 全能模式/@资产/credit');
+  ok($id('chat-omni-wrap').style.display === '' && $id('chat-asset-wrap').style.display === '', 'R29k video mode restores 全能模式/@资产');
   G('openPricing')();
   ok($id('modal-body').innerHTML.includes('¥49') && $id('modal-body').innerHTML.includes('¥129') && $id('modal-body').innerHTML.includes('¥369') && $id('modal-body').innerHTML.includes('¥599'), 'R29l pricing modal shows latest ¥49/¥129/¥369/¥599');
   G('closeModal')();
@@ -571,7 +603,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   G('route')();
   ok($id('crumb').textContent.includes('短剧'), 'R30a2 playlet route sets crumb', $id('crumb').textContent);
   ok($id('view-playlet')._classes.has('active'), 'R30a3 playlet view activates');
-  ok($id('pl-project-grid').innerHTML.includes('暂无短剧项目'), 'R30a4 mine list starts empty with empty-state');
+  ok($id('pl-project-grid').innerHTML.includes('三顾草庐拉PG') && $id('pl-project-grid').innerHTML.includes('样板'), 'R30a4 mine list starts with only the seeded template project');
   ok($id('pl-start-btn').disabled === true && $id('pl-start-btn').textContent === '开始制作', 'R30a5 开始制作 disabled before any script');
 
   // R30b create-page tabs
@@ -665,7 +697,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   // R30j step 2 assets: defaults, add via modal, delete, autosync, sync
   const rc2 = $id('pl-review-content').innerHTML;
-  ok(rc2.includes('主角') && rc2.includes('已添加形象 1/1') && rc2.includes('基础形象') && rc2.includes('再次生成'), 'R30j1 default assets render with 主角 badge + 1/1');
+  ok(rc2.includes('现代青年') && rc2.includes('主角') && rc2.includes('已添加形象 1/1') && rc2.includes('再次生成') && !rc2.includes('配角') && !rc2.includes('场景一'), 'R30j1 extracted assets use real names （现代青年/朝堂） + 主角 badge, never 主角/配角 placeholder names');
   G('setPlayletAssetTab')('道具');
   ok($id('pl-review-content').innerHTML.includes('新增道具'), 'R30j2 道具 tab shows 新增道具');
   G('openAddAssetModal')();
@@ -695,7 +727,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(sandbox.location.hash === '#/playlet/review/' + plid + '/episode/1', 'R30l1 episode hash route', sandbox.location.hash);
   G('route')();
   const rce = $id('pl-review-content').innerHTML;
-  ok(rce.includes('分镜1') && rce.includes('片段1') && rce.includes('批量生成图片') && rce.includes('生成最终视频'), 'R30l2 episode detail renders shots + segments + actions');
+  ok(rce.includes('分镜 1') && rce.includes('片段1') && rce.includes('批量生成图片') && rce.includes('生成最终视频') && rce.includes('Add segment') && rce.includes('根据以下分镜生成视频'), 'R30l2 episode detail renders shots + segments + actions');
   ok(rce.includes('disabled onclick="previewEpisode()"') && rce.includes('disabled onclick="finalizeEpisode()"'), 'R30l3 预览/生成最终视频 disabled until all segments generated');
   await G('genSegmentUI')(0, 0, 'image');
   let seg = G('currentPlaylet')().episodes[0].shots[0].segments[0];
@@ -756,18 +788,102 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   G('playletSelectAll')();
   ok(G('getState')().playletChecked.length === 2, 'R30n5 全选 checks all my projects');
   G('playletDeleteSelected')();
-  ok(lsGet('pavo_playlets', []).length === 0 && $id('pl-project-grid').innerHTML.includes('暂无短剧项目'), 'R30n6 manage delete removes selected projects');
+  ok(lsGet('pavo_playlets', []).length === 0 && $id('pl-project-grid').innerHTML.includes('三顾草庐拉PG'), 'R30n6 manage delete removes selected user projects (template seed project remains)');
   G('togglePlayletManage')();
   ok($id('pl-manage-bar').style.display === 'none', 'R30n7 leaving manage mode hides bar');
 
-  // R30o featured samples: render + open, never persisted
+  // R30o featured samples: render + open, never persisted as user projects
   G('setPlayletListTab')('featured');
   const gridF = $id('pl-project-grid').innerHTML;
-  ok(gridF.includes('示例短剧·都市篇') && gridF.includes('示例短剧·茶馆篇') && gridF.includes('示例短剧·面馆篇') && gridF.includes('示例'), 'R30o1 featured shows 3 sample cards with 示例 badge');
+  ok(gridF.includes('裁决少女') && gridF.includes('绿茶舍友的现形记') && gridF.includes('小满面馆 - 5集短剧.docx') && gridF.includes('示例'), 'R30o1 featured shows 3 original-site sample cards with 示例 badge');
+  ok(gridF.includes('2集 · 2026-11-30 11:24') && gridF.includes('5集 · 2026-11-29 17:30') && gridF.includes('5集 · 2026-11-28 10:58'), 'R30o1b featured cards show N集 + original dates');
+  ok($id('pl-featured-head').style.display === '' && $id('pl-featured-head') !== null, 'R30o1c featured header (subtitle + style tags) visible on featured tab');
+  G('setPlayletListTab')('mine');
+  ok($id('pl-featured-head').style.display === 'none', 'R30o1d featured header hidden on mine tab');
+  G('setPlayletListTab')('featured');
   G('openPlayletProject')(-1);
   G('route')();
-  ok(G('currentPlaylet')() && G('currentPlaylet')().title === '示例短剧·都市篇' && G('currentPlaylet')().episodes.length === 2, 'R30o2 sample opens in review with 2 episodes');
-  ok(lsGet('pavo_playlets', []).length === 0, 'R30o3 sample projects are not persisted');
+  ok(G('currentPlaylet')() && G('currentPlaylet')().title === '裁决少女' && G('currentPlaylet')().episodes.length === 2, 'R30o2 sample 裁决少女 opens in review with 2 episodes');
+  ok(lsGet('pavo_playlets', []).length === 0, 'R30o3 sample projects are not persisted as user projects');
+  G('go')('playlet'); G('route')();
+
+  // ---------- R32: V10 featured data alignment (verbatim from original) ----------
+  const samples = G('samplePlaylets')();
+  ok(samples.length === 3 && lsGet('pavo_playlet_seed_version', 0) === 3, 'R32a 3 featured samples + seed version 3 stored');
+  const [sp1, sp2, sp3] = samples;
+  // P1 裁决少女 (V12 detail-verified asset set)
+  ok(sp1.assets.characters.length === 5 && sp1.assets.scenes.length === 6 && sp1.assets.props.length === 2, 'R32b P1 asset counts 5角色/6场景/2道具 (detail-verified)');
+  const linmo = sp1.assets.characters.find(a => a.name === '林默');
+  ok(linmo && linmo.looks.length === 2 && linmo.gen === 2 && linmo.looks[1].name === '战斗装束', 'R32c P1 林默 has 2 looks （基础形象+战斗装束）');
+  const linxia = sp1.assets.characters.find(a => a.name === '林小夏');
+  const note = sp1.assets.props.find(a => a.name === '折起来的纸条');
+  ok(linxia.looks[0].desc.startsWith('以三视图与角色设定图的形式呈现林小夏的形象') && note.looks[0].desc.includes('学生求助电话——932258') && sp1.assets.characters.every(a => a.looks[0].desc.length > 40), 'R32d P1 assets carry verbatim generation prompts （三视图 template + 纸条 932258)');
+  ok(sp1.outline.genre === '校园霸凌' && sp1.outline.setting === '现代都市高中' && sp1.outline.summary.includes('裁决组') && sp1.outline.worldview.includes('以暴制暴的反思') && sp1.outline.coreChars.includes('王小雨'), 'R32e P1 intro fields verbatim （类型/设定/概要/世界观/核心角色）');
+  ok(sp1.episodes[0].shots.length === 5 && sp1.episodes[0].shots[0].name === '第一幕：校园的初遇' && sp1.episodes[0].shots[4].prompt.includes('裁决，才刚刚开始'), 'R32f P1 ep1 acts mapped to shots with script text preserved');
+  ok(JSON.stringify(G('episodeStats')(sp1, sp1.episodes[0])) === JSON.stringify({ chars: 5, scenes: 5, shots: 11, secs: 53 }) && JSON.stringify(G('episodeStats')(sp1, sp1.episodes[1])) === JSON.stringify({ chars: 5, scenes: 5, shots: 11, secs: 53 }), 'R32g P1 episode stats show 5角色 5场景 11镜头 53秒 for both episodes');
+  // P2 绿茶舍友的现形记
+  ok(sp2.episodes.length === 5 && sp2.assets.characters.map(a => a.name).join(',') === '林小萌,苏晴,陈晓,王丽,张老师', 'R32h P2 5 episodes + character assets verbatim');
+  ok(JSON.stringify(G('episodeStats')(sp2, sp2.episodes[4])) === JSON.stringify({ chars: 4, scenes: 5, shots: 9, secs: 49 }) && sp2.episodes[1].title === '暗流涌动' && sp2.episodes[1].shots.length === 2, 'R32i P2 ep5 stats 4角色 5场景 9镜头 49秒； ep2 has 2 acts');
+  // P3 小满面馆 (quirks: 赵衙役 asset, no 钱坤 asset, 赵绅 only in intro)
+  const sp3chars = sp3.assets.characters.map(a => a.name);
+  ok(sp3chars.includes('赵衙役') && !sp3chars.includes('赵绅') && !sp3chars.includes('钱坤'), 'R32j P3 assets use 赵衙役， no 赵绅/钱坤 asset cards (verbatim quirk)');
+  ok(sp3.outline.coreChars.includes('赵绅') && sp3.outline.coreChars.includes('钱坤') && sp3.assets.scenes.length === 6 && sp3.assets.props.length === 6, 'R32k P3 intro core characters keep 赵绅/钱坤； 6 scenes + 6 props');
+  ok(JSON.stringify(G('episodeStats')(sp3, sp3.episodes[0])) === JSON.stringify({ chars: 3, scenes: 6, shots: 12, secs: 57 }), 'R32l P3 ep1 stats 3角色 6场景 12镜头 57秒');
+  // step rendering against real sample data
+  G('openPlayletProject')(-1); G('route')();
+  let revHtml = $id('pl-review-content').innerHTML;
+  ok(revHtml.includes('共2集，共11个镜头') && revHtml.includes('剧集名：') && revHtml.includes('裁决少女') && revHtml.includes('背景设定：') && revHtml.includes('现代都市高中') && revHtml.includes('世界观设定：') && revHtml.includes('角色设定：') && revHtml.includes('风格标签：') && revHtml.includes('下载剧本') && !revHtml.includes('重新解析'), 'R32m P1 step1 renders top stats + full intro fields + 下载剧本-only menu');
+  ok(revHtml.includes('第一幕：校园的初遇') && revHtml.includes('第五幕：新的开始'), 'R32n P1 step1 script content lists acts of both episodes');
+  G('playletNextStep')();
+  G('setPlayletAssetTab')('角色');
+  revHtml = $id('pl-review-content').innerHTML;
+  ok(revHtml.includes('林小夏') && revHtml.includes('已添加形象 1/1') && revHtml.includes('已添加形象 2/2') && revHtml.includes('战斗装束') && revHtml.includes('导出全部资产') && revHtml.includes('自动同步资产'), 'R32o P1 step2 asset cards show look counts （林小夏 1/1, 林默 2/2) + export + autosync');
+  ok(JSON.stringify(G('currentPlaylet')().assets.characters.map(a => a.name)) === JSON.stringify(['林小夏', '林默', '李晓雅', '文具店姐姐', '女生混混']), 'R32o2 P1 character names match the detail-verified set exactly');
+  G('playletNextStep')();
+  revHtml = $id('pl-review-content').innerHTML;
+  ok(revHtml.includes('5角色 5场景 11镜头 53秒'), 'R32p P1 step3 episode cards show given stats line');
+  // generation flow still works on a featured sample episode
+  G('goPlayletEpisode')(1); G('route')();
+  await G('genSegmentUI')(0, 0, 'image');
+  ok(G('currentPlaylet')().episodes[0].shots[0].segments[0].kf === '已生成', 'R32q keyframe generation works inside featured sample episode');
+  G('go')('playlet'); G('route')();
+  // seed version bump: stale v1 samples are replaced, user projects untouched
+  localStorage.setItem('pavo_playlet_seed_version', JSON.stringify(1));
+  localStorage.setItem('pavo_playlet_samples', JSON.stringify([{ id: -99, title: '旧版示例', episodes: [], assets: { characters: [], scenes: [], props: [] }, sample: true }]));
+  localStorage.setItem('pavo_playlets', JSON.stringify([{ id: 424242, title: '我的保留项目', episodes: [], assets: { characters: [], scenes: [], props: [] } }]));
+  const refreshed = G('samplePlaylets')();
+  ok(refreshed.length === 3 && refreshed[0].title === '裁决少女' && lsGet('pavo_playlet_seed_version', 0) === 3, 'R32r stale seed v1 replaced by V12 data + version bumped');
+  ok(lsGet('pavo_playlets', []).length === 1 && lsGet('pavo_playlets', [])[0].title === '我的保留项目', 'R32s seed refresh never touches user projects');
+  localStorage.removeItem('pavo_playlets');
+
+  // ---------- R33: V10 image preview lightbox ----------
+  ok(typeof docHandlers.keydown === 'function', 'R33a keydown handler registered (Esc support)');
+  G('openImagePreview')('https://example.com/pic/big.png');
+  ok($id('img-lightbox')._classes.has('open') && $id('lb-img').src === 'https://example.com/pic/big.png', 'R33b lightbox opens with the clicked image src');
+  ok($id('lb-open').style.display === '' && $id('lb-open').href === 'https://example.com/pic/big.png', 'R33c 打开原图 link shown with href for http(s) src');
+  G('closeImagePreview')();
+  ok(!$id('img-lightbox')._classes.has('open'), 'R33d close via ✕ handler hides lightbox');
+  G('openImagePreview')('data:image/png;base64,XYZ');
+  ok($id('img-lightbox')._classes.has('open') && $id('lb-open').style.display === 'none', 'R33e 打开原图 hidden for non-http (data URI) src');
+  docHandlers.keydown({ key: 'Escape' });
+  ok(!$id('img-lightbox')._classes.has('open'), 'R33f Esc closes lightbox');
+  G('openImagePreview')('https://example.com/a.jpg');
+  const lbEl = $id('img-lightbox');
+  ok(typeof lbEl._handlers.click === 'function', 'R33g backdrop click handler registered on overlay');
+  lbEl._handlers.click({ target: $id('lb-img') });
+  ok(lbEl._classes.has('open'), 'R33h clicking the image itself does NOT close');
+  lbEl._handlers.click({ target: lbEl });
+  ok(!lbEl._classes.has('open'), 'R33i clicking the backdrop closes');
+  G('openImagePreview')('');
+  ok(!lbEl._classes.has('open'), 'R33j empty src does not open lightbox');
+  // zoomable markers on rendered image surfaces
+  ok(G('resultHtml')({ id: 1, result: { type: 'image', url: 'https://example.com/r.png' } }).includes('zoomable') && G('resultHtml')({ id: 1, result: { type: 'image', url: 'https://example.com/r.png' } }).includes('openImagePreview(this.src)'), 'R33k generation result image is zoomable');
+  G('openPlayletProject')(-3); G('route')(); G('playletNextStep')();
+  G('setPlayletAssetTab')('角色');
+  const sp3obj = G('currentPlaylet')();
+  sp3obj.assets.characters[0].src = 'https://example.com/char.png';
+  G('renderPlayletReview')();
+  ok($id('pl-review-content').innerHTML.includes('zoomable') && $id('pl-review-content').innerHTML.includes('https://example.com/char.png'), 'R33l playlet asset card image is zoomable');
   G('go')('playlet'); G('route')();
 
   // ---------- R31: V7 real-browser defect fixes ----------
@@ -807,9 +923,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(epHtml.includes('关键帧：未生成') && epHtml.includes('视频：未生成'), 'R31d1 segment row shows explicit 关键帧/视频 未生成 states');
   await G('genSegmentUI')(0, 0, 'image');
   epHtml = $id('pl-review-content').innerHTML;
-  ok(epHtml.includes('关键帧：已生成') && epHtml.includes('视频：未生成'), 'R31d2 keyframe generation flips segment keyframe status text to 已生成');
-  ok(epHtml.includes('关键帧 1/'), 'R31d3 shot keyframe counter derives from the same flags');
   const segV7 = G('currentPlaylet')().episodes[0].shots[0].segments[0];
+  ok(epHtml.includes('关键帧：已生成') && epHtml.includes('视频：未生成'), 'R31d2 keyframe generation flips segment keyframe status text to 已生成');
+  ok(segV7.kfHist && segV7.kfHist.length === 1 && segV7.kf === '已生成', 'R31d3 keyframe history thumbnail derives from the same generation');
   ok(segV7.kf === '已生成' && segV7.video === '未生成', 'R31d4 segment flags consistent (keyframe done, video pending)');
 
   // R31e defect 5: home demo generation appends a workbench generation record
@@ -825,6 +941,116 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   G('renderChatResults')();
   const crHtml = $id('chat-results').innerHTML;
   ok(crHtml.includes('R31首页演示生成') && !crHtml.includes('暂无生成记录'), 'R31e3 workbench 生成记录 renders the home generation entry');
+
+  // ---------- R34: V11 audit alignment ----------
+  ok(htmlSrc.includes('id="agent-panel" class="agent-panel" style="display:none"'), 'R34a agent panel collapsed by default in HTML');
+  G('startCanvasCreation')(); G('route')();
+  const ePid = lsGet('pavo_projects', [])[0].id;
+  G('renderAgent')();
+  const recsHtml = $id('agent-recs').innerHTML;
+  ok(recsHtml.includes('炫酷一镜到底广告') && recsHtml.includes('英语课文与绘本动画') && recsHtml.includes('AI漫剧高级运镜') && recsHtml.includes('第一视角FPV穿越生'), 'R34b agent panel recommends the 4 audit skills');
+  const en1 = G('addNode')('文本', '历史节点一');
+  const en2 = G('addNode')('视频', '历史节点二');
+  ok(lsGet('pavo_projects', []).find(p => p.id === ePid).nodes.length === 2, 'R34c two nodes added to fresh project');
+  G('undoEditor')();
+  ok(lsGet('pavo_projects', []).find(p => p.id === ePid).nodes.length === 1, 'R34d undo removes last added node');
+  G('redoEditor')();
+  ok(lsGet('pavo_projects', []).find(p => p.id === ePid).nodes.length === 2, 'R34e redo restores the node');
+  G('selectNode')(en1.id);
+  ok(G('getState')().selectedNode === en1.id, 'R34f node selection state set');
+  G('duplicateNode')();
+  ok(lsGet('pavo_projects', []).find(p => p.id === ePid).nodes.length === 3, 'R34g duplicate creates a copy of selected node');
+  G('fitCanvas')();
+  ok(G('getState')().zoom >= 20 && G('getState')().zoom <= 100, 'R34h fitCanvas clamps zoom to 20-100', String(G('getState')().zoom));
+  G('openShortcuts')();
+  const scHtml = $id('modal-body').innerHTML;
+  ok(scHtml.includes('节点编辑') && scHtml.includes('历史') && scHtml.includes('画布视图') && scHtml.includes('Agent 输入') && scHtml.includes('Ctrl+Z') && scHtml.includes('Alt+Shift+F'), 'R34i shortcuts modal lists only implemented groups');
+  G('closeModal')();
+  const credBefore = G('getCredits')();
+  G('openCredits')();
+  ok($id('modal-body').innerHTML.includes('任务中心') && $id('modal-body').innerHTML.includes('兑换区') && $id('modal-body').innerHTML.includes('获取积分规则'), 'R34j credits modal has rules/tasks/exchange sections');
+  G('doCreditTask')('checkin');
+  ok(G('getCredits')() === credBefore + 5, 'R34k daily checkin adds +5 credits', credBefore + '->' + G('getCredits')());
+  G('doCreditTask')('wechat');
+  ok(G('getCredits')() === credBefore + 45, 'R34l bind wechat adds +40 credits');
+  G('doCreditTask')('wechat');
+  ok(G('getCredits')() === credBefore + 45, 'R34m bind wechat cannot be repeated');
+  G('exchangeCredits')();
+  ok(G('getCredits')() === credBefore - 55 && lsGet('pavo_video_seconds', 0) === 25, 'R34n exchange: -100 credits, +25 video seconds');
+  G('closeModal')();
+  G('fill3DExample')('夜幕下的古风剑客……');
+  ok($id('d3-prompt').value === '夜幕下的古风剑客……' && $id('d3-list-send').disabled === false, 'R34o 3D example prompt fills textarea and enables send');
+  ok(htmlSrc.includes('DeepSeek V4.1 Flash 1017') && htmlSrc.includes('Kimi K3.1 Pro（需会员）') && htmlSrc.includes('Agnes 3.0 flash（每日限免）'), 'R34p 3D model options match audit');
+  G('getState')().visualTab = 'created'; G('renderVisuals')();
+  ok(!$id('visual-subcats').innerHTML.includes('>全部<') && $id('visual-subcats').innerHTML.includes('>短片<'), 'R34q visual subcats have no 全部 tab');
+  G('getState')().visualTab = 'subjects'; G('getState')().subjectTab = '角色'; G('renderVisuals')();
+  ok($id('subject-grid').innerHTML.includes('林黛玉') && $id('subject-grid').innerHTML.includes('7 张'), 'R34r subject seeds show names with image counts');
+  G('showSkill')(0);
+  const skHtml = $id('modal-body').innerHTML;
+  ok(skHtml.includes('AI漫剧高级运镜') && skHtml.includes('最后更新时间：2026-11-12') && !skHtml.includes('提示词模板') && skHtml.includes('去使用 Skill'), 'R34s skill detail modal: big cover, updated time, no prompt template');
+  G('closeModal')();
+  G('renderDetail')(1); G('nextWork')(); G('route')();
+  ok(G('getState')().detailWork && G('getState')().detailWork.id === 2, 'R34t detail next button advances to work 2');
+  G('getState')().feedTab = '发现'; $id('feed-search').value = ''; G('renderFeed')();
+  const feedHtml = $id('feed-grid').innerHTML;
+  ok(feedHtml.includes('第一镜 AI短片创作大赛') && feedHtml.includes('阿梨') && !feedHtml.includes('示例作者') && !feedHtml.includes('查看详情'), 'R34u feed: contest card first, plain nicknames, minimal work cards');
+  G('renderProjects')();
+  const featHtml34 = $id('feature-strip').innerHTML;
+  ok(featHtml34.includes('一镜到底广告') && featHtml34.includes('AI战斗大师') && featHtml34.includes('视频编辑') && (featHtml34.match(/startTypedProject/g) || []).length === 6 && !featHtml34.includes('开始创作'), 'R34v canvas discovery = 6 audit cards, whole-card click, no buttons');
+  ok($id('feature-skills').innerHTML.includes('AI战斗导演') && $id('feature-skills').innerHTML.includes('更多Skill'), 'R34w canvas skill chips row rendered');
+
+  // ---------- R35: V12 real-name extraction (never 主角/配角 placeholders) ----------
+  const script35 = '核心角色\n林小夏：17岁女高中生，齐肩黑发，性格坚定。\n李晓雅：林小夏的同班同学，家境优渥。\n第1集 教室风波\n林小夏：李晓雅，你为什么撕我的纸条？\n李晓雅（冷笑）：一张纸条而已。\n林小夏拿起钢笔，在教室里写下名字。放学后她去了奶茶店，把纸条压在书包下。';
+  const d35 = G('derivePlayletAssets')(script35, null, '90年代写实电影风格');
+  const names35 = d35.characters.map(a => a.name);
+  ok(names35.includes('林小夏') && names35.includes('李晓雅'), 'R35a extraction finds real names from core section + dialogue', names35.join(','));
+  ok(!names35.includes('主角') && !names35.includes('配角') && d35.scenes.every(a => a.name !== '场景一') && d35.props.every(a => a.name !== '道具一'), 'R35b extraction never emits placeholder names');
+  ok(d35.scenes.some(a => a.name.includes('教室')), 'R35c scene extracted from script （教室）', d35.scenes.map(a => a.name).join(','));
+  ok(d35.props.some(a => a.name === '钢笔') && d35.props.some(a => a.name === '纸条'), 'R35d props matched from lexicon （钢笔/纸条）', d35.props.map(a => a.name).join(','));
+  ok([...d35.characters, ...d35.scenes, ...d35.props].every(a => a.looks && a.looks[0].desc.length > 20), 'R35e every extracted asset carries a prompt （描述）');
+  ok(d35.characters[0].looks[0].desc.includes('三视图') && d35.props[0].looks[0].desc.includes('独立道具产品摄影'), 'R35f prompts use three-view / product-photo templates');
+
+  // ---------- R36: V12 asset detail view (template layout) ----------
+  G('openPlayletProject')(-1); G('route')();
+  G('playletNextStep')();
+  G('goAssetDetail')('characters', 0); G('route')();
+  let adHtml = $id('pl-review-content').innerHTML;
+  ok(adHtml.includes('林小夏-基础形象') && adHtml.includes('音色描述') && adHtml.includes('/1200') && adHtml.includes('Agnes Image 2.5 Flash') && adHtml.includes('90年代写实电影风格') && adHtml.includes('应用到所有形象') && adHtml.includes('Preview voice') && adHtml.includes('描述你想要的音色'), 'R36a character detail renders form + voice area + counters');
+  ok(adHtml.includes('正面') && adHtml.includes('侧面') && adHtml.includes('背面') && adHtml.includes('三视图拼图') && adHtml.includes('智能生成'), 'R36b character detail shows three-view puzzle + 智能生成');
+  G('goAssetDetail')('scenes', 0); G('route')();
+  adHtml = $id('pl-review-content').innerHTML;
+  ok(adHtml.includes('云海一中教室-基础形象') && !adHtml.includes('音色描述') && !adHtml.includes('三视图拼图'), 'R36c scene detail has no voice area / no three-view puzzle');
+  localStorage.setItem('pavo_playlets', JSON.stringify([{ id: 777001, title: '测试项目', style: '现代都市写实风', ratio: '9:16', episodes: [{ n: 1, title: '第一集', shots: [] }], assets: { characters: [{ id: 'u1', name: '阿明', grad: 1, src: '', gen: 1 }], scenes: [], props: [] }, step: 2, unlocked: 3 }]));
+  G('openPlayletProject')(777001); G('route')();
+  G('goAssetDetail')('characters', 0); G('route')();
+  ok($id('pl-review-content').innerHTML.includes('阿明-基础形象'), 'R36d legacy asset without looks opens in detail (normalized to v2)');
+  G('addPlayletLook')();
+  ok(lsGet('pavo_playlets', [])[0].assets.characters[0].looks.length === 2 && lsGet('pavo_playlets', [])[0].assets.characters[0].looks[1].name === '夜行装', 'R36e 添加形象 appends a look and persists');
+  $id('plad-desc').value = '测试描述：黑色风衣，目光锐利。';
+  G('savePlayletAssetDetail')();
+  ok(lsGet('pavo_playlets', [])[0].assets.characters[0].looks[1].desc.includes('黑色风衣'), 'R36f 保存 persists edited 描述 to the active look');
+  await G('genPlayletAssetImage')();
+  ok((lsGet('pavo_playlets', [])[0].assets.characters[0].demoNote || '').includes('演示模式'), 'R36g detail 智能生成 falls back to labeled demo without API config');
+  localStorage.removeItem('pavo_playlets');
+
+  // ---------- R37: template project 《三顾草庐拉PG》 seed + structure ----------
+  const tpl = G('templatePlaylet')();
+  ok(tpl && tpl.title === '三顾草庐拉PG' && tpl.style === '三国真人古风' && tpl.ratio === '9:16' && lsGet('pavo_playlet_tpl_version', 0) === 1, 'R37a template project seeded under its own key + version');
+  ok(lsGet('pavo_playlets', []).every(p => p.id !== tpl.id), 'R37b template project is not mixed into user projects storage');
+  const tplEp = tpl.episodes[0];
+  ok(JSON.stringify(G('episodeStats')(tpl, tplEp)) === JSON.stringify({ chars: 5, scenes: 1, shots: 10, secs: 113 }), 'R37c template episode stats computed: 5角色 1场景 10镜头 113秒', JSON.stringify(G('episodeStats')(tpl, tplEp)));
+  ok(tpl.assets.characters.map(a => a.name).join(',') === '刘备,关羽,张飞,南宫英雄,仆人' && tpl.assets.characters.slice(0, 3).every(a => a.lead) && !tpl.assets.characters[3].lead, 'R37d template characters with 主角 badges on first three');
+  ok(tpl.assets.scenes.length === 1 && tpl.assets.scenes[0].name === '隆中' && tpl.assets.scenes[0].looks.length === 2 && tpl.assets.scenes[0].looks[1].name === '雪景' && tpl.assets.props.map(a => a.name).join(',') === '路虎揽胜,旧轿车,摩托,白马', 'R37e template scene 隆中 has 2 looks; props verbatim');
+  ok(tpl.assets.characters[0].looks[0].desc.includes('汉室宗亲后裔的长者气质') && tpl.assets.characters[0].looks[0].desc.includes('手持一把羽扇'), 'R37f 刘备 prompt is the verbatim original text');
+  ok(tpl.outline.genre === '穿越古装喜剧短剧' && tpl.outline.coreChars.includes('南宫英雄（诸葛亮的扮演者）') && tpl.scriptText.includes('充十块的，充十万的'), 'R37g template outline + script text present');
+  G('openPlayletProject')(tpl.id); G('route')();
+  let tplHtml = $id('pl-review-content').innerHTML;
+  ok(tplHtml.includes('视频风格：三国真人古风') && tplHtml.includes('世界观设定：') && tplHtml.includes('角色设定：') && !tplHtml.includes('风格标签：'), 'R37h template step1 shows only present intro fields + stepper style meta');
+  G('goPlayletEpisode')(1); G('route')();
+  tplHtml = $id('pl-review-content').innerHTML;
+  ok(tplHtml.includes('分镜 1') && tplHtml.includes('首次拜访·摩托') && tplHtml.includes('等待生成') && tplHtml.includes('更流畅的故事呈现') && tplHtml.includes('@隆中 - 雪景') && tplHtml.includes('批量下载') && tplHtml.includes('摩托列队与整理仪容'), 'R37i template episode detail renders shots + waiting state + @chips + segments');
+  ok(G('episodeAllGenerated')(tplEp) === false && tplHtml.includes('disabled onclick="finalizeEpisode()"'), 'R37j 生成最终视频 stays disabled until all shots have video');
+  G('go')('playlet'); G('route')();
 
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));

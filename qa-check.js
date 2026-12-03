@@ -50,7 +50,7 @@ console.log('LS keys get:', [...getKeys].join(', '), '| set:', [...setKeys].join
 const htmlIds = new Set([...html.matchAll(/ id="([\w-]+)"/g)].map(m => m[1]));
 const dynamicOk = [/^prog-/, /^status-/, /^play-btn$/, /^player-bar$/, /^player-time$/, /^mock-player$/,
   /^wm-remove$/, /^redeem-(code|msg|btn)$/, /^pricing-note$/, /^credits-note$/, /^subj-(name|type|tag)$/, /^exp-type$/,
-  /^chat-param-(video|image)$/, /^ctab-(video|image)$/, /^chat-omni$/, /^canvas-edges$/, /^plm-/];
+  /^chat-param-(video|image)$/, /^ctab-(video|image)$/, /^chat-omni$/, /^canvas-edges$/, /^plm-/, /^plad-/];
 const jsIds = new Set([...js.matchAll(/\$\('#([\w-]+)'\)/g)].map(m => m[1]));
 for (const id of jsIds) {
   if (dynamicOk.some(r => r.test(id))) continue;
@@ -63,21 +63,24 @@ for (const [name, count] of [['llm', 3], ['video', 15], ['image', 17]]) {
   const n = m ? m[1].split(',').length : 0;
   ok(n === count, 'S6 model list ' + name + ' has ' + count + ' entries', 'got ' + n);
 }
-// S6b: chat workbench model lists (latest capture): video 13 / image 18 / drama-image 10
+// S6b: chat workbench model lists (V11 audit capture 2026-12-03): video 13 / image 18 / drama-image 10, entries {n,badge,desc}
 {
   const segV = js.slice(js.indexOf('const CHAT_VIDEO_MODELS=['), js.indexOf('];', js.indexOf('const CHAT_VIDEO_MODELS=[')));
-  const nV = (segV.match(/'/g) || []).length / 2;
+  const nV = (segV.match(/\{n:'/g) || []).length;
   ok(nV === 13, 'S6b CHAT_VIDEO_MODELS has 13 entries', 'got ' + nV);
-  for (const name of ['Agnes Video 2.5 Flash','Agnes Video 2.5 Pro','Agnes Video 2.5','Agnes Video 2.0 Pro','Agnes Video 2.0','Agnes Video 1.5 Pro','Agnes Video 1.5','Agnes Video 1.0 Pro','Agnes Video 1.0','Sora 2 Pro','Sora 2','Kling 2.5 Turbo Pro','Kling 2.6'])
+  for (const name of ['Agnes Video 2.5 Flash','Agnes Video 2.5','Seedance 2.5 Flash','Seedance 2.5','Wan 3.0','Wan 3.0 Prime','MiniMax H3','Seedance 2.0','Seedance 2.0 Fast','Seedance 2.0 Mini','HappyHorse 1.1','HappyHorse 1.0','Kling 4.0'])
     ok(segV.includes(name), 'S6b chat video model present: ' + name);
-  ok(!segV.includes('Wan') && !segV.includes('Kling 2.1') && !segV.includes('Hailuo'), 'S6b superseded video models (Wan/Kling 2.1/Hailuo) removed');
+  ok(!segV.includes('Sora') && !segV.includes('Agnes Video 2.5 Pro') && !segV.includes('Agnes Video 1.0'), 'S6b superseded video models removed');
+  ok(segV.includes("{n:'Agnes Video 2.5 Flash',badge:'免费'"), 'S6b default video model badge 免费');
   const segI = js.slice(js.indexOf('const CHAT_IMAGE_MODELS=['), js.indexOf('];', js.indexOf('const CHAT_IMAGE_MODELS=[')));
-  const nI = (segI.match(/'/g) || []).length / 2;
+  const nI = (segI.match(/\{n:'/g) || []).length;
   ok(nI === 18, 'S6b CHAT_IMAGE_MODELS has 18 entries', 'got ' + nI);
-  for (const name of ['Agnes Image 2.5 Flash','Agnes Image G2.5 Pro','Seedream 5.0 Pro','Qwen Image 3 Pro','General image 2','影像美学 V8.2','全能图片模型G2.6 Pro','Seedream 5.5'])
+  for (const name of ['Agnes Image 2.5 Flash','全能图片G2.5','G2.5 Pro','G2','Seedream 5.0 Pro','Seedream 5.0 Flash','Qwen 3 Pro','Qwen 3','Seedream Lite','Seedream 4.5','General 2','General Lite','General Pro','影像美学 V8.2','影像美学 N7','全能图片G2.6','G2.6 Pro','Seedream 5.5'])
     ok(segI.includes(name), 'S6b chat image model present: ' + name);
+  ok(!segI.includes('全能图片模型G2.6') && !segI.includes('Qwen Image 3'), 'S6b superseded image model names removed');
+  ok(segI.includes("{n:'Agnes Image 2.5 Flash',badge:'免费'"), 'S6b default image model badge 免费');
   const segD = js.slice(js.indexOf('const CHAT_DRAMA_IMAGE_MODELS=['), js.indexOf('];', js.indexOf('const CHAT_DRAMA_IMAGE_MODELS=[')));
-  const nD = (segD.match(/'/g) || []).length / 2;
+  const nD = (segD.match(/\{n:'/g) || []).length;
   ok(nD === 10, 'S6b CHAT_DRAMA_IMAGE_MODELS has 10 entries', 'got ' + nD);
   ok(segD.includes('全能图片G2.6'), 'S6b drama image model present: 全能图片G2.6');
 }
@@ -105,20 +108,30 @@ ok(js.includes('积分超市'), 'S8b credits supermarket label present');
 ok(js.includes('未发放真实积分'), 'S8c redeem is honest local demo');
 ok(js.includes('无支付功能'), 'S8d upgrade/buy show no-payment notice');
 ok(js.includes("disabled=!this.value.trim()"), 'S8e redeem button disabled when code empty');
-ok(js.includes('按API计费'), 'S8f chat credit indicator switches when API configured');
+ok(!js.includes('按API计费') && !html.includes('id="chat-credit"'), 'S8f chat credit badge removed (V11)');
 
 // S9: key HTML structures for rebuilt views
-for (const s of ['id="chat-mode-sel"','id="chat-params-pill"','id="chat-credit"','id="canvas-nodes"','双击画布自由生成节点','角色四视图','参考生视频','音色克隆','id="agent-panel"','id="agent-reopen"','id="view-visuals"','创作资产','主体资产','已发布','id="d3-prompt"','id="d3-add-menu"','导入GLB','id="d3-keyframes"','1204']) {
+for (const s of ['id="chat-mode-sel"','id="chat-params-pill"','id="canvas-nodes"','双击画布自由生成节点','角色四视图','参考生视频','音色克隆','id="agent-panel"','id="agent-reopen"','id="view-visuals"','创作资产','主体资产','已发布','id="d3-prompt"','id="d3-add-menu"','导入GLB','id="d3-keyframes"','1204']) {
   ok((html + js).includes(s), 'S9 structure/text present: ' + s);
 }
 ok(html.includes('id="home-refmode"') && html.includes('全能参考') && html.includes('参考图') && html.includes('参考视频'), 'S9b home 全能参考 selector present');
-ok(html.includes('id="skill-new-menu"') && html.includes('创建新的Skill'), 'S9c new-skill dropdown present');
+ok(html.includes('id="skill-new-menu"') && html.includes('创建空白Skill') && html.includes('导入Skill文件/文件夹'), 'S9c new-skill dropdown present (V11 3 items)');
 
 // S10: final hardening — async video polling, canvas connections, 3D renderer, mock server
 ok(js.includes('pollVideoResult'), 'S10a video async polling implemented (pollVideoResult)');
 ok(js.includes('VIDEO_STATUS_PATH_DEFAULT') && js.includes("'/video/generations/{id}'"), 'S10b video status path default template present');
 ok(html.includes('name="statusPath"'), 'S10c video API group has statusPath field in HTML');
 ok(js.includes('statusPath'), 'S10d statusPath wired through config save/load');
+ok(js.includes('VIDEO_SUBMIT_PATH_DEFAULT') && js.includes("'/video/generations'"), 'S10d2 video submit path defaults to /video/generations');
+ok(html.includes('name="videoSubmitPath"'), 'S10d3 video API group has videoSubmitPath field in HTML');
+ok(js.includes('videoSubmitPath'), 'S10d4 videoSubmitPath wired through config save/load');
+ok(js.includes('function buildVideoSubmitBody') && js.includes('function buildVideoSubmitUrl'), 'S10d5 configurable video submit body/url builders defined');
+ok(js.includes('function buildVideoStatusUrl') && js.includes("split('{model}')"), 'S10d6 video status URL supports {model} substitution');
+ok(js.includes('function isHttpUrl') && js.includes('isHttpUrl(url)'), 'S10d7 video status template supports full http(s) URLs');
+ok(html.includes('{model}') && html.includes('完整 http(s) URL'), 'S10d8 config hints document {model} and full-URL status templates');
+ok(js.includes('function extractVideoId') && js.includes('video_id'), 'S10d9 video task id extraction accepts video_id');
+ok(js.includes('function videoResponseError') && js.includes('video_queue_full') === false, 'S10d10 provider error messages surfaced generically (no vendor error code hardcoded)');
+ok(js.includes("fetch(base+'/models'"), 'S10d11 test-connection remains a light GET /models check (no video submit)');
 ok(js.includes('function connectNodes') && js.includes('function portClick') && js.includes('function deleteConnection') && js.includes('function clearConnections'), 'S10e canvas connection functions defined');
 ok(html.includes('id="conn-actions"'), 'S10f connection actions area in editor HTML');
 ok(js.includes('p.connections'), 'S10g connections stored on project (persist)');
@@ -152,15 +165,114 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(countNames(segOf('真人')) === 26, 'S11i style library 真人 has 26 styles', 'got ' + countNames(segOf('真人')));
   for (const n of ['宫崎骏画风', '皮影戏插画风格', '水果人风格', '定格动画黏土风格', '昆汀胶片电影', '是枝裕和日式纪实', '真人古风写实风格'])
     ok(js.includes(n), 'S11j style name present: ' + n);
-  for (const fn of ['setPlayletTab','playletFileChosen','playletDrop','handlePlayletFile','playletScriptFromText','playletScriptFromFile','openPasteModal','playletPasteInput','submitPaste','removePlayletScript','renderPlayletScriptArea','openStyleLibrary','setStyleTab','renderStyleLibrary','saveCustomStyle','pickStyle','pickStyleByIdx','playletAiInput','playletEpSel','playletEpisodeCount','startPlayletCreate','startPlayletCreateAI','buildPlayletProject','parsePlayletWithLLM','splitScriptEpisodes','samplePlaylets','currentPlaylet','persistPlaylet','setPlayletListTab','renderPlaylet','renderPlayletGrid','playletCardClick','openPlayletProject','openRenamePlaylet','submitPlayletRename','deletePlaylet','togglePlayletManage','togglePlayletCheck','playletSelectAll','playletDeleteSelected','renderPlayletReview','playletGoStep','playletNextStep','playletPrevToAssets','togglePlayletEpisodes','openShotModal','reparsePlaylet','exportPlayletScript','setPlayletAssetTab','setPlayletAutoSync','syncPlayletAssets','openAddAssetModal','addAssetByName','submitAddAsset','deletePlayletAsset','regenPlayletAsset','addPlayletEpisode','deletePlayletEpisode','goPlayletEpisode','selectPlayletShot','genSegmentUI','batchGenEpisode','segHistory','addSegment','deleteShot','openShotPrompt','submitShotPrompt','downloadStoryboard','previewEpisode','finalizeEpisode','episodeAllGenerated'])
+  for (const fn of ['setPlayletTab','playletFileChosen','playletDrop','handlePlayletFile','playletScriptFromText','playletScriptFromFile','openPasteModal','playletPasteInput','submitPaste','removePlayletScript','renderPlayletScriptArea','openStyleLibrary','setStyleTab','renderStyleLibrary','saveCustomStyle','pickStyle','pickStyleByIdx','playletAiInput','playletEpSel','playletEpisodeCount','startPlayletCreate','startPlayletCreateAI','buildPlayletProject','parsePlayletWithLLM','splitScriptEpisodes','samplePlaylets','currentPlaylet','persistPlaylet','setPlayletListTab','renderPlaylet','renderPlayletGrid','playletCardClick','openPlayletProject','openRenamePlaylet','submitPlayletRename','deletePlaylet','togglePlayletManage','togglePlayletCheck','playletSelectAll','playletDeleteSelected','renderPlayletReview','playletGoStep','playletNextStep','playletPrevToAssets','togglePlayletEpisodes','openShotModal','reparsePlaylet','exportPlayletScript','setPlayletAssetTab','setPlayletAutoSync','syncPlayletAssets','openAddAssetModal','addAssetByName','submitAddAsset','deletePlayletAsset','regenPlayletAsset','addPlayletEpisode','deletePlayletEpisode','goPlayletEpisode','selectPlayletShot','genSegmentUI','batchGenEpisode','segHistory','addSegment','deleteShot','openShotPrompt','submitShotPrompt','downloadStoryboard','previewEpisode','finalizeEpisode','episodeAllGenerated','goAssetDetail','backToAssetLibrary','currentAssetDetail','selectPlayletLook','addPlayletLook','savePlayletAssetDetail','genPlayletAssetImage','downloadPlayletAssetImage','exportAllAssets','templatePlaylet','buildTemplatePlaylet','playletPrevStep','derivePlayletAssets','segAddKeyframe','segAddVideo','previewSegImage','downloadSegAsset','playletAssetDetailHtml'])
     ok(defined.has(fn), 'S11k playlet handler defined: ' + fn);
-  for (const s of ['示例短剧·都市篇', '示例短剧·茶馆篇', '示例短剧·面馆篇'])
+  for (const s of ['裁决少女', '绿茶舍友的现形记', '小满面馆 - 5集短剧.docx'])
     ok(js.includes(s), 'S11l featured sample present: ' + s);
-  for (const s of ['1. 剧本大纲', '2. 资产库', '3. 分集视频', '剧本整理完成，可开始生成资产', '本页资产将应用于整个项目', '同步资产', '自动同步', '分集视频', '新剧集', '批量生成图片', '批量生成视频', '生成最终视频', '添加片段'])
+  ok(!js.includes('示例短剧·都市篇') && !js.includes('示例短剧·茶馆篇') && !js.includes('示例短剧·面馆篇'), 'S11l2 old placeholder sample titles removed');
+  for (const s of ['1. 剧本大纲', '2. 资产库', '3. 分集视频', '剧本整理完成，可开始生成资产', '本页资产将应用于整个项目', '同步资产', '自动同步资产', '分集视频', '新剧集', '批量生成图片', '批量生成视频', '生成最终视频', 'Add segment'])
     ok(js.includes(s), 'S11m review step text present: ' + s);
   ok(js.includes("ASSET_KINDS=['角色','场景','道具']") && js.includes('列表</button>'), 'S11m2 asset tabs render 角色列表/场景列表/道具列表 from ASSET_KINDS');
   ok(js.includes("LS.get('pavo_playlets'") && js.includes("LS.set('pavo_playlets'"), 'S11n playlet projects persist under pavo_playlets');
   ok(js.includes("LS.get('pavo_playlet_styles'"), 'S11o custom styles persist under pavo_playlet_styles');
+}
+
+// S12: V10 — featured data aligned to original site + seed versioning + image lightbox
+{
+  ok(js.includes('const PLAYLET_SEED_VERSION=3'), 'S12a playlet seed version bumped to 3');
+  ok(js.includes("LS.get('pavo_playlet_samples'") && js.includes("LS.set('pavo_playlet_samples'") && js.includes("LS.get('pavo_playlet_seed_version'") && js.includes("LS.set('pavo_playlet_seed_version'"), 'S12b featured samples stored under pavo_playlet_samples with version key');
+  ok(js.includes('function buildSamplePlaylets') && js.includes('function sampleProject1') && js.includes('function sampleProject2') && js.includes('function sampleProject3'), 'S12c sample builders defined');
+  // verbatim featured data spot checks (incl. quirks)
+  for (const s of ['林小夏', '李晓雅', '林默', '文具店姐姐', '女生混混', '学校论坛', '复仇的代价', '裁决，才刚刚开始', '共${eps.length}集，共${p.totalShots}个镜头', 'totalShots:11'])
+    ok(js.includes(s), 'S12d P1 裁决少女 data present: ' + s);
+  ok(js.includes("'战斗装束'") && js.includes("name:'女生混混'") && js.includes("name:'云海一中教室'") && js.includes("name:'折起来的纸条'"), 'S12d2 P1 detail-verified asset set （林默战斗装束/女生混混/教室/纸条）');
+  for (const s of ['林小萌', '苏晴', '张老师', '联谊会现场', '绿茶的现形', '暗流涌动'])
+    ok(js.includes(s), 'S12e P2 绿茶舍友的现形记 data present: ' + s);
+  for (const s of ['赵衙役', '林家面馆', '阳春面', '油泼面', '美食节上的对决', '开局一碗阳春面'])
+    ok(js.includes(s), 'S12f P3 小满面馆 data present: ' + s);
+  ok(js.includes("chars=['林小满','刘账房','赵衙役'"), 'S12f2 P3 asset list uses 赵衙役 (not 赵绅) verbatim');
+  for (const s of ['2026-11-30 11:24', '2026-11-29 17:30', '2026-11-28 10:58'])
+    ok(js.includes(s), 'S12g featured card date present: ' + s);
+  for (const s of ['剧集名：', '语气：', '旁白：', '字幕：', '主题：', '创作视角：', '背景设定：', '世界观设定：', '角色设定：', '风格标签：'])
+    ok(js.includes(s), 'S12h step1 intro field rendered: ' + s);
+  ok(js.includes('if(ep.stats)return{chars:ep.stats.chars'), 'S12i episode stats override honoured by episodeStats');
+  ok(html.includes('id="pl-featured-head"') && html.includes('精选优质项目，可一键查看剧本与视频效果'), 'S12j featured header subtitle present');
+  for (const t of ['霸总', '悬疑', '穿越', '甜宠']) ok(html.includes('<span class="badge">' + t + '</span>'), 'S12k featured recommended style tag present: ' + t);
+  // lightbox
+  ok(html.includes('id="img-lightbox"') && html.includes('id="lb-img"') && html.includes('id="lb-open"') && html.includes('打开原图'), 'S12l lightbox overlay markup present in HTML');
+  ok(js.includes('function openImagePreview') && js.includes('function closeImagePreview'), 'S12m lightbox open/close functions defined');
+  ok(js.includes("document.addEventListener('keydown'") && js.includes("'Escape'"), 'S12n Esc key closes lightbox');
+  ok(js.includes("e.target===lb") && js.includes("closeImagePreview()"), 'S12o backdrop click closes lightbox');
+  ok((js.match(/class="[^"]*zoomable/g) || []).length >= 5, 'S12p zoomable markers on result/visual/asset/segment/node images', 'got ' + (js.match(/class="[^"]*zoomable/g) || []).length);
+  ok(js.includes('onclick="openImagePreview(this.src)"'), 'S12q zoomable images call openImagePreview(this.src)');
+  const css = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  ok(css.includes('.lightbox') && css.includes('.zoomable{cursor:zoom-in') && css.includes('.lb-close'), 'S12r lightbox styles present in style.css');
+}
+
+// S13: V11 audit alignment (models/home/skills/canvas/visuals/3D/detail/credits/settings)
+{
+  for (const s of ['Seedance2.5 flash 模型正式上线 ✨', '全能图片 G2.6 重磅上线🔥']) ok(js.includes(s) || html.includes(s), 'S13a promo message present: ' + s);
+  ok(js.includes('function closePromo') && js.includes('function startPromoLoop'), 'S13b promo rotation + close defined');
+  ok(!html.includes('contest-banner'), 'S13c standalone contest banner removed from home');
+  ok(js.includes('function contestFeedCard') && js.includes("go('contest')"), 'S13d contest is first Pavo.Show card');
+  ok(js.includes('function toggleFeedSearch') && html.includes('id="feed-search-btn"'), 'S13e feed search is expandable magnifier');
+  ok(js.includes("LS.get('pavo_popup_seen')") && js.includes("LS.set('pavo_popup_seen',1)"), 'S13f activity popup shows once ever (localStorage)');
+  ok(!js.includes('示例作者'), 'S13g work authors are plain nicknames');
+  // skills
+  for (const s of ['AI漫剧高级运镜', 'AI数字人', 'AI漫剧', '英语课文与绘本动画', '第一视角FPV穿越生', 'AI战斗导演', '韦斯·安德森风格短片', '原创潮玩角色设计', '选角导演与角色设定'])
+    ok(js.includes(s), 'S13h first-screen skill present: ' + s);
+  ok((js.match(/updated:'2026-11-12'/g) || []).length >= 11, 'S13i verified skills carry updated 2026-11-12', 'got ' + (js.match(/updated:'2026-11-12'/g) || []).length);
+  ok(js.includes('fav-star') && js.includes('最后更新时间'), 'S13j skill card fav-star + detail updated time');
+  ok(!js.includes('提示词模板：'), 'S13k skill detail prompt-template block removed');
+  ok(html.includes('输入你的创作想法……') && html.includes('id="skills-agent-name"') && html.includes('id="skills-model-name"') && html.includes('id="skills-skill-name"'), 'S13l skills bottom bar full toolbar');
+  ok(js.includes('function openSkillBarPicker') && js.includes('function pickSkillBar'), 'S13m skills bar pickers defined');
+  // canvas list
+  for (const s of ['一镜到底广告', '3D预演台', 'AI战斗大师', '可视化教学', '视频编辑'])
+    ok(js.includes(s), 'S13n canvas discovery card present: ' + s);
+  ok(js.includes('FEATURE_SKILL_CHIPS') && js.includes('function useSkillByName'), 'S13o canvas skill chips row');
+  ok(js.includes('function toggleProjectMenu'), 'S13p project card overflow menu');
+  // editor
+  ok(js.includes('function undoEditor') && js.includes('function redoEditor') && js.includes('function duplicateNode') && js.includes('function fitCanvas') && js.includes('function selectNode'), 'S13q editor history/selection functions defined');
+  ok(js.includes('function snapEditor'), 'S13r editor snapshot helper defined');
+  ok(html.includes('id="agent-panel" class="agent-panel" style="display:none"'), 'S13s agent panel collapsed by default');
+  ok(html.includes('开始你的创作，或使用'), 'S13t agent panel hint text matches original');
+  ok(!html.includes('id="editor-title-input"') && !html.includes('id="node-text"') && !html.includes('id="node-filter-type"') && !html.includes('id="editor-node-list"'), 'S13u editor left column simplified');
+  for (const s of ['节点编辑', '历史', '画布视图', 'Agent 输入']) ok(js.includes(s), 'S13v shortcuts group present: ' + s);
+  // visuals
+  ok(js.includes("const VISUAL_SUBCATS=['图片','视频','音频','短片','3D']"), 'S13w visual subcats without 全部');
+  ok(!html.includes('id="visual-search"'), 'S13x visuals search box removed');
+  for (const s of ['林黛玉', '孙悟空', '江南小镇', '青花瓷瓶']) ok(js.includes(s), 'S13y subject seed present: ' + s);
+  ok(!html.includes('新建主体'), 'S13z visuals new-subject button removed');
+  // 3D list
+  for (const s of ['DeepSeek V4.1 Flash 1017', 'Kimi K3.1 Pro（需会员）', 'Agnes 3.0 flash（每日限免）']) ok(html.includes(s), 'S13aa 3D model option present: ' + s);
+  for (const s of ['夜幕下的古风剑客……', '一间温馨的咖啡馆……', '月光洒在湖面上……']) ok(html.includes(s), 'S13ab 3D example prompt present: ' + s);
+  ok(js.includes('function fill3DExample') && js.includes('function seed3DIfNeeded') && js.includes('function createNew3DProject'), 'S13ac 3D list helpers defined');
+  ok(js.includes('未命名 3D 项目') && js.includes('2026-12-03 14:05') && js.includes('2026-11-30 14:46') && js.includes('2026-11-22 14:14'), 'S13ad 3D seed projects with audit dates');
+  // detail
+  ok(js.includes('function nextWork') && js.includes('含AI生成内容') && js.includes('更新时间：') && js.includes('← 返回首页'), 'S13ae detail fullscreen player elements');
+  // credits
+  for (const s of ['获取积分规则', '任务中心', '兑换区', '签到', '邀请好友', '绑定微信', '绑定手机', '购买套餐', '25 秒视频时长'])
+    ok(js.includes(s), 'S13af credits supermarket section present: ' + s);
+  ok(js.includes('function doCreditTask') && js.includes('function exchangeCredits') && js.includes('pavo_credit_tasks'), 'S13ag credits tasks are local simulations');
+  // settings menu
+  const sm = html.slice(html.indexOf('id="settings-menu"'), html.indexOf('</div>', html.indexOf('id="settings-menu"')));
+  ok(sm.includes('服务条款') && sm.includes('隐私政策') && sm.includes('第三方信息共享清单') && !sm.includes('API 配置'), 'S13ah settings menu is exactly 3 legal links');
+  // chat placeholders
+  ok(js.includes('输入想法或剧本，上传参考，和Pavo一起创作') && js.includes('上传参考素材、输入文字，请描述你想生成的图片'), 'S13ai chat mode placeholders match original');
+  ok(!html.includes('<h3>生成记录</h3>'), 'S13aj chat results heading removed');
+}
+
+// S14: V12 — asset detail view, generation prompts, three-view, real-name extraction, template project
+{
+  for (const s of ['音色描述', '添加形象', '智能生成', '应用到所有形象', 'Preview voice', '描述你想要的音色，例如：中年男声，沉稳有力，带有磁性', '导出全部资产', '下载剧本', 'asset/', 'plad-quad3', '三视图拼图'])
+    ok(js.includes(s), 'S14a V12 asset detail text present: ' + s);
+  ok(js.includes('以三视图与角色设定图的形式呈现林小夏的形象') && js.includes('学生求助电话——932258') && js.includes('以三视图与角色设定图的形式呈现林默战斗装束的形象'), 'S14b verbatim featured prompts present （林小夏/纸条/林默战斗装束）');
+  ok(!js.includes("mk('主角'") && !js.includes("'配角'") && js.includes('function derivePlayletAssets') && js.includes('PROP_LEXICON') && js.includes('SPEAKER_STOP'), 'S14c extraction system present, no placeholder-name derivation');
+  for (const s of ['三顾草庐拉PG', '汉室宗亲后裔的长者气质', '南宫英雄', '路虎揽胜', 'TPL_PLAYLET_ID', 'pavo_playlet_template', '首次拜访·摩托', '风雪中的道理'])
+    ok(js.includes(s), 'S14d template project data present: ' + s);
+  ok(js.includes('根据以下分镜生成视频') && js.includes('等待生成') && js.includes('更流畅的故事呈现') && js.includes('(关键帧展示片段内容。可选择用作参考，或跳过生成)') && js.includes('批量下载'), 'S14e episode detail template structure present');
+  const cssSrc = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  ok(cssSrc.includes('.plad-layout') && cssSrc.includes('.plad-quad3') && cssSrc.includes('.pl-shot-badge'), 'S14f V12 styles present');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

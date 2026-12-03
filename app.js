@@ -21,7 +21,7 @@ const CHAT_IMAGE_MODELS=[{n:'Agnes Image 2.5 Flash',badge:'免费',desc:''},{n:'
 const CHAT_DRAMA_IMAGE_MODELS=[{n:'Agnes Image 2.5 Flash',badge:'免费',desc:''},{n:'Agnes Image G2.5',badge:'',desc:''},{n:'Agnes Image G2.5 Pro',badge:'',desc:''},{n:'Agnes Image G2',badge:'',desc:''},{n:'Seedream 5.0 Pro',badge:'',desc:''},{n:'Seedream 5.0 Flash',badge:'',desc:''},{n:'Seedream 5.0 Lite',badge:'',desc:''},{n:'Seedream 4.5',badge:'',desc:''},{n:'全能图片G2.6',badge:'',desc:''},{n:'Qwen Image 3 Pro',badge:'',desc:''}];
 function modelNames(list){return list.map(o=>typeof o==='string'?o:o.n)}
 function modelBadge(list,name){const o=list.find(x=>(typeof x==='string'?x:x.n)===name);return (o&&typeof o==='object'&&o.badge)||''}
-let state={mode:'free',model:'DeepSeek V4.1 Flash',cap:'llm',skill:null,ratio:'Auto',duration:5,autoMatch:true,refMode:'全能参考',feedTab:'发现',skillCat:'全部',skillTab:'featured',detailWork:null,chatMode:'video',chatModel:'Agnes Video 2.5 Flash',chatModel2:'Agnes Video 2.5 Flash',chatOmniMode:'全能模式',chatAsset:null,chatProjectId:null,assetTab:'all',editing3dId:null,agentRecOffset:0,agentSessionId:null,skillFlow:null,visualTab:'created',visualSubcat:'图片',subjectTab:'角色',selectedNode:null,skillsBarAgent:'DeepSeek V4.1 Flash',skillsBarModel:'DeepSeek V4.1 Flash',skillsBarSkill:null,visualMulti:false,visualChecked:[],pricingCycle:'monthly',d3Playing:false,d3Time:0,d3Tab:'scene',zoom:60,gridSnap:false,snapOn:false,pendingPort:null,selectedConn:null,d3Tool:'选择',d3Angle:0,selected3d:null,playletTab:'upload',playletListTab:'mine',playletStyle:'',playletScript:null,playletManage:false,playletChecked:[],playletId:null,playletEpisode:null,playletSampleObj:null,playletStyleTab:'全部',playletExpanded:true,playletAssetTab:'角色',playletShot:0};
+let state={mode:'free',model:'DeepSeek V4.1 Flash',cap:'llm',skill:null,ratio:'Auto',duration:5,autoMatch:true,refMode:'全能参考',feedTab:'发现',skillCat:'全部',skillTab:'featured',detailWork:null,chatMode:'video',chatModel:'Agnes Video 2.5 Flash',chatModel2:'Agnes Video 2.5 Flash',chatOmniMode:'全能模式',chatAsset:null,chatProjectId:null,assetTab:'all',editing3dId:null,agentRecOffset:0,agentSessionId:null,skillFlow:null,visualTab:'created',visualSubcat:'图片',subjectTab:'角色',selectedNode:null,skillsBarAgent:'DeepSeek V4.1 Flash',skillsBarModel:'DeepSeek V4.1 Flash',skillsBarSkill:null,visualMulti:false,visualChecked:[],pricingCycle:'monthly',d3Playing:false,d3Time:0,d3Tab:'scene',zoom:60,gridSnap:false,snapOn:false,pendingPort:null,selectedConn:null,d3Tool:'选择',d3Angle:0,selected3d:null,playletTab:'upload',playletListTab:'mine',playletStyle:'',playletScript:null,playletManage:false,playletChecked:[],playletId:null,playletEpisode:null,playletSampleObj:null,playletStyleTab:'全部',playletExpanded:true,playletAssetTab:'角色',playletShot:0,playletAssetDetail:null,playletAssetLook:0,pladView:'main'};
 function capOf(name){if(MODELS.video.includes(name))return'video';if(MODELS.image.includes(name))return'image';return'llm'}
 function getState(){return state}
 
@@ -202,6 +202,11 @@ function route(){
       state.playletId=isNaN(+parts[2])?parts[2]:+parts[2];
       state.playletEpisode=(parts[3]==='episode'&&parts[4]!==undefined)?+parts[4]:null;
       if(state.playletEpisode)state.playletShot=0;
+      if(parts[3]==='asset'&&parts[4]!==undefined&&parts[5]!==undefined){
+        const tgt=parts[4]+'/'+parts[5];
+        if(!state.playletAssetDetail||state.playletAssetDetail.type+'/'+state.playletAssetDetail.idx!==tgt)state.playletAssetLook=0;
+        state.playletAssetDetail={type:parts[4],idx:+parts[5]};
+      }else state.playletAssetDetail=null;
       return showView('playlet-review');
     }
     return showView('playlet');
@@ -1022,11 +1027,113 @@ function playlets(){return LS.get('pavo_playlets',[])}
 function savePlaylets(l){LS.set('pavo_playlets',l)}
 function customStyles(){return LS.get('pavo_playlet_styles',[])}
 function fmtDateTime(d){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
-function makeSeg(k){return{name:'片段'+k,duration:3+k*2,status:'未生成',kf:'未生成',video:'未生成',src:'',videoUrl:'',log:[]}}
+function makeSeg(k){return{name:'片段'+k,duration:3+k*2,prompt:'',status:'未生成',kf:'未生成',video:'未生成',src:'',videoUrl:'',log:[],kfHist:[],videoHist:[]}}
 function makeShot(i,refs){return{name:SHOT_NAMES[i%SHOT_NAMES.length],prompt:SHOT_PROMPTS[i%SHOT_PROMPTS.length],refs:(refs||[]).slice(),segments:[makeSeg(1),makeSeg(2)]}}
 function makeEpisode(n,title,refs){const count=3+((n*7)%3);const shots=[];for(let i=0;i<count;i++)shots.push(makeShot(i,refs));return{n,title:title||('第'+n+'集'),status:'已完成',final:false,shots}}
-function derivePlayletAssets(){let gi=0;const mk=(name,extra)=>Object.assign({id:'pa'+Date.now().toString(36)+(gi++)+Math.random().toString(36).slice(2,5),name,grad:(gi%8)+1,src:'',gen:1},extra||{});
-  return{characters:[mk('主角',{badge:'主角'}),mk('配角')],scenes:[mk('场景一'),mk('场景二')],props:[mk('道具一')]}}
+// ----- playlet asset model v2: every asset carries looks[] （形象）, each look has its own desc （生成提示词） + src -----
+let playletAssetSeq=0;
+function newPlayletAssetId(){return 'pa'+Date.now().toString(36)+(playletAssetSeq++)+Math.random().toString(36).slice(2,5)}
+function assetStyleOf(p){return (p&&(p.assetStyle||p.style))||'现代都市写实风'}
+function makePlayletLook(name,desc,grad){return{name:name||'基础形象',desc:desc||'',src:'',grad:grad||1}}
+function assetLooks(a){
+  if(!a)return[];
+  if(!Array.isArray(a.looks)||!a.looks.length)a.looks=[makePlayletLook('基础形象',a.desc||'',a.grad||1)];
+  a.looks.forEach(l=>{if(l.desc===undefined)l.desc='';if(l.src===undefined)l.src='';if(!l.grad)l.grad=a.grad||1});
+  if(a.src&&!a.looks.some(l=>l.src))a.looks[0].src=a.src;
+  a.gen=a.looks.length;
+  const w=a.looks.find(l=>l.src);
+  a.src=w?w.src:'';
+  return a.looks;
+}
+function assetMainSrc(a){if(!a)return'';const ls=assetLooks(a);const w=ls.find(l=>l.src);return w?w.src:''}
+function normalizePlayletAssets(p){if(!p||!p.assets)return p;['characters','scenes','props'].forEach(k=>{(p.assets[k]||[]).forEach(a=>assetLooks(a))});return p}
+// ----- 生成提示词 templates (same shapes the original writes into asset 描述） -----
+function stripTrail(s){return String(s||'').trim().replace(/[。；;]+$/,'')}
+function composeCharPrompt(name,desc,style){
+  const d=stripTrail(desc)||'形象鲜明，服装贴合剧情设定';
+  return '以三视图与角色设定图的形式呈现'+name+'的形象。'+d+'。背景为纯白色背景，角色全身形象展示，面部特写、正面、侧面、背面四个视角，构图完整，比例协调，画面清晰，细节丰富。画面风格为'+(style||'现代都市写实风')+'。';
+}
+function composeScenePrompt(name,ctx,style){
+  const d=stripTrail(ctx)||('一处「'+name+'」场景，环境布置贴合剧情氛围，陈设真实自然，光线柔和');
+  return d+'。画面风格为'+(style||'现代都市写实风')+'，色彩温暖，细节丰富，光影柔和。';
+}
+function composePropPrompt(name,ctx){
+  const d=stripTrail(ctx)||('道具「'+name+'」，完整呈现其材质、颜色与结构细节');
+  return '独立道具产品摄影，纯白色背景，无人物、无环境。'+d+'。完整展示道具本体，不裁切，不单独展示局部组件。采用干净清晰的产品摄影方式，准确表现材质、纹理、颜色、结构、功能和细节。';
+}
+function makeAssetV2(kind,name,desc,style,gradSeed){
+  const d=kind==='characters'?composeCharPrompt(name,desc,style):kind==='scenes'?composeScenePrompt(name,desc,style):composePropPrompt(name,desc);
+  return{id:newPlayletAssetId(),name,grad:gradSeed||1,src:'',gen:1,looks:[makePlayletLook('基础形象',d,gradSeed||1)]};
+}
+// ----- real-name extraction from the user's own script (never 主角/配角 placeholders) -----
+const PROP_LEXICON=['手机','书包','电脑','钢笔','纸条','行李箱','书本','校服','请帖','面条','调料','钥匙','信封','照片','雨伞','水杯','茶杯','酒杯','项链','戒指','手表','相机','吉他','画笔','药瓶','合同','银行卡','身份证','车票','花束','蛋糕','宝剑','扇子','镜子','梳子','灯笼','玉佩','令牌','地图','日记本','录音笔','耳机','眼镜','围巾','手套','帽子','背包','钱包','手电筒','蜡烛','古琴','毛笔','砚台','账本','算盘','银子','铜钱','文件夹'];
+const SCENE_LEXICON=['云海一中教室','学校门口文具店','文具店','奶茶店','教室','学校走廊','天台','宿舍','食堂','图书馆','校园','面馆','后院','街道','客栈','美食节现场','办公室','会议室','医院','病房','客厅','卧室','厨房','公园','车站','机场','酒吧','咖啡馆','厕所','朝堂','皇宫','山庄','竹林','河边','湖边','海边','山洞','寺庙','书房','庭院','集市','码头','电梯','地铁站','火车站','操场','教学楼','基地'];
+const PERSON_DESCRIPTORS=['现代青年','白衣少女','黑衣男子','红衣女子','少年','少女','青年','姑娘','书生','侠客','女子','男子','老人','僧人','将军','商人','农夫','母亲','父亲','孩童'];
+const SPEAKER_STOP=new Set(['画面','台词','旁白','镜头','音效','音乐','背景音乐','字幕','场景','地点','时间','人物','角色','内心独白','独白','提示','注意','标题','简介','大纲','概要','世界观','故事类型','目标受众','风格','主题','背景设定','创作视角','剧集名','剧集','语气','旁白字幕','环境','动作','表情','心理','画外音','同期声']);
+function extractCoreChars(text){
+  const t=String(text||'');
+  const m=t.match(/(?:核心角色|主要人物|人物介绍|角色介绍|人物小传|角色小传)[：:\n]/);
+  if(!m)return[];
+  let sec=t.slice(m.index+m[0].length);
+  const cut=sec.search(/\n\s*(?:世界观|剧情概要|故事梗概|剧本内容|分集|第[一二三四五六七八九十\d]+集|场景设定|道具)/);
+  if(cut>0)sec=sec.slice(0,cut);
+  const out=[];const seen=new Set();
+  const re=/(?:^|\n)\s*(?:\d+\s*[.、．]\s*)?([一-龥·]{2,6})(?:（(主角)）|\((主角)\))?[：:]([^\n]{2,200})/g;let mm;
+  while((mm=re.exec(sec))!==null){const name=mm[1].trim();if(seen.has(name)||SPEAKER_STOP.has(name))continue;seen.add(name);out.push({name,desc:mm[4].trim(),lead:!!(mm[2]||mm[3])})}
+  return out.slice(0,10);
+}
+function extractSpeakers(text){
+  const counts=new Map();
+  String(text||'').split(/\r?\n/).forEach(raw=>{
+    let line=raw.trim().replace(/^△\s*/,'').replace(/^(?:画面|台词)[：:]\s*/,'');
+    const m=line.match(/^([一-龥A-Za-z0-9·]{2,6})(?:（[^）]*）|\([^)]*\))?\s*[：:]/);
+    if(!m)return;const name=m[1];
+    if(SPEAKER_STOP.has(name)||/^第[一二三四五六七八九十\d]+[集幕场]$/.test(name)||/^[一二三四五六七八九十\d]+$/.test(name))return;
+    counts.set(name,(counts.get(name)||0)+1);
+  });
+  return[...counts.entries()].sort((a,b)=>b[1]-a[1]).map(e=>e[0]);
+}
+function sentenceWith(text,name){
+  const parts=String(text||'').split(/[。！？\n]/).map(s=>s.trim());
+  const hit=parts.find(s=>s.includes(name)&&s.length>=6);
+  return hit?hit.slice(0,120):'';
+}
+function lexiconHits(text,lexicon,cap){
+  const t=String(text||'');
+  const hits=lexicon.map(w=>({w,c:t.split(w).length-1})).filter(x=>x.c>0).sort((a,b)=>(b.c-a.c)||(b.w.length-a.w.length));
+  const kept=[];
+  for(const h of hits){if(kept.some(k=>k.includes(h.w)))continue;kept.push(h.w);if(kept.length>=cap)break}
+  return kept;
+}
+function explicitScenes(text){
+  const out=[];const re=/(?:场景|地点)[：:]\s*([^\n，,。；;、]{2,12})/g;let m;const t=String(text||'');
+  while((m=re.exec(t))!==null){const v=m[1].trim();if(v&&!out.includes(v))out.push(v)}
+  return out;
+}
+function derivePlayletAssets(text,llmAssets,style){
+  const t=String(text||'');const st=style||'现代都市写实风';let gi=0;const grad=()=>1+(gi++%8);
+  if(llmAssets&&(Array.isArray(llmAssets.characters)||Array.isArray(llmAssets.scenes)||Array.isArray(llmAssets.props))){
+    const build=(kind,list)=>(list||[]).filter(x=>x&&(typeof x==='string'?x.trim():(x.name||'').trim())).slice(0,10).map((x,xi)=>{
+      const name=String(typeof x==='string'?x:x.name).trim();const raw=typeof x==='string'?'':(x.desc||x.description||'');
+      const a=makeAssetV2(kind,name,raw,st,grad());
+      if(raw&&(raw.length>60||raw.includes('三视图')||raw.includes('独立道具产品摄影')))a.looks[0].desc=raw;
+      if(kind==='characters'&&xi<3)a.lead=true;
+      return a;
+    });
+    const assets={characters:build('characters',llmAssets.characters),scenes:build('scenes',llmAssets.scenes),props:build('props',llmAssets.props)};
+    if(assets.characters.length||assets.scenes.length||assets.props.length)return assets;
+  }
+  const core=extractCoreChars(t);
+  const charDescs=new Map(core.map(c=>[c.name,c.desc]));
+  const markedLead=new Set(core.filter(c=>c.lead).map(c=>c.name));
+  let charNames=[...new Set(core.map(c=>c.name).concat(extractSpeakers(t)))].slice(0,8);
+  if(!charNames.length){const hits=PERSON_DESCRIPTORS.filter(d=>t.includes(d));charNames=hits.filter(d=>!hits.some(o=>o!==d&&o.includes(d))).slice(0,3)}
+  const characters=charNames.map((name,i)=>{const a=makeAssetV2('characters',name,charDescs.get(name)||sentenceWith(t,name),st,grad());if(markedLead.size?markedLead.has(name):i<3)a.lead=true;return a});
+  const sceneNames=[...new Set(explicitScenes(t).concat(lexiconHits(t,SCENE_LEXICON,6)))].slice(0,6);
+  const scenes=sceneNames.map(name=>makeAssetV2('scenes',name,sentenceWith(t,name),st,grad()));
+  const props=lexiconHits(t,PROP_LEXICON,6).map(name=>makeAssetV2('props',name,sentenceWith(t,name),st,grad()));
+  return{characters,scenes,props};
+}
 function splitScriptEpisodes(text){
   // Split on 第X集 markers ANYWHERE in the text (line starts or inline in one line).
   const src=String(text||'');
@@ -1060,7 +1167,7 @@ function buildPlayletEpisodes(scriptText,count,refs,llmEps){
 async function parsePlayletWithLLM(text){
   if(!isConfigured('llm'))return null;
   try{
-    const r=await callReal('llm','请根据下面的短剧剧本/创意，只输出 JSON（不要多余文字）：{"title":"剧名","genre":"故事类型","audience":"目标受众","summary":"剧情概要","episodes":[{"title":"分集标题"}]}\n内容：\n'+String(text||'').slice(0,4000),{});
+    const r=await callReal('llm','请根据下面的短剧剧本/创意，只输出 JSON（不要多余文字）：{"title":"剧名","genre":"故事类型","audience":"目标受众","summary":"剧情概要","episodes":[{"title":"分集标题"}],"assets":{"characters":[{"name":"角色真实姓名（取自剧本，禁止用主角/配角）","desc":"外貌与服装描述"}],"scenes":[{"name":"场景真实名称（取自剧本）","desc":"环境描述"}],"props":[{"name":"道具真实名称（取自剧本）","desc":"道具描述"}]}}\n内容：\n'+String(text||'').slice(0,4000),{});
     const m=String(r.text||'').match(/\{[\s\S]*\}/);if(!m)return null;
     const j=JSON.parse(m[0]);return (j&&typeof j==='object')?j:null;
   }catch(e){return null}
@@ -1069,8 +1176,8 @@ async function buildPlayletProject(opts){
   const sourceText=opts.scriptText||opts.ideaText||'';
   const llmData=await parsePlayletWithLLM(sourceText);
   if(opts.wantLLM&&isConfigured('llm')&&!llmData)alert('真实 API 解析未返回可用结果，已回退本地演示解析（项目照常创建）。');
-  const assets=derivePlayletAssets();
-  const refs=[assets.characters[0].name,assets.scenes[0].name];
+  const assets=derivePlayletAssets(sourceText,llmData?llmData.assets:null,opts.style||'');
+  const refs=[assets.characters[0]?.name,assets.scenes[0]?.name].filter(Boolean);
   const episodes=buildPlayletEpisodes(opts.scriptText||'',opts.episodeCount||1,refs,llmData?llmData.episodes:null);
   const title=(llmData&&llmData.title)||opts.title||'未命名短剧';
   return{id:Date.now()+Math.floor(Math.random()*999),title:String(title).slice(0,40),style:opts.style||'',ratio:opts.ratio||'9:16',source:opts.source||'upload',scriptText:opts.scriptText||'',ideaText:opts.ideaText||'',outline:buildPlayletOutline(sourceText,llmData),episodes,assets,autoSync:true,step:1,unlocked:1,grad:1+Math.floor(Math.random()*8),created:fmtDateTime(new Date()),sample:false};
@@ -1154,17 +1261,54 @@ async function startPlayletCreateAI(){
 // ----- featured samples （精选项目）: data captured verbatim from the original site -----
 // Bumping PLAYLET_SEED_VERSION refreshes the built-in samples in existing browsers
 // (they live under pavo_playlet_samples); user projects in pavo_playlets are never touched.
-const PLAYLET_SEED_VERSION=2;
+const PLAYLET_SEED_VERSION=3;
 function sampleShot(name,text,refs){const sh=makeShot(0,refs);sh.name=name;sh.prompt=text;return sh}
 function sampleEpisode(n,title,acts,stats,refs){return{n,title,status:'已完成',final:false,shots:acts.map(a=>sampleShot(a[0],a[1],refs)),stats}}
-function sampleAssetList(pid,kind,names){return names.map((name,i)=>{const a={id:'ps'+pid+'-'+kind+'-'+i,name,grad:((i+(kind==='scenes'?3:kind==='props'?5:0))%8)+1,src:'',gen:1};if(kind==='characters')a.badge='日常';return a})}
+// V12: sample assets carry looks[] with real 生成提示词 （描述）. spec.prompt = verbatim prompt;
+// otherwise spec.desc / look.desc is composed through the shared templates for the project's style.
+function sampleAssetList(pid,kind,specs,style){
+  return specs.map((sp,i)=>{
+    const base=(kind==='scenes'?3:kind==='props'?5:0);
+    const looks=(sp.looks||[{name:'基础形象',desc:sp.desc||'',prompt:sp.prompt}]).map((l,li)=>{
+      let desc=l.prompt||'';
+      if(!desc){const raw=l.desc||sp.desc||'';desc=kind==='characters'?composeCharPrompt(sp.name,raw,style):kind==='scenes'?composeScenePrompt(sp.name,raw,style):composePropPrompt(sp.name,raw)}
+      return{name:l.name||'基础形象',desc,src:'',grad:((i+li+base)%8)+1};
+    });
+    const a={id:'ps'+pid+'-'+kind+'-'+i,name:sp.name,grad:looks[0].grad,src:'',gen:looks.length,looks};
+    if(kind==='characters'&&(sp.lead===true||(sp.lead!==false&&i<3)))a.lead=true;
+    return a;
+  });
+}
 function sampleProjectShell(o){o.source='sample';o.scriptText='';o.ideaText='';o.autoSync=true;o.step=1;o.unlocked=1;o.sample=true;return o}
 function sampleProject1(){
-  const chars=['林小夏','李晓雅','陈默','王小雨','男生混混','女生混混','女生混混'];
-  const scenes=['教室','学校走廊','天台','学校论坛','林小夏家'];
-  const props=['手机','电脑','书包','校服'];
+  const chars=['林小夏','林默','李晓雅','文具店姐姐','女生混混'];
+  const scenes=['云海一中教室','废弃男厕所','学校门口文具店','文具店后方基地','奶茶店','厕所'];
+  const props=['折起来的纸条','李晓雅的限量版钢笔'];
   const refs=[chars[0],scenes[0]];
-  return sampleProjectShell({id:-1,title:'裁决少女',style:'悬疑剧情',ratio:'9:16',grad:2,created:'2026-11-30 11:24',totalShots:11,
+  const STY='90年代写实电影风格';
+  const charSpecs=[
+    {name:'林小夏',prompt:'以三视图与角色设定图的形式呈现林小夏的形象。林小夏，17岁女高中生，齐肩黑色直发，侧分刘海，眉眼温柔，面部线条柔和，肤色白皙。身着云海一中校服，白衬衫搭配深蓝色百褶裙，校服合身清爽，黑色皮鞋，整体形象阳光清爽，气质柔和坚定。背景为纯白色背景（色号 #f），角色全身形象展示，面部特写、正面、侧面、背面四个视角，构图完整，比例协调，画面清晰，细节丰富。画面风格为90年代写实电影风格。'},
+    {name:'林默',looks:[
+      {name:'基础形象',prompt:'以三视图与角色设定图的形式呈现林默的形象。林默，17岁男高中生，黑色短发，眉眼清秀，面容温和，眼神中带着一丝疏离，肤色偏白。身着云海一中校服，蓝白相间运动服，运动鞋，整体形象清爽干净，气质温和内敛。背景为纯白色背景（色号 #f），角色全身形象展示，面部特写、正面、侧面、背面四个视角，构图完整，比例协调，画面清晰，细节丰富。画面风格为90年代写实电影风格。'},
+      {name:'战斗装束',prompt:'以三视图与角色设定图的形式呈现林默战斗装束的形象。林默，17岁男高中生，黑色短发，眉眼清秀，面容温和，眼神中带着一丝疏离，肤色偏白。身着白色背心、牛仔短裤和运动鞋，整体形象清爽干净，气质温和内敛。背景为纯白色背景（色号 #f），角色全身形象展示，面部特写、正面、侧面、背面四个视角，构图完整，比例协调，画面清晰，细节丰富。画面风格为90年代写实电影风格。'}
+    ]},
+    {name:'李晓雅',desc:'16岁，班级公认的富家千金，表面亲切友善，内心傲慢冷漠，善于利用他人的秘密进行操控，是校园霸凌的始作俑者'},
+    {name:'文具店姐姐',desc:'二十多岁的年轻女性，学校门口文具店的店员，面容亲切温和，长发束起，身着日常休闲装，气质温暖可靠，曾在林小夏绝望时递给她一张写有神秘电话号码的纸条'},
+    {name:'女生混混',desc:'十几岁的高中女生，神情倨傲，妆容略浓，身着云海一中校服却穿得松垮随意，气质张扬，是跟在李晓雅身边的女生'}
+  ];
+  const sceneSpecs=[
+    {name:'云海一中教室',prompt:'一间90年代中国县城中学的教室，阳光明媚的下午，教室宽敞明亮，木质课桌椅整齐排列，黑板上写着板书，窗台上摆放着绿植，窗外是操场和教学楼。教室里弥漫着阳光和尘埃的气息，空气中弥漫着淡淡的粉笔灰味道。教室的墙壁是米白色的，地面是水泥地面，教室的角落里堆放着扫帚和簸箕。教室的氛围温馨而怀旧，充满了90年代的青春气息。画面风格为90年代写实电影风格，色彩温暖，细节丰富，光影柔和。'},
+    {name:'废弃男厕所',desc:'一间废弃的男厕所，墙面斑驳，瓷砖破损，水渍与灰尘遍布，光线阴暗压抑，弥漫着潮湿的气息'},
+    {name:'学校门口文具店',desc:'学校门口的一家小文具店，货架上摆满练习本、钢笔和文具，柜台后是温暖的灯光，充满90年代县城的生活气息'},
+    {name:'文具店后方基地',desc:'文具店后方的一间隐蔽小屋，被改造成神秘组织「裁决组」的秘密基地，桌上摊着收集来的证据与资料，墙上贴着照片和线索'},
+    {name:'奶茶店',desc:'一家90年代县城街边的奶茶店，店面小巧温馨，塑料桌椅与玻璃柜台，墙上贴着手写菜单'},
+    {name:'厕所',desc:'学校教学楼里的厕所，白色瓷砖墙面，洗手池与隔间整齐排列，日光灯光线偏冷'}
+  ];
+  const propSpecs=[
+    {name:'折起来的纸条',prompt:'独立道具产品摄影，纯白色背景（色号 #f），无人物、无环境。折起来的纸条，以略微偏侧的俯视角度完整呈现，主体居中，占据画面主要区域，完整轮廓与所有主要组成部分清晰可见，画面四周保留充足空间。道具整体为一张反复折叠成四分之一大小的浅米黄色便签纸，尺寸约有名片大小，包括清晰的折痕、微微起翘的纸张边缘以及手写文字区域。上面写着"学生求助电话——932258"。纸张主体采用微粗糙的道林纸制作，表面纹理自然，呈现无光泽的纸张质感；上面写有钢笔字迹。整体以米黄色为主，搭配墨蓝色钢笔手写墨迹，字迹略有洇墨现象，呈现出温润、日常的手写体质感。道具表面具有轻微的使用摩擦和折痕压印状态，具体表现为角部轻微磨损起毛、边缘有指纹压过的浅淡折痕。完整展示道具本体，不裁切，不单独展示局部组件。采用干净清晰的产品摄影方式，准确表现材质、纹理、颜色、结构、功能和细节。'},
+    {name:'李晓雅的限量版钢笔',desc:'李晓雅的限量版钢笔，笔身为深色烤漆配金色笔夹与笔尖，做工精致，带有奢华质感，是李晓雅用来向林小夏勒索的借口之物'}
+  ];
+  return sampleProjectShell({id:-1,title:'裁决少女',style:'悬疑剧情',assetStyle:STY,ratio:'9:16',grad:2,created:'2026-11-30 11:24',totalShots:11,
     outline:{genre:'校园霸凌',audience:'青少年、家长、教育工作者、年轻女性观众',styleText:'悬疑剧情、都市现实、悬疑、复仇、校园霸凌、剧情反转、成长',styleTags:['校园霸凌','悬疑剧情','都市现实'],tone:'深刻、感人、引人深思',narration:'无',subtitles:'无',theme:'校园霸凌、复仇、成长',perspective:'以暴制暴、逆袭成长',setting:'现代都市高中',
     summary:'高一开学初，性格内向、自卑敏感的女孩林小夏渴望融入集体，因而在班级公认的富家千金李晓雅主动示好时毫无防备，对其推心置腹，倾诉了自己的家庭变故与暗恋秘密。不料李晓雅表面亲切，内心却极为傲慢冷漠，不仅将林小夏的秘密当作谈资公之于众，还伙同他人对其进行长期的言语羞辱、使唤与孤立，甚至以钢笔事件为借口进一步勒索。林小夏在孤立无援中几近崩溃，却在文具店姐姐的帮助下意外得到一张写有神秘电话号码的纸条。绝望之际，她拨通了电话，由此联系上隐藏在校园中的神秘组织“裁决组”。随后，林默以转学生的身份悄然潜入云海一中，他表面笨拙懦弱，实则冷静敏锐，通过装傻充愣暗中观察、收集证据，并在关键时刻出手，揭露李晓雅等人的霸凌行径与虚伪面目。在“裁决组”的协助下，林小夏逐渐从受害者蜕变为勇敢的反抗者，亲手揭开霸凌者的真面目并让他们付出代价。然而，事件背后却牵扯出一年前坠楼学姐的悬案，暗示着更大的阴谋与秘密。林小夏与林默的反抗，注定将揭开校园深处更多不为人知的真相，而属于他们的正义的较量才刚刚开始。',
     worldview:'1. 裁决少女：本剧以现代都市高中为背景，聚焦校园霸凌与复仇的现实问题，通过林小夏的成长与逆袭，探讨人性善恶与正义的界限。\n2. 校园霸凌的隐蔽性：剧中李晓雅等人的霸凌行为以"开玩笑"为名，隐蔽而持续，揭示了校园霸凌的复杂性和隐蔽性。\n3. 以暴制暴的反思：林小夏的复仇之路充满争议，剧集通过她的经历反思以暴制暴的合理性，引发观众对正义与复仇的思考。',
@@ -1185,13 +1329,33 @@ function sampleProject1(){
         ['第五幕：新的开始','林小夏（微笑，望着天空）："复仇结束了，但我的成长才刚刚开始。"（镜头定格在林小夏坚定的笑容上）']
       ],{chars:5,scenes:5,shots:11,secs:53},refs)
     ],
-    assets:{characters:sampleAssetList(-1,'characters',chars),scenes:sampleAssetList(-1,'scenes',scenes),props:sampleAssetList(-1,'props',props)}});
+    assets:{characters:sampleAssetList(-1,'characters',charSpecs,STY),scenes:sampleAssetList(-1,'scenes',sceneSpecs,STY),props:sampleAssetList(-1,'props',propSpecs,STY)}});
 }
 function sampleProject2(){
   const chars=['林小萌','苏晴','陈晓','王丽','张老师'];
   const scenes=['大学宿舍','大学食堂','大学图书馆','大学校园','联谊会现场'];
   const props=['行李箱','手机','书本','联谊会装饰'];
   const refs=[chars[0],scenes[0]];
+  const charSpecs=[
+    {name:'林小萌',desc:'18岁，大一新生，性格单纯善良，初入大学对一切充满期待。遭遇苏晴的"绿茶"行为后，她逐渐学会辨别真假，最终成长为自信独立的女生'},
+    {name:'苏晴',desc:'18岁，林小萌的舍友，表面温柔体贴、善解人意，实则心机深沉，善于利用他人的善良进行操控，是宿舍矛盾的制造者'},
+    {name:'陈晓',desc:'18岁，林小萌的好友，性格直爽，敢爱敢恨，在林小萌最困难的时候给予她支持和帮助，是她成长路上的重要伙伴'},
+    {name:'王丽',desc:'18岁，林小萌的另一位舍友，性格温和，起初被苏晴蒙蔽，后来在真相揭露后选择支持林小萌'},
+    {name:'张老师',desc:'大学老师，气质温和稳重，治学严谨，是学生们信赖的师长'}
+  ];
+  const sceneSpecs=[
+    {name:'大学宿舍',desc:'现代都市大学的女生宿舍，温馨整洁，四张床铺与书桌整齐排列，窗边洒进明亮的阳光'},
+    {name:'大学食堂',desc:'大学食堂大厅，窗口林立，桌椅整齐，学生们来来往往，烟火气十足'},
+    {name:'大学图书馆',desc:'大学图书馆阅览室，高大的书架与长桌，学生们安静地翻看资料，阳光透过窗户洒在书页上'},
+    {name:'大学校园',desc:'现代都市大学的校园，林荫道与教学楼相映，学生们三三两两走过，青春气息浓厚'},
+    {name:'联谊会现场',desc:'宿舍联谊会现场，气球与彩带装饰，桌上摆着零食饮料，氛围热闹温馨'}
+  ];
+  const propSpecs=[
+    {name:'行李箱',desc:'一只常见的拉杆行李箱，箱面带有旅途的轻微磨损，是林小萌初入大学时拖进宿舍的那只'},
+    {name:'手机',desc:'一部日常使用的智能手机，屏幕亮着聊天界面，是舍友们散布谣言与收集证据的关键工具'},
+    {name:'书本',desc:'几本大学课本与笔记本，整齐地摆在书桌上，书页间夹着书签'},
+    {name:'联谊会装饰',desc:'联谊会用的气球、彩带与横幅，色彩明快，烘托热闹的现场气氛'}
+  ];
   return sampleProjectShell({id:-2,title:'绿茶舍友的现形记',style:'校园写实',ratio:'9:16',grad:4,created:'2026-11-29 17:30',
     outline:{genre:'校园生活 / 青春励志 / 悬疑反转',audience:'15-25岁在校学生、年轻白领、喜欢校园题材和反转剧情的观众',styleText:'温馨励志、校园、悬疑、成长',tone:'温馨、励志、悬疑',narration:'无',subtitles:'无',theme:'宿舍关系、校园霸凌、成长',perspective:'女性成长、宿舍生活、反绿茶',setting:'现代都市大学',
     summary:'大一新生林小萌怀揣梦想进入大学，却遭遇了表面温柔体贴、实则心机深沉的"绿茶"舍友苏晴。苏晴表面上对林小萌关怀备至，实则暗中挑拨离间，散布谣言，让林小萌在宿舍中逐渐被孤立。林小萌在好友陈晓的帮助下，逐渐看清苏晴的真面目，并收集证据，最终在宿舍联谊会上当众揭露苏晴的虚伪，赢得了室友们的理解与支持，完成了从自卑到自信的蜕变。',
@@ -1216,13 +1380,37 @@ function sampleProject2(){
         ['第一幕：当众揭露','△ 画面：联谊会上，林小萌站起来，拿出证据，苏晴的脸色瞬间变得苍白。△ 台词：林小萌（坚定）："苏晴，你的真面目大家都看清楚了！"△ 台词：苏晴（慌乱）："你……你在说什么？我听不懂。"△ 台词：王丽（恍然大悟）："原来一直都是你在挑拨离间！"△ 画面：室友们纷纷向林小萌道歉，大家重新和好，宿舍里充满了欢声笑语。']
       ],{chars:4,scenes:5,shots:9,secs:49},refs)
     ],
-    assets:{characters:sampleAssetList(-2,'characters',chars),scenes:sampleAssetList(-2,'scenes',scenes),props:sampleAssetList(-2,'props',props)}});
+    assets:{characters:sampleAssetList(-2,'characters',charSpecs,'校园写实'),scenes:sampleAssetList(-2,'scenes',sceneSpecs,'校园写实'),props:sampleAssetList(-2,'props',propSpecs,'校园写实')}});
 }
 function sampleProject3(){
   const chars=['林小满','刘账房','赵衙役','桂婶','张婶','楼掌柜'];
   const scenes=['林家面馆','面馆后院','县城街道','老面庄','县城客栈','美食节现场'];
   const props=['阳春面','葱油面','油泼面','面条','调料','请帖'];
   const refs=[chars[0],scenes[0]];
+  const charSpecs=[
+    {name:'林小满',desc:'22岁，现代百万粉面食博主，意外穿越到古代，成为林家面馆的少东家。性格乐观开朗，厨艺精湛，凭借现代面食知识在古代闯出一片天'},
+    {name:'刘账房',desc:'50岁，林家面馆的老账房，性格严谨，忠心耿耿，是林小满创业路上的得力助手'},
+    {name:'赵衙役',desc:'县城衙役，公差打扮，性格爽直，是面馆的常客'},
+    {name:'桂婶',desc:'40岁，邻居，性格泼辣，喜欢说闲话，是林小满创业路上的小麻烦'},
+    {name:'张婶',desc:'45岁，邻居，性格温和，喜欢美食，是林小满的忠实顾客'},
+    {name:'楼掌柜',desc:'35岁，县城客栈老板，性格精明，是林小满的商业合作伙伴'}
+  ];
+  const sceneSpecs=[
+    {name:'林家面馆',desc:'架空古代南方县城里的一家小面馆，木质桌椅与灶台，热气腾腾，市井烟火气十足'},
+    {name:'面馆后院',desc:'面馆后院，堆放着食材与柴火，墙角有水井，是林小满穿越醒来的地方'},
+    {name:'县城街道',desc:'古代南方县城的街道，青石板路，两旁店铺林立，行人往来热闹'},
+    {name:'老面庄',desc:'竞争对手老面庄的店面，装修气派，老字号招牌高悬'},
+    {name:'县城客栈',desc:'县城客栈大堂，桌椅整齐，掌柜柜台后迎来送往'},
+    {name:'美食节现场',desc:'县城美食节现场，摊位林立，人山人海，各家小吃香气四溢'}
+  ];
+  const propSpecs=[
+    {name:'阳春面',desc:'一碗骨汤阳春面，汤清面细，葱花点缀，热气腾腾，是林小满征服首位顾客的招牌'},
+    {name:'葱油面',desc:'一碗葱油面，葱香浓郁，面条筋道，是林小满稳住口碑的拿手好面'},
+    {name:'油泼面',desc:'一碗油泼面，香辣筋道，红油透亮，是意外爆火的新品'},
+    {name:'面条',desc:'手工拉制的面条，粗细均匀，筋道爽滑'},
+    {name:'调料',desc:'面馆灶台上的各色调料罐，油盐酱醋一应俱全'},
+    {name:'请帖',desc:'一张县城美食节的请帖，纸面烫金，字迹工整'}
+  ];
   return sampleProjectShell({id:-3,title:'小满面馆 - 5集短剧.docx',style:'古装美食',ratio:'9:16',grad:6,created:'2026-11-28 10:58',
     outline:{genre:'古装穿越 + 美食爽文 + 市井创业',audience:'女频 / 短剧泛受众 / 美食爱好者',styleText:'温馨治愈、古装、美食、励志、创业',tone:'温馨、励志、轻松',narration:'无',subtitles:'无',theme:'美食、创业、成长',perspective:'女性创业、市井生活、美食治愈',setting:'架空古代南方县城',
     summary:'现代百万粉面食博主林小满意外穿越到架空古代南方县城，成了父母欠债、濒临倒闭的林家面馆少东家，开局即面临二两银子的债务危机。林小满凭借专业面食手艺，先以一碗骨汤阳春面征服首位顾客赵绅；面对竞争对手老面庄钱坤的当众踢馆刁难，她以精湛的葱油面稳住口碑；在遭遇左邻右舍碎嘴供应的恶意打压时，她顺势推出香辣筋道的油泼面意外爆火。五集内，林小满从濒临倒闭的小面馆起步，凭借手艺与智慧逐步打响名声，开启一段从危机四伏到渐入佳境的美食创业之旅。',
@@ -1250,7 +1438,7 @@ function sampleProject3(){
         ['第二幕：与钱坤的对决','△ 画面：林小满和钱坤的摊位相邻，两人同时开始制作面食。△ 台词：钱坤（挑衅）："小丫头，今天就让你见识见识什么叫真正的面食！"△ 台词：林小满（镇定）："那就比比看吧！"△ 画面：林小满的面食赢得了评委和顾客的一致好评，钱坤灰溜溜地离开。']
       ],{chars:3,scenes:6,shots:10,secs:55},refs)
     ],
-    assets:{characters:sampleAssetList(-3,'characters',chars),scenes:sampleAssetList(-3,'scenes',scenes),props:sampleAssetList(-3,'props',props)}});
+    assets:{characters:sampleAssetList(-3,'characters',charSpecs,'古装美食'),scenes:sampleAssetList(-3,'scenes',sceneSpecs,'古装美食'),props:sampleAssetList(-3,'props',propSpecs,'古装美食')}});
 }
 function buildSamplePlaylets(){return[sampleProject1(),sampleProject2(),sampleProject3()]}
 function samplePlaylets(){
@@ -1263,12 +1451,103 @@ function samplePlaylets(){
   }
   return stored;
 }
+// ----- template project （样板项目《三顾草庐拉PG》): seeded into 我的项目 under its own storage key -----
+const TPL_PLAYLET_ID=1900000000001;
+const TPL_SEED_VERSION=1;
+function tplAsset(kind,name,prompt,lead,extraLooks){
+  const looks=[{name:'基础形象',desc:prompt,src:'',grad:1+Math.floor(Math.random()*8)}].concat(extraLooks||[]);
+  const a={id:'tpl-'+kind+'-'+name,name,grad:looks[0].grad,src:'',gen:looks.length,looks};
+  if(lead)a.lead=true;
+  return a;
+}
+function tplSeg(name,duration,prompt){return{name,duration,prompt,status:'未生成',kf:'未生成',video:'未生成',src:'',videoUrl:'',log:[],kfHist:[],videoHist:[]}}
+function tplShot(title,refs,segs){return{name:title,prompt:segs.map(s=>s.prompt).join(' '),refs:refs.slice(),segments:segs}}
+function buildTemplatePlaylet(){
+  const STY='三国真人古风';
+  const R=(n,l)=>n+' - '+(l||'基础形象');
+  const chars=[
+    tplAsset('characters','刘备','30岁男性，汉室宗亲后裔的长者气质，身高约175cm，体型匀称，眉清目秀，留有胡须，面容和善。穿着深绿色绣有暗纹的传统汉服长袍，质地厚重，衣摆拖地，头戴黑色软帽，脚穿布鞋。神态温和而坚定，眼神中透着仁义与智慧。手持一把羽扇，细节清晰，羽毛纹理可见。背景为纯白色背景(#f)，无阴影，比例9:16',true),
+    tplAsset('characters','关羽',composeCharPrompt('关羽','30岁左右男性，义气忠诚，红脸长髯，面容威严，身高约185cm，体格魁梧。穿着绿色战袍配铠甲，头戴绿色纶巾，手持青龙偃月刀。神态凛然，目光如炬，江湖气十足',STY),true),
+    tplAsset('characters','张飞',composeCharPrompt('张飞','30岁左右男性，性情急躁，豹头环眼，燕颔虎须，嗓门洪亮，身高约180cm，体格壮硕。穿着黑色劲装配布甲，手持丈八蛇矛。神态直爽夸张，喜怒形于色，是全剧的笑点担当',STY),true),
+    tplAsset('characters','南宫英雄',composeCharPrompt('南宫英雄','风度翩翩的"世外高人"，白衣胜雪，面容俊朗，气质儒雅出尘。说话慢条斯理，牵一匹白马出场，对 PG 的规则了如指掌',STY),false),
+    tplAsset('characters','仆人',composeCharPrompt('仆人','草庐的看门人，面无表情，衣着朴素，身形瘦削。负责拦客、收礼、传话，说话冷淡简短，自带冷幽默气场',STY),false)
+  ];
+  const scenes=[
+    tplAsset('scenes','隆中',composeScenePrompt('隆中','三国隆中，草庐坐落在青山绿水之间，茅檐低小，溪上青青草，环境清幽古朴',STY),false,[{name:'雪景',desc:composeScenePrompt('隆中','雪夜的隆中草庐，大雪纷飞，草庐与山路覆满白雪，灯火在风雪中摇曳',STY),src:'',grad:2}])
+  ];
+  const props=[
+    tplAsset('props','路虎揽胜',composePropPrompt('路虎揽胜','一辆黑色路虎揽胜越野车，车身高大方正，在雪地中格外醒目，与三国草庐形成强烈的时空反差')),
+    tplAsset('props','旧轿车',composePropPrompt('旧轿车','一辆略显破旧的轿车，车漆斑驳，是三兄弟第二次拜访时开来的座驾')),
+    tplAsset('props','摩托',composePropPrompt('摩托','一辆现代摩托车，停在草庐门前，与古风环境形成强烈的反差萌')),
+    tplAsset('props','白马',composePropPrompt('白马','一匹通体雪白的骏马，毛色光亮，神骏非凡，由南宫英雄牵着出场'))
+  ];
+  const shots=[
+    tplShot('首次拜访·摩托',[R('隆中'),R('摩托'),R('刘备'),R('关羽'),R('张飞'),R('仆人')],[
+      tplSeg('摩托列队与整理仪容',5,'隆中草庐外，@刘备 - 基础形象、@关羽 - 基础形象、@张飞 - 基础形象 三兄弟骑着 @摩托 - 基础形象 而来，停在 @隆中 - 基础形象 门前整理仪容，衣冠齐整，神情郑重。'),
+      tplSeg('关羽叩门与仆人现身',7,'@关羽 - 基础形象 上前叩响 @隆中 - 基础形象 的柴门，@仆人 - 基础形象 探出头来，面无表情地说："先生在休息。"')
+    ]),
+    tplShot('试探充值十块',[R('隆中'),R('关羽'),R('仆人'),R('刘备'),R('张飞')],[
+      tplSeg('关羽叩门',5,'@关羽 - 基础形象 再次上前叩门，姿态恭敬，@刘备 - 基础形象 与 @张飞 - 基础形象 在身后肃立等候。'),
+      tplSeg('兄弟俩附和',4,'@刘备 - 基础形象 与 @张飞 - 基础形象 在一旁小声附和，表明三兄弟此行诚意十足。'),
+      tplSeg('仆人说先生在休息',3,'@仆人 - 基础形象 冷冷回话："先生在休息。"说完便要关门。')
+    ]),
+    tplShot('拒绝凑钱离开',[R('隆中'),R('仆人'),R('张飞'),R('刘备'),R('关羽'),R('摩托')],[
+      tplSeg('张飞质疑',4,'@张飞 - 基础形象 急了，瞪眼嚷道："10块不是钱啊？！"'),
+      tplSeg('拒绝与拦踹',4,'@仆人 - 基础形象 冷冷道："先生说了，他这儿，不接小单。"@张飞 - 基础形象 抬脚想踹门，被 @关羽 - 基础形象 拦住。'),
+      tplSeg('决定离开',4,'@刘备 - 基础形象 拉住 @张飞 - 基础形象："走！哥几个——凑钱！"三兄弟骑上 @摩托 - 基础形象 离开 @隆中 - 基础形象。')
+    ]),
+    tplShot('第二次拜访·轿车',[R('隆中'),R('旧轿车'),R('刘备'),R('关羽'),R('张飞'),R('仆人')],[
+      tplSeg('旧轿车驶入停稳',6,'三兄弟开着一辆 @旧轿车 - 基础形象，抬着一箱礼品来到 @隆中 - 基础形象，轿车缓缓驶入停稳。'),
+      tplSeg('张飞表明心意',3,'@张飞 - 基础形象 拍着礼品箱："这回充一千！外加两条好烟！够排面了吧？"'),
+      tplSeg('仆关门三人愕然',3,'@仆人 - 基础形象 二话不说，收了礼品，关上门。@刘备 - 基础形象、@关羽 - 基础形象、@张飞 - 基础形象 三人愕然。')
+    ]),
+    tplShot('要求排队',[R('隆中'),R('仆人'),R('刘备'),R('关羽'),R('张飞')],[
+      tplSeg('仆人拒单',4,'@仆人 - 基础形象 隔着门拒单，示意三兄弟按规矩排队。'),
+      tplSeg('刘备质疑',3,'@刘备 - 基础形象 不解："排队？这门口就我们哥仨！"'),
+      tplSeg('提及监控',5,'@仆人 - 基础形象 指了指监控："先生说，监控里看得清清楚楚，你们上次想踹门。"@张飞 - 基础形象 默默缩回脚。')
+    ]),
+    tplShot('离去的无奈',[R('隆中'),R('刘备'),R('关羽'),R('张飞'),R('旧轿车')],[
+      tplSeg('无奈上车',3,'三兄弟无奈地坐进 @旧轿车 - 基础形象，垂头丧气。'),
+      tplSeg('发泄轮胎',2,'@张飞 - 基础形象 下车踢了一脚轮胎发泄，又悻悻上车离去。')
+    ]),
+    tplShot('第三次拜访·揽胜',[R('隆中','雪景'),R('路虎揽胜'),R('刘备'),R('关羽'),R('张飞')],[
+      tplSeg('路虎碾雪停稳',6,'雪夜，三兄弟开着 @路虎揽胜 - 基础形象 来到 @隆中 - 雪景，车轮碾过积雪稳稳停住。'),
+      tplSeg('刘备要求通报',6,'@刘备 - 基础形象 整理衣冠："进去通报，就说……隔壁郡的首富到了，充十万。"')
+    ]),
+    tplShot('南宫英雄出场',[R('隆中','雪景'),R('南宫英雄'),R('仆人'),R('白马'),R('刘备'),R('关羽'),R('张飞')],[
+      tplSeg('英雄牵马出迎',6,'门开了，@南宫英雄 - 基础形象 牵着 @白马 - 基础形象 走出 @隆中 - 雪景，白衣胜雪。'),
+      tplSeg('三人躬身行礼',6,'@刘备 - 基础形象、@关羽 - 基础形象、@张飞 - 基础形象 三兄弟躬身行礼，态度恭敬。')
+    ]),
+    tplShot('识破装腔',[R('隆中','雪景'),R('刘备'),R('关羽'),R('张飞'),R('南宫英雄')],[
+      tplSeg('识破与狂喜',5,'@南宫英雄 - 基础形象 笑道："还是你们哥仨吧。骑摩托充十块的那三个。"三兄弟先是一愣，随即狂喜。'),
+      tplSeg('小声请求',4,'@张飞 - 基础形象 小声说："先生……我们就是想拉两把PG……"'),
+      tplSeg('冲入草庐',3,'三人狂喜地冲进 @隆中 - 雪景 的草庐。')
+    ]),
+    tplShot('风雪中的道理',[R('隆中','雪景'),R('南宫英雄'),R('刘备'),R('关羽'),R('张飞')],[
+      tplSeg('揭示公平',7,'@南宫英雄 - 基础形象 站在雪地里，语气平静："进来吧。南宫集团开了十年——充十块的，充十万的，拉的都是同一台机子。公开透明，不看排面。"'),
+      tplSeg('滑倒与震撼',5,'@张飞 - 基础形象 一愣，脚下一滑摔倒在雪地里。@刘备 - 基础形象、@关羽 - 基础形象、@张飞 - 基础形象 三人面面相觑。')
+    ])
+  ];
+  const scriptText='【开场】隆中草庐外，刘备、关羽、张飞三兄弟骑着摩托车而来。关羽上前叩门，仆人探头说："先生在休息。"张飞急了："10块不是钱啊？！"仆人冷冷道："先生说了，他这儿，不接小单。"刘备拉住张飞："走！哥几个——凑钱！"\n【第二次拜访】三兄弟开着一辆旧轿车，抬着一箱礼品来到草庐。张飞拍着礼品箱："这回充一千！外加两条好烟！够排面了吧？"仆人二话不说，收了礼品，关上门。刘备不解："排队？这门口就我们哥仨！"仆人指了指监控："先生说，监控里看得清清楚楚，你们上次想踹门。"张飞默默缩回脚。\n【第三次拜访】雪夜，三兄弟开着路虎揽胜来到草庐。刘备整理衣冠："进去通报，就说……隔壁郡的首富到了，充十万。"门开了，南宫英雄牵着白马走出，白衣胜雪。三兄弟躬身行礼。南宫英雄笑道："还是你们哥仨吧。骑摩托充十块的那三个。"张飞小声说："先生……我们就是想拉两把PG……"三人狂喜地冲进草庐。\n【结尾】南宫英雄站在雪地里，语气平静："进来吧。南宫集团开了十年——充十块的，充十万的，拉的都是同一台机子。公开透明，不看排面。"张飞一愣，脚下一滑摔倒在雪地里。三人面面相觑。';
+  return{id:TPL_PLAYLET_ID,seedTpl:true,title:'三顾草庐拉PG',style:STY,ratio:'9:16',source:'sample',scriptText,ideaText:'',
+    outline:{genre:'穿越古装喜剧短剧',audience:'短视频用户，偏爱幽默、反差萌、三国梗、微剧情',
+      summary:'刘备、关羽、张飞三兄弟穿越到三国隆中，骑着摩托车去找诸葛亮拉 PG，一次次被仆人拒绝，最终明白"充多少都拉同一台机子"的公平道理。',
+      worldview:'本剧以三国隆中为背景，融入现代元素（如摩托车、轿车、路虎揽胜、PG 电子），通过时空错位制造笑点，整体基调轻松诙谐。故事主线为"三顾茅庐"——三兄弟三次拜访诸葛亮，每次都被仆人以"充值金额不够""要排队"等理由拒绝，最终在第三次拜访时得见"诸葛亮"南宫英雄，领悟"公平"的道理。',
+      coreChars:'刘备（主角）：沉稳仁厚，带头大哥。虽处窘境仍坚持体面，讲究"排面"，在兄弟面前强装镇定，是三兄弟的"门面担当"。\n关羽（主角）：义气忠诚，红脸长髯，行动力极强，负责敲门、探路，是三兄弟中最有"江湖气"的一个。\n张飞（主角）：性情急躁，嗓门大，动不动就想动手，对"充十块被瞧不起"反应最激烈，是全剧的笑点担当。\n南宫英雄（诸葛亮的扮演者）：风度翩翩的"世外高人"，白衣胜雪，牵白马出场，说话慢条斯理，实则对 PG 的规则了如指掌。\n仆人：草庐的看门人，面无表情，负责拦客、收礼、传话，是三兄弟每次被拒的"执行者"，冷幽默担当。'},
+    episodes:[{n:1,title:'三顾草庐拉PG',status:'已完成',final:false,shots}],
+    assets:{characters:chars,scenes:scenes,props:props},autoSync:true,step:1,unlocked:3,grad:3,created:fmtDateTime(new Date()),sample:false};
+}
+function templatePlaylet(){
+  if(LS.get('pavo_playlet_tpl_version',0)!==TPL_SEED_VERSION){const p=buildTemplatePlaylet();LS.set('pavo_playlet_template',p);LS.set('pavo_playlet_tpl_version',TPL_SEED_VERSION);return p}
+  return LS.get('pavo_playlet_template',null)||buildTemplatePlaylet();
+}
 function currentPlaylet(){
   const id=state.playletId;if(id===null||id===undefined)return null;
   if(typeof id==='number'&&id<0){if(!state.playletSampleObj||state.playletSampleObj.id!==id)state.playletSampleObj=samplePlaylets().find(p=>p.id===id)||null;return state.playletSampleObj}
+  if(id===TPL_PLAYLET_ID)return templatePlaylet();
   return playlets().find(p=>p.id===id)||null;
 }
-function persistPlaylet(p){if(!p||p.sample)return;const l=playlets();const i=l.findIndex(x=>x.id===p.id);if(i>=0)l[i]=p;else l.unshift(p);savePlaylets(l)}
+function persistPlaylet(p){if(!p)return;if(p.seedTpl){LS.set('pavo_playlet_template',p);return}if(p.sample)return;const l=playlets();const i=l.findIndex(x=>x.id===p.id);if(i>=0)l[i]=p;else l.unshift(p);savePlaylets(l)}
 function setPlayletListTab(t){state.playletListTab=t;const b1=$('#pl-list-tab-mine'),b2=$('#pl-list-tab-featured');if(b1)b1.classList.toggle('active',t==='mine');if(b2)b2.classList.toggle('active',t==='featured');renderPlayletGrid()}
 function renderPlaylet(){
   clearPlayletNote();
@@ -1279,24 +1558,24 @@ function renderPlaylet(){
   renderPlayletGrid();renderPlayletManageBar();
 }
 function playletCardHtml(p){
-  const manage=state.playletManage&&state.playletListTab==='mine';
+  const manage=state.playletManage&&state.playletListTab==='mine'&&!p.seedTpl;
   const checked=state.playletChecked.includes(p.id);
-  return `<div class="card"><div class="cover g${p.grad||1} pl-epcard" style="height:130px;position:relative" onclick="playletCardClick(${p.id})">${p.sample?'<span class="badge" style="position:absolute;top:8px;left:8px;background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D">示例</span>':''}${manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''}</div>
-  <div class="body"><div class="row between"><b>${esc(p.title)}</b>${p.sample?'':`<span class="row" style="gap:2px"><button title="重命名" onclick="openRenamePlaylet(${p.id})">✎</button><span style="position:relative"><button onclick="event.stopPropagation();this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button onclick="openRenamePlaylet(${p.id})">重命名</button><button style="color:#F26D6D" onclick="deletePlaylet(${p.id})">删除</button></span></span></span>`}</div>
+  return `<div class="card"><div class="cover g${p.grad||1} pl-epcard" style="height:130px;position:relative" onclick="playletCardClick(${p.id})">${p.sample?'<span class="badge" style="position:absolute;top:8px;left:8px;background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D">示例</span>':p.seedTpl?'<span class="badge" style="position:absolute;top:8px;left:8px;background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D">样板</span>':''}${manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''}</div>
+  <div class="body"><div class="row between"><b>${esc(p.title)}</b>${(p.sample||p.seedTpl)?'':`<span class="row" style="gap:2px"><button title="重命名" onclick="openRenamePlaylet(${p.id})">✎</button><span style="position:relative"><button onclick="event.stopPropagation();this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button onclick="openRenamePlaylet(${p.id})">重命名</button><button style="color:#F26D6D" onclick="deletePlaylet(${p.id})">删除</button></span></span></span>`}</div>
   <div class="muted">${(p.episodes||[]).length}集 · ${esc(p.created||'')}</div></div></div>`;
 }
 function renderPlayletGrid(){
   const el=$('#pl-project-grid');if(!el)return;
   const fh=$('#pl-featured-head');if(fh)fh.style.display=state.playletListTab==='featured'?'':'none';
   if(state.playletListTab==='featured'){el.innerHTML=samplePlaylets().map(playletCardHtml).join('');return}
-  const list=playlets();
+  const list=[templatePlaylet(),...playlets()];
   el.innerHTML=list.length?list.map(playletCardHtml).join(''):'<p class="muted">暂无短剧项目。在上方上传剧本或输入创意，创建你的第一部短剧。</p>';
 }
 function playletCardClick(id){
   if(state.playletManage&&state.playletListTab==='mine'){togglePlayletCheck(id,!state.playletChecked.includes(id));return}
   openPlayletProject(id);
 }
-function openPlayletProject(id){state.playletEpisode=null;state.playletSampleObj=null;location.hash='#/playlet/review/'+id}
+function openPlayletProject(id){state.playletEpisode=null;state.playletSampleObj=null;state.playletAssetDetail=null;state.playletAssetLook=0;location.hash='#/playlet/review/'+id}
 function openRenamePlaylet(id){const p=playlets().find(x=>x.id===id);if(!p)return;openModal(`<h3>重命名项目</h3><label>项目名称</label><input id="plm-rename-name" value="${esc(p.title)}"><div class="row" style="margin-top:12px"><button class="primary" onclick="submitPlayletRename(${id})">保存</button><button onclick="closeModal()">取消</button></div>`)}
 function submitPlayletRename(id){const v=($('#plm-rename-name')?.value||'').trim();if(!v)return alert('名称不能为空');const l=playlets();const p=l.find(x=>x.id===id);if(p){p.title=v;savePlaylets(l)}closeModal();renderPlayletGrid()}
 function deletePlaylet(id){if(!confirm('删除这个短剧项目？'))return;savePlaylets(playlets().filter(p=>p.id!==id));state.playletChecked=state.playletChecked.filter(x=>x!==id);renderPlayletGrid();renderPlayletManageBar()}
@@ -1311,19 +1590,32 @@ function playletDeleteSelected(){if(!state.playletChecked.length)return;if(!conf
 function playletStepperHtml(p){
 const cur=state.playletEpisode?3:(p.step||1),unlocked=p.unlocked||1;
 const names=['1. 剧本大纲','2. 资产库','3. 分集视频'];
-return `<div class="pl-stepper">${names.map((n,i)=>{const s=i+1;const cls=s===cur?'active':(s<=unlocked?'done':'locked');return `<div class="pl-step ${cls}" onclick="playletGoStep(${s})">${n}${s>unlocked?' 🔒':''}</div>`}).join('')}</div>`;
+return `<div class="pl-stepper">${names.map((n,i)=>{const s=i+1;const cls=s===cur?'active':(s<=unlocked?'done':'locked');return `<div class="pl-step ${cls}" onclick="playletGoStep(${s})">${n}${s>unlocked?' 🔒':''}</div>`}).join('')}<span class="pl-step-meta">视频风格：${esc(p.style||'未选择')}　视频比例：${esc(p.ratio||'9:16')}</span></div>
+<div class="row" style="margin:10px 0;gap:8px"><button ${(cur<=1&&!state.playletEpisode&&!state.playletAssetDetail)?'disabled':''} onclick="playletPrevStep()">上一步</button><button class="primary" ${cur>=3?'disabled':''} onclick="playletNextStep()">下一步</button></div>`;
 }
 function playletGoStep(n){
 const p=currentPlaylet();if(!p)return;
 if(n>(p.unlocked||1))return;
 p.step=n;persistPlaylet(p);
-if(state.playletEpisode){state.playletEpisode=null;location.hash='#/playlet/review/'+p.id;return}
+const wasDetail=!!state.playletAssetDetail||!!state.playletEpisode;
+state.playletAssetDetail=null;state.playletEpisode=null;
+if(wasDetail){location.hash='#/playlet/review/'+p.id;return}
 renderPlayletReview();
 }
 function playletNextStep(){
 const p=currentPlaylet();if(!p)return;
 const cur=p.step||1;if(cur>=3)return;
-p.step=cur+1;p.unlocked=Math.max(p.unlocked||1,cur+1);persistPlaylet(p);renderPlayletReview();
+const wasDetail=!!state.playletAssetDetail;state.playletAssetDetail=null;
+p.step=cur+1;p.unlocked=Math.max(p.unlocked||1,cur+1);persistPlaylet(p);
+if(wasDetail){location.hash='#/playlet/review/'+p.id;return}
+renderPlayletReview();
+}
+function playletPrevStep(){
+const p=currentPlaylet();if(!p)return;
+if(state.playletEpisode){playletGoStep(3);return}
+if(state.playletAssetDetail){backToAssetLibrary();return}
+const cur=p.step||1;if(cur<=1)return;
+p.step=cur-1;persistPlaylet(p);renderPlayletReview();
 }
 function playletPrevToAssets(){
 const p=currentPlaylet();if(!p)return;
@@ -1335,6 +1627,7 @@ const el=$('#pl-review-content');if(!el)return;
 const p=currentPlaylet();
 if(!p){el.innerHTML=`<button onclick="go('playlet')">← 返回短剧</button><p class="muted" style="margin-top:14px">项目不存在或已删除。</p>`;return}
 if(state.playletEpisode){el.innerHTML=playletStepperHtml(p)+playletEpisodeHtml(p,state.playletEpisode);return}
+if(state.playletAssetDetail){normalizePlayletAssets(p);el.innerHTML=playletStepperHtml(p)+playletAssetDetailHtml(p);return}
 const step=p.step||1;
 el.innerHTML=playletStepperHtml(p)+(step===1?playletStep1Html(p):step===2?playletStep2Html(p):playletStep3Html(p));
 }
@@ -1346,10 +1639,9 @@ const eps=p.episodes||[];
 const rows=eps.map((ep,i)=>`<div class="panel" style="margin:8px 0"><div class="row between"><b>第${ep.n}集 ${esc(ep.title)}</b><span class="badge tag-ok">已完成</span></div>${state.playletExpanded?`<div class="row" style="margin-top:8px">${(ep.shots||[]).map((sh,si)=>`<span class="panel" style="margin:0;padding:10px"><b>分镜${si+1}：${esc(sh.name)}</b><div class="muted">${esc((sh.prompt||'').slice(0,36))}…</div><button style="margin-top:6px" onclick="openShotModal(${i},${si})">查看</button></span>`).join('')}</div>`:''}</div>`).join('');
 return `<button onclick="go('playlet')">← 返回短剧</button>
 <h2 style="margin:12px 0 4px">${esc(p.title)}</h2>
-<p class="muted">视频风格：${esc(p.style||'未选择')} / 视频比例：${esc(p.ratio||'9:16')}</p>
 ${p.totalShots?`<p class="muted">共${eps.length}集，共${p.totalShots}个镜头</p>`:''}
-<div class="panel"><h3>简介</h3><p>剧集名：${esc(p.title)}</p><p>剧集：${eps.length} 集</p><p>故事类型：${esc(o.genre||'')}</p><p>目标受众：${esc(o.audience||'')}</p>${o.styleText?`<p>风格：${esc(o.styleText)}</p>`:''}${o.styleTags&&o.styleTags.length?`<p>风格标签：${o.styleTags.map(t=>`<span class="badge">${esc(t)}</span>`).join(' ')}</p>`:''}${o.tone?`<p>语气：${esc(o.tone)}</p>`:''}${o.narration?`<p>旁白：${esc(o.narration)}</p>`:''}${o.subtitles?`<p>字幕：${esc(o.subtitles)}</p>`:''}${o.theme?`<p>主题：${esc(o.theme)}</p>`:''}${o.perspective?`<p>创作视角：${esc(o.perspective)}</p>`:''}${o.setting?`<p>背景设定：${esc(o.setting)}</p>`:''}<p>剧情概要：${esc(o.summary||'')}</p>${o.worldview?`<p style="white-space:pre-wrap">世界观：${esc(o.worldview)}</p>`:''}${o.coreChars?`<p style="white-space:pre-wrap">核心角色：${esc(o.coreChars)}</p>`:''}</div>
-<div class="panel"><div class="row between"><h3 style="margin:0">剧本内容</h3><span class="row"><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">剧本操作 ▾</button><span class="popmenu inmenu"><button onclick="reparsePlaylet()">重新解析</button><button onclick="exportPlayletScript()">导出剧本</button></span></span><button onclick="togglePlayletEpisodes()">${state.playletExpanded?'收起分集':'展开分集'}</button></span></div>${rows||'<p class="muted">暂无分集</p>'}</div>
+<div class="panel"><h3>简介</h3><p>剧集名：${esc(p.title)}</p><p>剧集：${eps.length} 集</p><p>故事类型：${esc(o.genre||'')}</p><p>目标受众：${esc(o.audience||'')}</p>${o.styleText?`<p>风格：${esc(o.styleText)}</p>`:''}${o.styleTags&&o.styleTags.length?`<p>风格标签：${o.styleTags.map(t=>`<span class="badge">${esc(t)}</span>`).join(' ')}</p>`:''}${o.tone?`<p>语气：${esc(o.tone)}</p>`:''}${o.narration?`<p>旁白：${esc(o.narration)}</p>`:''}${o.subtitles?`<p>字幕：${esc(o.subtitles)}</p>`:''}${o.theme?`<p>主题：${esc(o.theme)}</p>`:''}${o.perspective?`<p>创作视角：${esc(o.perspective)}</p>`:''}${o.setting?`<p>背景设定：${esc(o.setting)}</p>`:''}<p>剧情概要：${esc(o.summary||'')}</p>${o.worldview?`<p style="white-space:pre-wrap">世界观设定：${esc(o.worldview)}</p>`:''}${o.coreChars?`<p style="white-space:pre-wrap">角色设定：${esc(o.coreChars)}</p>`:''}</div>
+<div class="panel"><div class="row between"><h3 style="margin:0">剧本内容</h3><span class="row"><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">剧本操作 ▾</button><span class="popmenu inmenu"><button onclick="exportPlayletScript()">下载剧本</button></span></span><button onclick="togglePlayletEpisodes()">${state.playletExpanded?'收起分集':'展开分集'}</button></span></div>${rows||'<p class="muted">暂无分集</p>'}</div>
 <div class="pl-bottombar"><span>剧本整理完成，可开始生成资产</span><button class="primary" onclick="playletNextStep()">下一步</button></div>`;
 }
 function openShotModal(ei,si){
@@ -1361,7 +1653,7 @@ const p=currentPlaylet();if(!p)return;hideMenus();
 const text=p.scriptText||p.ideaText||p.title;
 const llmData=await parsePlayletWithLLM(text);
 p.outline=buildPlayletOutline(text,llmData);
-if(llmData&&Array.isArray(llmData.episodes)&&llmData.episodes.length){const refs=[p.assets.characters[0]?.name||'主角',p.assets.scenes[0]?.name||'场景一'];p.episodes=buildPlayletEpisodes('',0,refs,llmData.episodes)}
+if(llmData&&Array.isArray(llmData.episodes)&&llmData.episodes.length){const refs=[p.assets.characters[0]?.name,p.assets.scenes[0]?.name].filter(Boolean);p.episodes=buildPlayletEpisodes('',0,refs,llmData.episodes)}
 persistPlaylet(p);renderPlayletReview();alert('剧本已重新解析（'+(llmData?'真实 API':'本地演示')+'）。');
 }
 function exportPlayletScript(){
@@ -1380,21 +1672,28 @@ function setPlayletAssetTab(kind){state.playletAssetTab=kind;renderPlayletReview
 function setPlayletAutoSync(on){const p=currentPlaylet();if(!p)return;p.autoSync=!!on;persistPlaylet(p)}
 function syncPlayletAssets(){
 const p=currentPlaylet();if(!p)return;
-const d=derivePlayletAssets();let added=0;
-ASSET_KINDS.forEach(kind=>{const key=ASSET_KIND_KEY[kind];p.assets[key]=p.assets[key]||[];if(!p.assets[key].length){p.assets[key]=d[key];added+=d[key].length}});
+const d=derivePlayletAssets(p.scriptText||p.ideaText||'',null,assetStyleOf(p));let added=0;
+ASSET_KINDS.forEach(kind=>{const key=ASSET_KIND_KEY[kind];p.assets[key]=p.assets[key]||[];(d[key]||[]).forEach(na=>{if(!p.assets[key].some(a=>a.name===na.name)){p.assets[key].push(na);added++}})});
 persistPlaylet(p);renderPlayletReview();
-alert(added?('已同步资产：补齐 '+added+' 个资产（本地演示）。'):('资产已是最新，无需同步（本地演示）。'));
+alert(added?('已同步资产：按剧本重新提取，新增 '+added+' 个资产（已有资产与图片保留）。'):('资产已是最新，无需同步。'));
+}
+function exportAllAssets(){
+const p=currentPlaylet();if(!p)return;hideMenus();
+const data={project:p.title,style:p.style||'',ratio:p.ratio||'',exportedAt:new Date().toISOString(),assets:{}};
+ASSET_KINDS.forEach(kind=>{const key=ASSET_KIND_KEY[kind];data.assets[key]=(p.assets[key]||[]).map(a=>({name:a.name,lead:!!a.lead,looks:assetLooks(a).map(l=>({name:l.name,desc:l.desc,src:l.src}))}))});
+const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=p.title+'-全部资产.json';a.click();URL.revokeObjectURL(a.href);
 }
 function playletStep2Html(p){
+normalizePlayletAssets(p);
 const kind=state.playletAssetTab,key=ASSET_KIND_KEY[kind];
 const list=playletAssetsOf(p,kind);
-const cards=list.map(a=>`<div class="card">${a.src?`<img class="zoomable" src="${a.src}" style="width:100%;height:130px;object-fit:cover" onclick="openImagePreview(this.src)">`:`<div class="cover g${a.grad||1}" style="height:130px"></div>`}<div class="body"><div class="row between"><b>${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#F26D6D" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.badge?`<span class="badge" style="background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D">${esc(a.badge)}</span>`:''}<div class="muted">已添加形象 ${a.gen||1}/1 · 基础形象</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}<button style="margin-top:8px" onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button></div></div>`).join('');
+const cards=list.map((a,ai)=>{const looks=assetLooks(a);const mainSrc=assetMainSrc(a);return `<div class="card">${mainSrc?`<img class="zoomable" src="${mainSrc}" style="width:100%;height:130px;object-fit:cover" onclick="openImagePreview(this.src)">`:`<div class="cover g${a.grad||1}" style="height:130px;cursor:pointer" onclick="goAssetDetail('${key}',${ai})"></div>`}<div class="body"><div class="row between"><b style="cursor:pointer" onclick="goAssetDetail('${key}',${ai})">${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#F26D6D" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.lead?`<span class="badge" style="background:linear-gradient(135deg,#F5B84C,#F26D6D);color:#0C0F1D">主角</span>`:''}<div class="muted">已添加形象 ${looks.length}/${looks.length} · ${looks.map(l=>esc(l.name)).join(' / ')}</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}<span class="row" style="margin-top:8px"><button onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button><button onclick="goAssetDetail('${key}',${ai})">详情</button></span></div></div>`}).join('');
 return `<button onclick="go('playlet')">← 返回短剧</button>
 <h2 style="margin:12px 0 4px">${esc(p.title)} · 资产库</h2>
-<div class="row"><button class="accent" onclick="syncPlayletAssets()">同步资产</button><label style="margin:0"><input type="checkbox" ${p.autoSync?'checked':''} style="width:auto" onchange="setPlayletAutoSync(this.checked)"> 自动同步</label></div>
+<div class="row"><button class="accent" onclick="syncPlayletAssets()">同步资产</button><label style="margin:0"><input type="checkbox" ${p.autoSync?'checked':''} style="width:auto" onchange="setPlayletAutoSync(this.checked)"> 自动同步资产</label><button onclick="exportAllAssets()">导出全部资产</button></div>
 <div class="tabs" style="justify-content:flex-start">${ASSET_KINDS.map(k=>`<button class="${kind===k?'active':''}" onclick="setPlayletAssetTab('${k}')">${k}列表</button>`).join('')}</div>
-<div class="row"><button class="primary" onclick="openAddAssetModal()">新增${kind}</button><button onclick="openAddAssetModal()">+ 添加</button>${kind==='角色'?'<span class="muted">创建空白角色或从素材库添加</span>':''}</div>
-<div class="grid" style="margin-top:12px">${cards||'<p class="muted">暂无'+kind+'，点上方按钮添加，或点「同步资产」按大纲补齐。</p>'}</div>
+<div class="row"><button class="primary" onclick="openAddAssetModal()">+ 新增${kind}</button>${kind==='角色'?'<span class="muted">创建空白角色或从素材库添加</span>':''}</div>
+<div class="grid" style="margin-top:12px">${cards||'<p class="muted">暂无'+kind+'，点上方按钮添加，或点「同步资产」按剧本提取。</p>'}</div>
 <div class="pl-bottombar"><span>本页资产将应用于整个项目</span><button class="primary" onclick="playletNextStep()">下一步</button></div>`;
 }
 function openAddAssetModal(){
@@ -1405,16 +1704,17 @@ openModal(`<h3>新增${kind}</h3><label>名称</label><input id="plm-asset-name"
 function addAssetByName(kind,name){
 const p=currentPlaylet();if(!p)return;const key=ASSET_KIND_KEY[kind];p.assets[key]=p.assets[key]||[];
 if(p.assets[key].some(a=>a.name===name)){closeModal();return}
-p.assets[key].push({id:'pa'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),name,grad:1+Math.floor(Math.random()*8),src:'',gen:1});
+p.assets[key].push(makeAssetV2(key,name,'',assetStyleOf(p),1+Math.floor(Math.random()*8)));
 persistPlaylet(p);closeModal();renderPlayletReview();
 }
 function submitAddAsset(){const v=($('#plm-asset-name')?.value||'').trim();if(!v)return alert('先填写名称');addAssetByName(state.playletAssetTab,v)}
 function deletePlayletAsset(kind,id){const p=currentPlaylet();if(!p)return;const key=ASSET_KIND_KEY[kind];p.assets[key]=(p.assets[key]||[]).filter(a=>a.id!==id);persistPlaylet(p);renderPlayletReview()}
 async function regenPlayletAsset(kind,id){
 const p=currentPlaylet();if(!p)return;const key=ASSET_KIND_KEY[kind];const a=(p.assets[key]||[]).find(x=>x.id===id);if(!a)return;
-const r=await genMedia('image',kind+'形象：'+a.name+'（'+(p.style||'短剧风格')+'）');
-if(r.real&&r.url){a.src=r.url;a.demoNote=''}
-else{a.grad=1+Math.floor(Math.random()*8);a.src='';a.demoNote='演示模式：未配置图像API，已用占位图刷新'}
+const looks=assetLooks(a);const look=looks[0];
+const r=await genMedia('image',look.desc||(kind+'形象：'+a.name+'（'+(p.style||'短剧风格')+'）'));
+if(r.real&&r.url){look.src=r.url;a.src=r.url;a.demoNote=''}
+else{a.grad=1+Math.floor(Math.random()*8);look.grad=a.grad;a.src='';a.demoNote='演示模式：未配置图像API，已用占位图刷新'}
 persistPlaylet(p);renderPlayletReview();
 }
 
@@ -1434,6 +1734,89 @@ function episodeStats(p,ep){
   const shots=(ep.shots||[]).length;
   return{chars:playletAssetsOf(p,'角色').length,scenes:playletAssetsOf(p,'场景').length,shots,secs};
 }
+// ----- asset detail view (V12, template-project layout) -----
+function goAssetDetail(key,idx){
+const p=currentPlaylet();if(!p)return;
+state.playletAssetDetail={type:key,idx};state.playletAssetLook=0;state.pladView='main';
+location.hash='#/playlet/review/'+p.id+'/asset/'+key+'/'+idx;
+}
+function backToAssetLibrary(){
+const p=currentPlaylet();state.playletAssetDetail=null;state.playletAssetLook=0;
+if(p)location.hash='#/playlet/review/'+p.id;
+}
+function currentAssetDetail(){
+const p=currentPlaylet();if(!p||!state.playletAssetDetail)return null;
+normalizePlayletAssets(p);
+const d=state.playletAssetDetail;const a=(p.assets[d.type]||[])[d.idx];if(!a)return null;
+const looks=assetLooks(a);const li=Math.max(0,Math.min(state.playletAssetLook||0,looks.length-1));
+return{p,a,d,looks,look:looks[li],li};
+}
+function selectPlayletLook(i){state.playletAssetLook=i;renderPlayletReview()}
+function setPladView(v){state.pladView=v;renderPlayletReview()}
+function addPlayletLook(){
+const c=currentAssetDetail();if(!c)return;
+const name=prompt('新形象名称','新形象');if(name===null)return;
+c.a.looks.push(makePlayletLook(name.trim()||'新形象',c.look.desc,c.a.grad||1));
+c.a.gen=c.a.looks.length;state.playletAssetLook=c.a.looks.length-1;
+persistPlaylet(c.p);renderPlayletReview();
+}
+function pladDescCount(){const t=$('#plad-desc');const c=$('#plad-desc-count');if(t&&c)c.textContent=t.value.length+'/1200'}
+function pladVoiceCount(){const t=$('#plad-voice');const c=$('#plad-voice-count');if(t&&c)c.textContent=t.value.length+'/100'}
+function savePlayletAssetDetail(){
+const c=currentAssetDetail();if(!c)return;const p=c.p,a=c.a;
+const nameEl=$('#plad-name');if(nameEl&&nameEl.value.trim())a.name=nameEl.value.trim();
+const lookNameEl=$('#plad-lookname');if(lookNameEl&&lookNameEl.value.trim())c.look.name=lookNameEl.value.trim();
+const descEl=$('#plad-desc');if(descEl)c.look.desc=descEl.value.slice(0,1200);
+const voiceEl=$('#plad-voice');if(voiceEl)a.voiceDesc=voiceEl.value.slice(0,100);
+const applyAll=$('#plad-voice-all');if(applyAll)a.voiceApplyAll=applyAll.checked;
+a.episodes=[...document.querySelectorAll('.plad-ep-check')].filter(x=>x.checked).map(x=>+x.value);
+a.gen=assetLooks(a).length;
+persistPlaylet(p);renderPlayletReview();alert('已保存（本地）。');
+}
+async function genPlayletAssetImage(){
+const c=currentAssetDetail();if(!c)return;const{p,a,look}=c;
+const descEl=$('#plad-desc');const promptText=(descEl?descEl.value:look.desc)||a.name;
+const r=await genMedia('image',promptText);
+if(r.real&&r.url){look.src=r.url;a.src=assetMainSrc(a)||r.url;a.demoNote=''}
+else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，已生成占位图'}
+persistPlaylet(p);renderPlayletReview();
+}
+function downloadPlayletAssetImage(){
+const c=currentAssetDetail();if(!c||!c.look.src)return;
+const a=document.createElement('a');a.href=c.look.src;a.download=c.a.name+'-'+c.look.name+'.png';a.target='_blank';a.click();
+}
+function togglePlayletVoiceAuto(){const c=currentAssetDetail();if(!c)return;c.a.voiceAuto=c.a.voiceAuto===false?true:false;persistPlaylet(c.p);renderPlayletReview()}
+function playletAssetDetailHtml(p){
+const c=currentAssetDetail();if(!c)return '<p class="muted">资产不存在。</p>';
+const{a,d,looks,look,li}=c;
+const isChar=d.type==='characters';
+const kindName=isChar?'角色':(d.type==='scenes'?'场景':'道具');
+const st=assetStyleOf(p);
+const eps=p.episodes||[];
+const checkedEps=a.episodes||eps.map(e=>e.n);
+const mainSrc=look.src||'';
+const view=state.pladView||'main';
+const imgBtns=src=>`<span class="plad-imgbtns"><button title="重新生成" onclick="genPlayletAssetImage()">↻</button><button title="下载" ${src?'':'disabled'} onclick="downloadPlayletAssetImage()">⬇</button></span>`;
+const mainTile=mainSrc?`<div class="plad-tile ${view==='main'?'sel':''}"><img class="zoomable" src="${mainSrc}" onclick="openImagePreview(this.src)">${imgBtns(mainSrc)}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`:`<div class="plad-tile cover g${look.grad||a.grad||1} ${view==='main'?'sel':''}">${imgBtns('')}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`;
+const quad=isChar?`<div class="plad-tile ${view==='quad'?'sel':''}"><div class="plad-quad3">${['正面','侧面','背面'].map(v=>mainSrc?`<div class="plad-cell"><img class="zoomable" src="${mainSrc}" onclick="openImagePreview(this.src)"><span>${v}</span></div>`:`<div class="plad-cell cover g${look.grad||a.grad||1}"><span>${v}</span></div>`).join('')}</div>${imgBtns(mainSrc)}<span class="plad-cap">三视图拼图</span></div>`:'';
+return `<button onclick="backToAssetLibrary()">← 返回资产库</button>
+<h2 style="margin:12px 0 4px">${esc(a.name)} · ${kindName}详情</h2>
+${a.demoNote?`<p class="muted">${esc(a.demoNote)}</p>`:''}
+<div class="plad-layout">
+<div class="plad-looks">${looks.map((l,i)=>`<button class="plad-looktab ${i===li?'active':''}" onclick="selectPlayletLook(${i})">${esc(l.name)}</button>`).join('')}<button class="plad-looktab add" title="添加形象" onclick="addPlayletLook()">+</button><span class="muted" style="font-size:12px">已添加形象 ${looks.length}/${looks.length}</span></div>
+<div class="panel plad-form">
+<label>${kindName}名称<input id="plad-name" value="${esc(a.name)}"></label>
+<label>形象名称<input id="plad-lookname" value="${esc(look.name)}"></label>
+<label>剧集</label>
+<div class="plad-eps">${eps.map(e=>`<label class="plad-ep"><input type="checkbox" class="plad-ep-check" value="${e.n}" ${checkedEps.includes(e.n)?'checked':''} style="width:auto"> 第${e.n}集 ${esc(e.title)}</label>`).join('')||'<span class="muted">暂无分集</span>'}</div>
+<label>描述<textarea id="plad-desc" rows="7" maxlength="1200" oninput="pladDescCount()">${esc(look.desc||'')}</textarea></label>
+<div class="muted" style="text-align:right"><span id="plad-desc-count">${(look.desc||'').length}/1200</span></div>
+<div class="row" style="flex-wrap:wrap"><select id="plad-model" title="选择模型"><option>Agnes Image 2.5 Flash</option></select><select id="plad-style" title="风格"><option>${esc(st)}</option></select><button class="accent" onclick="genPlayletAssetImage()">智能生成</button><button class="primary" onclick="savePlayletAssetDetail()">保存</button></div>
+${isChar?`<div class="plad-voice"><h3>角色声音</h3><div class="row"><button class="${a.voiceAuto===false?'':'accent'}" onclick="togglePlayletVoiceAuto()">AI自动适配</button><button disabled>Preview voice</button></div><label>音色描述<textarea id="plad-voice" rows="3" maxlength="100" placeholder="描述你想要的音色，例如：中年男声，沉稳有力，带有磁性" oninput="pladVoiceCount()">${esc(a.voiceDesc||'')}</textarea></label><div class="muted" style="text-align:right"><span id="plad-voice-count">${(a.voiceDesc||'').length}/100</span></div><label style="margin:0"><input type="checkbox" id="plad-voice-all" ${a.voiceApplyAll?'checked':''} style="width:auto"> 应用到所有形象</label></div>`:''}
+</div>
+<div class="plad-images"><h3 style="margin-top:0">${esc(a.name)}-${esc(look.name)}</h3>${mainTile}${quad}<div class="plad-thumbs"><button class="plad-thumb ${view==='main'?'sel':''}" onclick="setPladView('main')">主图</button>${isChar?`<button class="plad-thumb ${view==='quad'?'sel':''}" onclick="setPladView('quad')">三视图</button>`:''}</div></div>
+</div>`;
+}
 function episodeStatusText(p,ep){
   if(ep.final)return'已完成';
   const sts=(ep.shots||[]).map(shotStatus);
@@ -1450,7 +1833,7 @@ function playletStep3Html(p){
 }
 function addPlayletEpisode(){
   const p=currentPlaylet();if(!p)return;const n=(p.episodes||[]).reduce((m,e)=>Math.max(m,e.n),0)+1;
-  const refs=[p.assets.characters[0]?.name||'主角',p.assets.scenes[0]?.name||'场景一'];
+  const refs=[p.assets.characters[0]?.name,p.assets.scenes[0]?.name].filter(Boolean);
   p.episodes.push(makeEpisode(n,EP_TITLE_IDEAS[(n-1)%EP_TITLE_IDEAS.length],refs));
   persistPlaylet(p);renderPlayletReview();
 }
@@ -1459,36 +1842,53 @@ function goPlayletEpisode(n){const p=currentPlaylet();if(!p)return;state.playlet
 function currentEpisode(p){return (p.episodes||[]).find(e=>e.n===state.playletEpisode)||null}
 function episodeAllGenerated(ep){return (ep.shots||[]).length>0&&(ep.shots||[]).every(sh=>(sh.segments||[]).length>0&&(sh.segments||[]).every(segDone))}
 function selectPlayletShot(i){state.playletShot=i;renderPlayletReview()}
+function refChipLabel(r){return r.includes(' - ')?r:r+' - 基础形象'}
+function segPromptHtml(text){return esc(text).replace(/@([一-龥A-Za-z0-9·]+(?: - [一-龥A-Za-z0-9·]+)?)/g,'<span class="chip">@$1</span>')}
+function segBlockHtml(si,sg,gi){
+  const kfHist=sg.kfHist||[],videoHist=sg.videoHist||[];
+  return `<div class="pl-segblock">
+  <div class="row between"><b>${esc(sg.name)}</b><span class="badge">${sg.duration}s</span></div>
+  ${sg.prompt?`<p class="pl-segprompt">${segPromptHtml(sg.prompt)}</p>`:''}
+  <div class="pl-zone"><div class="row between"><span class="muted">(关键帧展示片段内容。可选择用作参考，或跳过生成)</span><span class="row"><button title="添加关键帧" onclick="segAddKeyframe(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'image')">生成</button><button ${sg.src?'':'disabled'} onclick="previewSegImage(${si},${gi})">Preview</button><button ${sg.src?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'image')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
+  <div class="row" style="margin-top:8px">${sg.src?`<img class="seg-thumb zoomable" src="${sg.src}" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb g${((si+gi)%8)+1}"></span>`}${kfHist.map(h=>h.src?`<img class="seg-thumb zoomable" src="${h.src}" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb g${h.grad||1}"></span>`).join('')}<span class="muted">关键帧：${esc(sg.kf||'未生成')}</span></div></div>
+  <div class="pl-zone"><div class="row between"><span class="muted">视频</span><span class="row"><button title="添加视频" onclick="segAddVideo(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'video')">生成</button><button ${sg.videoUrl?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'video')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
+  <div class="row" style="margin-top:8px">${sg.videoUrl?`<video src="${sg.videoUrl}" controls style="max-width:220px"></video>`:`<span class="player g${((si+gi)%8)+1}" style="width:120px;height:68px;font-size:20px">▶</span>`}${videoHist.map(h=>`<span class="seg-thumb g${h.grad||3}"></span>`).join('')}<span class="muted">视频：${esc(sg.video||'未生成')}</span></div></div>
+  </div>`;
+}
 function playletEpisodeHtml(p,epN){
   const ep=currentEpisode(p);
   if(!ep)return `<button onclick="go('playlet')">← 返回短剧</button><p class="muted" style="margin-top:14px">这一集不存在或已删除。<button onclick="playletGoStep(3)">回分集视频</button></p>`;
   const st=episodeStats(p,ep);const allGen=episodeAllGenerated(ep);
-  const thumbs=(ep.shots||[]).map((sh,si)=>`<button class="${state.playletShot===si?'sel':''}" onclick="selectPlayletShot(${si})">分镜${si+1} · ${esc(sh.name)}</button>`).join('');
+  const thumbs=(ep.shots||[]).map((sh,si)=>`<button class="${state.playletShot===si?'sel':''}" onclick="selectPlayletShot(${si})">分镜 ${si+1} · ${esc(sh.name)}</button>`).join('');
   const shots=(ep.shots||[]).map((sh,si)=>{
     const segs=sh.segments||[];
-    const kfN=segs.filter(s=>s.kf==='已生成').length,vidN=segs.filter(segDone).length;
-    const dur=segs.reduce((a,s)=>a+(s.duration||0),0);
-    const segRows=segs.map((sg,gi)=>`<div class="pl-seg">${sg.src?`<img class="seg-thumb zoomable" src="${sg.src}" style="object-fit:cover" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb g${((si+gi)%8)+1}"></span>`}<b>${esc(sg.name)}</b><span class="muted">${sg.duration}s · 关键帧：${esc(sg.kf||'未生成')} · 视频：${esc(sg.video||'未生成')}</span><span class="row"><button onclick="genSegmentUI(${si},${gi},'image')">关键帧 生成</button><button onclick="genSegmentUI(${si},${gi},'video')">视频 生成</button><button onclick="segHistory(${si},${gi})">历史</button></span></div>`).join('');
-    return `<div class="pl-shot ${state.playletShot===si?'sel':''}"><div class="row between"><b>分镜${si+1}：${esc(sh.name)}</b>${shotStatusTag(sh)}</div>
-    <div class="muted">分镜时长 ${dur}s / 关键帧 ${kfN}/${segs.length} / 视频 ${vidN}/${segs.length}</div>
-    <p style="margin:8px 0">分镜提示词：${esc(sh.prompt||'')} <button onclick="openShotPrompt(${si})">✎ 编辑</button></p>
-    <div class="row">${(sh.refs||[]).map(r=>`<span class="chip">@${esc(r)}</span>`).join('')}</div>
-    ${segRows}
-    <div class="row" style="margin-top:8px"><button onclick="addSegment(${si})">+ 添加片段</button><button onclick="openShotPrompt(${si})">✎ 编辑</button><button style="color:#F26D6D" onclick="deleteShot(${si})">🗑 删除</button></div></div>`;
+    const waiting=shotStatus(sh)==='未生成'?`<div class="pl-wait"><b>等待生成</b><p class="muted" style="margin:4px 0 0">建议先生成分镜图片，以获得更统一的角色形象和更流畅的故事呈现。</p></div>`:'';
+    return `<div class="pl-shot ${state.playletShot===si?'sel':''}"><div class="row between"><span class="row"><span class="pl-shot-badge">分镜 ${si+1}</span><b>${esc(sh.name)}</b></span><span class="row"><button title="编辑" onclick="openShotPrompt(${si})">✎</button><button title="删除" style="color:#F26D6D" onclick="deleteShot(${si})">🗑</button></span></div>
+    <p class="muted" style="margin:6px 0">片段时长请限制在4-15s，输入"@"可引用角色、场景</p>
+    <div class="muted">根据以下分镜生成视频</div>
+    <div class="row" style="margin:6px 0">${(sh.refs||[]).map(r=>`<span class="chip">@${esc(refChipLabel(r))}</span>`).join('')||'<span class="muted">暂无引用资产</span>'}</div>
+    <p style="margin:8px 0">${esc(sh.prompt||'')}</p>
+    ${waiting}
+    ${segs.map((sg,gi)=>segBlockHtml(si,sg,gi)).join('')}
+    <div class="row" style="margin-top:10px"><button onclick="addSegment(${si})">Add segment</button></div></div>`;
   }).join('');
   return `<div class="row"><button onclick="playletGoStep(3)">← 返回分集视频</button><h2 style="margin:0">第${ep.n}集 ${esc(ep.title)}</h2></div>
   <p class="muted">${st.chars}角色 ${st.scenes}场景 ${st.shots}镜头 ${st.secs}秒 · ${episodeStatusText(p,ep)}</p>
-  <div class="row"><button onclick="playletPrevToAssets()">上一步</button><button onclick="batchGenEpisode('image')">批量生成图片</button><button onclick="batchGenEpisode('video')">批量生成视频</button><button onclick="downloadStoryboard()">下载</button><button ${allGen?'':'disabled'} onclick="previewEpisode()">预览</button><button class="primary" ${allGen?'':'disabled'} onclick="finalizeEpisode()">生成最终视频</button></div>
-  ${allGen?'':'<p class="muted">提示：全部分段视频生成完成后，「预览」与「生成最终视频」才会启用。</p>'}
+  <div class="row"><button onclick="playletPrevToAssets()">上一步</button><button onclick="batchGenEpisode('image')">批量生成图片</button><button onclick="batchGenEpisode('video')">批量生成视频</button><button onclick="downloadStoryboard()">批量下载</button><button ${allGen?'':'disabled'} onclick="previewEpisode()">预览</button><button class="primary" ${allGen?'':'disabled'} onclick="finalizeEpisode()">生成最终视频</button></div>
+  ${allGen?'':'<p class="muted">提示：全部分镜视频生成完成后，「预览」与「生成最终视频」才会启用。</p>'}
   <div class="ep-layout"><div class="ep-thumbs">${thumbs||'<p class="muted">暂无分镜</p>'}</div><div>${shots||'<p class="muted">暂无分镜</p>'}</div></div>`;
 }
+function previewSegImage(si,gi){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(sg&&sg.src)openImagePreview(sg.src)}
+function downloadSegAsset(si,gi,kind){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(!sg)return;const url=kind==='image'?sg.src:sg.videoUrl;if(!url)return;const a=document.createElement('a');a.href=url;a.download=sg.name+(kind==='image'?'-关键帧.png':'-视频.mp4');a.target='_blank';a.click()}
+function segAddKeyframe(si,gi){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(!sg)return;sg.kfHist=sg.kfHist||[];sg.kfHist.push({src:'',grad:1+Math.floor(Math.random()*8)});sg.log.push(new Date().toLocaleTimeString()+' 手动添加关键帧参考（本地）');persistPlaylet(p);renderPlayletReview()}
+function segAddVideo(si,gi){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(!sg)return;sg.videoHist=sg.videoHist||[];sg.videoHist.push({url:'',grad:1+Math.floor(Math.random()*8)});sg.log.push(new Date().toLocaleTimeString()+' 手动添加视频参考（本地）');persistPlaylet(p);renderPlayletReview()}
 async function genSegmentCore(ep,sh,sg,kind){
   const cap=kind==='image'?'image':'video';
   sg.status='正在生成';sg.log.push(new Date().toLocaleTimeString()+' 开始生成'+(kind==='image'?'关键帧':'视频')+'（'+(isConfigured(cap)?'真实API':'演示模式')+'）');
   try{
-    const r=await genMedia(cap,(sh.prompt||'')+' '+sg.name);
-    if(kind==='image'){sg.kf='已生成';if(r.url)sg.src=r.url}
-    else{sg.video='已生成';if(r.url)sg.videoUrl=r.url;sg.status='已生成'}
+    const r=await genMedia(cap,(sg.prompt||sh.prompt||'')+' '+sg.name);
+    if(kind==='image'){sg.kf='已生成';if(r.url)sg.src=r.url;sg.kfHist=sg.kfHist||[];sg.kfHist.push({src:sg.src||'',grad:1+Math.floor(Math.random()*8)})}
+    else{sg.video='已生成';if(r.url)sg.videoUrl=r.url;sg.status='已生成';sg.videoHist=sg.videoHist||[];sg.videoHist.push({url:sg.videoUrl||'',grad:1+Math.floor(Math.random()*8)})}
     if(kind==='image'&&sg.video!=='已生成')sg.status='未生成';
     sg.log.push(new Date().toLocaleTimeString()+' '+(kind==='image'?'关键帧':'视频')+'生成完成（'+(r.real?'真实API':'演示模式')+'）');
     return true;
