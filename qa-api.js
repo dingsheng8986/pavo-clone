@@ -214,6 +214,29 @@ async function waitFor(fn, timeoutMs = 8000) {
     const cAa = pAfter.assets.characters.find(x => x.id === cA.id), cBa = pAfter.assets.characters.find(x => x.id === cB.id);
     ok(sumA && sumA.ok === 1 && sumA.fail === 1 && sumA.total === 2, 'A33 batch summary: one success + one failure, batch not aborted', JSON.stringify(sumA));
     ok((cAa.demoNote || '').includes('失败') && cBa.looks[0].src.startsWith('data:image/png'), 'A34 failed asset is labeled, successful asset stored its image');
+
+    // V15: portrait framing guard — a composed character's base-portrait request
+    // carries the framing suffix on the wire; the stored 描述 is never modified.
+    const stP = G('getState')();
+    stP.playletId = -1; stP.playletAssetDetail = { type: 'characters', idx: 2 }; stP.playletAssetLook = 0;
+    const compLook = G('currentPlaylet')().assets.characters[2].looks[0];
+    ok(!compLook.desc.includes('三视图') && compLook.desc.includes('单人正面全身站立') && compLook.desc.includes('比例9:16'), 'A35a composed seed character （李晓雅） base description is portrait-form', compLook.desc.slice(0, 60));
+    byId('plad-desc').value = compLook.desc;
+    await G('genPlayletAssetImage')();
+    let pstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(pstats.lastImageBody.prompt === compLook.desc + '，单人正面全身站立，纯白色背景，全身完整入镜不裁切', 'A35b base-portrait request for a composed character carries the framing suffix', String(pstats.lastImageBody.prompt).slice(-44));
+    ok(G('currentPlaylet')().assets.characters[2].looks[0].desc === compLook.desc && G('currentPlaylet')().assets.characters[2].looks[0].src.startsWith('data:image/png'), 'A35c stored 描述 unchanged by the guard (suffix is send-only); portrait stored');
+
+    // V15: verbatim originals (which carry 三视图 wording) are sent exactly as
+    // stored — read the pristine seed copy from storage (the live object above
+    // had its desc overwritten by the A33 failure fixture).
+    const verbDesc = G('samplePlaylets')().find(p => p.id === -1).assets.characters[0].looks[0].desc;
+    ok(verbDesc.startsWith('以三视图与角色设定图的形式呈现林小夏的形象') && verbDesc.includes('四个视角'), 'A36a verbatim 林小夏 prompt intact in seed storage (three-view wording included)');
+    stP.playletAssetDetail = { type: 'characters', idx: 0 }; stP.playletAssetLook = 0;
+    byId('plad-desc').value = verbDesc;
+    await G('genPlayletAssetImage')();
+    pstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(pstats.lastImageBody.prompt === verbDesc, 'A36b verbatim prompt is sent as-is (no framing suffix appended)', String(pstats.lastImageBody.prompt).slice(0, 40));
   } catch (e) {
     fail++; fails.push('HARNESS ' + e.message); console.error('HARNESS ERROR', e);
   } finally {

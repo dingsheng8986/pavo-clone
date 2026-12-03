@@ -179,7 +179,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
 
 // S12: V10 — featured data aligned to original site + seed versioning + image lightbox
 {
-  ok(js.includes('const PLAYLET_SEED_VERSION=3'), 'S12a playlet seed version bumped to 3');
+  ok(js.includes('const PLAYLET_SEED_VERSION=4'), 'S12a playlet seed version bumped to 4');
   ok(js.includes("LS.get('pavo_playlet_samples'") && js.includes("LS.set('pavo_playlet_samples'") && js.includes("LS.get('pavo_playlet_seed_version'") && js.includes("LS.set('pavo_playlet_seed_version'"), 'S12b featured samples stored under pavo_playlet_samples with version key');
   ok(js.includes('function buildSamplePlaylets') && js.includes('function sampleProject1') && js.includes('function sampleProject2') && js.includes('function sampleProject3'), 'S12c sample builders defined');
   // verbatim featured data spot checks (incl. quirks)
@@ -296,6 +296,17 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   const cssSrc = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
   ok(cssSrc.includes('.plad-sheet') && cssSrc.includes('.plad-sheetph') && !cssSrc.includes('.plad-quad3') && !cssSrc.includes('.plad-cell'), 'S16d sheet styles present, puzzle styles removed');
   ok(js.includes("setPladView('sheet')") && js.includes('plad-tile plad-sheet'), 'S16e detail page renders the three-view as a single wide tile');
+}
+
+// S17: V15 — character BASE descriptions are portrait-form; three-view wording lives
+// only in the verbatim originals (whitelist) and the dedicated sheet prompt
+{
+  ok(js.includes('背景为纯白色背景，无阴影，单人正面全身站立，全身完整入镜，比例9:16'), 'S17a composer template is portrait-form (plain single front portrait)');
+  ok(!js.includes("以三视图与角色设定图的形式呈现'+name") && !js.includes("呈现'+name+'的形象"), 'S17b old three-view composer template removed (concatenated composer form; verbatim full-string originals stay)');
+  ok(js.includes('function portraitPrompt') && js.includes('，单人正面全身站立，纯白色背景，全身完整入镜不裁切') && js.includes("t.includes('三视图')"), 'S17c portrait framing guard present (suffix on sent prompt only; verbatim sent as-is)');
+  ok(js.includes('portraitPrompt(promptText)') && js.includes('portraitPrompt(rawPrompt)') && js.includes('portraitPrompt((descEl'), 'S17d guard wired into detail 智能生成 / card 再次生成 / three-view portrait chain');
+  ok(js.includes('const PLAYLET_SEED_VERSION=4') && js.includes('const TPL_SEED_VERSION=2'), 'S17e seed versions bumped (samples v4, template v2)');
+  ok(js.includes('禁止三视图/多视角表述'), 'S17f LLM extraction prompt instructs portrait-form character descriptions');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

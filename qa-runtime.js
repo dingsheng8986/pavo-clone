@@ -809,7 +809,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   // ---------- R32: V10 featured data alignment (verbatim from original) ----------
   const samples = G('samplePlaylets')();
-  ok(samples.length === 3 && lsGet('pavo_playlet_seed_version', 0) === 3, 'R32a 3 featured samples + seed version 3 stored');
+  ok(samples.length === 3 && lsGet('pavo_playlet_seed_version', 0) === 4, 'R32a 3 featured samples + seed version 4 stored');
   const [sp1, sp2, sp3] = samples;
   // P1 裁决少女 (V12 detail-verified asset set)
   ok(sp1.assets.characters.length === 5 && sp1.assets.scenes.length === 6 && sp1.assets.props.length === 2, 'R32b P1 asset counts 5角色/6场景/2道具 (detail-verified)');
@@ -852,7 +852,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   localStorage.setItem('pavo_playlet_samples', JSON.stringify([{ id: -99, title: '旧版示例', episodes: [], assets: { characters: [], scenes: [], props: [] }, sample: true }]));
   localStorage.setItem('pavo_playlets', JSON.stringify([{ id: 424242, title: '我的保留项目', episodes: [], assets: { characters: [], scenes: [], props: [] } }]));
   const refreshed = G('samplePlaylets')();
-  ok(refreshed.length === 3 && refreshed[0].title === '裁决少女' && lsGet('pavo_playlet_seed_version', 0) === 3, 'R32r stale seed v1 replaced by V12 data + version bumped');
+  ok(refreshed.length === 3 && refreshed[0].title === '裁决少女' && lsGet('pavo_playlet_seed_version', 0) === 4, 'R32r stale seed v1 replaced by current data + version bumped');
   ok(lsGet('pavo_playlets', []).length === 1 && lsGet('pavo_playlets', [])[0].title === '我的保留项目', 'R32s seed refresh never touches user projects');
   localStorage.removeItem('pavo_playlets');
 
@@ -1008,7 +1008,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(d35.scenes.some(a => a.name.includes('教室')), 'R35c scene extracted from script （教室）', d35.scenes.map(a => a.name).join(','));
   ok(d35.props.some(a => a.name === '钢笔') && d35.props.some(a => a.name === '纸条'), 'R35d props matched from lexicon （钢笔/纸条）', d35.props.map(a => a.name).join(','));
   ok([...d35.characters, ...d35.scenes, ...d35.props].every(a => a.looks && a.looks[0].desc.length > 20), 'R35e every extracted asset carries a prompt （描述）');
-  ok(d35.characters[0].looks[0].desc.includes('三视图') && d35.props[0].looks[0].desc.includes('独立道具产品摄影'), 'R35f prompts use three-view / product-photo templates');
+  ok(!d35.characters[0].looks[0].desc.includes('三视图') && d35.characters[0].looks[0].desc.includes('单人正面全身站立') && d35.characters[0].looks[0].desc.includes('比例9:16') && d35.props[0].looks[0].desc.includes('独立道具产品摄影'), 'R35f character prompts are portrait-form (no three-view wording); props keep the product-photo template');
 
   // ---------- R36: V12 asset detail view (template layout) ----------
   G('openPlayletProject')(-1); G('route')();
@@ -1041,7 +1041,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   // ---------- R37: template project 《三顾草庐拉PG》 seed + structure ----------
   const tpl = G('templatePlaylet')();
-  ok(tpl && tpl.title === '三顾草庐拉PG' && tpl.style === '三国真人古风' && tpl.ratio === '9:16' && lsGet('pavo_playlet_tpl_version', 0) === 1, 'R37a template project seeded under its own key + version');
+  ok(tpl && tpl.title === '三顾草庐拉PG' && tpl.style === '三国真人古风' && tpl.ratio === '9:16' && lsGet('pavo_playlet_tpl_version', 0) === 2, 'R37a template project seeded under its own key + version');
   ok(lsGet('pavo_playlets', []).every(p => p.id !== tpl.id), 'R37b template project is not mixed into user projects storage');
   const tplEp = tpl.episodes[0];
   ok(JSON.stringify(G('episodeStats')(tpl, tplEp)) === JSON.stringify({ chars: 5, scenes: 1, shots: 10, secs: 113 }), 'R37c template episode stats computed: 5角色 1场景 10镜头 113秒', JSON.stringify(G('episodeStats')(tpl, tplEp)));
@@ -1128,6 +1128,23 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   G('goAssetDetail')('scenes', 0); G('route')();
   ok(!$id('pl-review-content').innerHTML.includes('生成三视图'), 'R38z scene detail has no three-view entry');
   G('go')('playlet'); G('route')();
+
+  // ---------- R39: V15 portrait-form character descriptions + portrait guard ----------
+  const samples39 = G('samplePlaylets')();
+  const sp39a = samples39.find(p => p.id === -1), sp39b = samples39.find(p => p.id === -2), sp39c = samples39.find(p => p.id === -3);
+  const composedDescs39 = [
+    ...sp39a.assets.characters.slice(2).flatMap(a => a.looks.map(l => l.desc)),
+    ...sp39b.assets.characters.flatMap(a => a.looks.map(l => l.desc)),
+    ...sp39c.assets.characters.flatMap(a => a.looks.map(l => l.desc)),
+    ...tpl.assets.characters.slice(1).flatMap(a => a.looks.map(l => l.desc)),
+  ];
+  ok(composedDescs39.length >= 15 && composedDescs39.every(d => !d.includes('三视图') && !d.includes('四个视角')), 'R39a composed seed character descriptions contain no three-view wording (whitelist = verbatim originals only)', composedDescs39.length + ' composed descs');
+  ok(composedDescs39.every(d => d.includes('单人正面全身站立') && d.includes('比例9:16') && d.includes('纯白色背景')), 'R39b composed seed character descriptions are portrait-form (single front portrait, white bg, 9:16)');
+  ok(sp39a.assets.characters[0].looks[0].desc.startsWith('以三视图与角色设定图的形式呈现林小夏的形象') && sp39a.assets.characters[1].looks.length === 2 && sp39a.assets.characters[1].looks.every(l => l.desc.includes('三视图')), 'R39c verbatim 裁决少女 prompts stay byte-identical （林小夏 + 林默 both looks, three-view wording included)');
+  ok(tpl.assets.characters[0].looks[0].desc.includes('汉室宗亲后裔的长者气质') && tpl.assets.characters[0].looks[0].desc.endsWith('比例9:16') && !tpl.assets.characters[0].looks[0].desc.includes('单人正面全身站立'), 'R39d 刘备 verbatim description unchanged (no guard wording baked in)');
+  ok(lsGet('pavo_playlet_seed_version', 0) === 4 && lsGet('pavo_playlet_tpl_version', 0) === 2, 'R39e seed versions bumped (samples v4 / template v2) so existing browsers refresh');
+  ok(G('portraitPrompt')('测试角色，外貌描述') === '测试角色，外貌描述，单人正面全身站立，纯白色背景，全身完整入镜不裁切', 'R39f portrait guard appends the framing suffix to a plain prompt');
+  ok(G('portraitPrompt')(sp39a.assets.characters[0].looks[0].desc) === sp39a.assets.characters[0].looks[0].desc, 'R39g portrait guard sends verbatim 三视图 prompts exactly as stored');
 
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));

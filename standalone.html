@@ -1790,8 +1790,14 @@ function normalizePlayletAssets(p){if(!p||!p.assets)return p;['characters','scen
 // ----- 生成提示词 templates (same shapes the original writes into asset 描述） -----
 function stripTrail(s){return String(s||'').trim().replace(/[。；;]+$/,'')}
 function composeCharPrompt(name,desc,style){
-  const d=stripTrail(desc)||'形象鲜明，服装贴合剧情设定';
-  return '以三视图与角色设定图的形式呈现'+name+'的形象。'+d+'。背景为纯白色背景，角色全身形象展示，面部特写、正面、侧面、背面四个视角，构图完整，比例协调，画面清晰，细节丰富。画面风格为'+(style||'现代都市写实风')+'。';
+  // V15: a character's BASE description is a plain single-portrait description
+  // (like the original's own base descs, e.g. 刘备） — appearance/outfit/
+  // temperament on a pure white background, 9:16. It must NOT carry three-view
+  // wording: the base image generated from it is the single front portrait,
+  // and the three-view sheet has its own dedicated prompt (threeViewPrompt).
+  let d=stripTrail(desc)||'形象鲜明，服装贴合剧情设定';
+  if(d.startsWith(name))d=d.slice(name.length).replace(/^[，,：:、\s]+/,'');
+  return name+'，'+d+'。背景为纯白色背景，无阴影，单人正面全身站立，全身完整入镜，比例9:16。画面风格为'+(style||'现代都市写实风')+'。';
 }
 function composeScenePrompt(name,ctx,style){
   const d=stripTrail(ctx)||('一处「'+name+'」场景，环境布置贴合剧情氛围，陈设真实自然，光线柔和');
@@ -1856,7 +1862,10 @@ function derivePlayletAssets(text,llmAssets,style){
     const build=(kind,list)=>(list||[]).filter(x=>x&&(typeof x==='string'?x.trim():(x.name||'').trim())).slice(0,10).map((x,xi)=>{
       const name=String(typeof x==='string'?x:x.name).trim();const raw=typeof x==='string'?'':(x.desc||x.description||'');
       const a=makeAssetV2(kind,name,raw,st,grad());
-      if(raw&&(raw.length>60||raw.includes('三视图')||raw.includes('独立道具产品摄影')))a.looks[0].desc=raw;
+      // V15: a raw LLM desc is kept as-is only when it is substantial — except
+      // character descs carrying three-view wording, which would make the base
+      // portrait come out as a sheet; those fall back to the composed portrait.
+      if(raw&&(raw.length>60||raw.includes('三视图')||raw.includes('独立道具产品摄影'))&&!(kind==='characters'&&raw.includes('三视图')))a.looks[0].desc=raw;
       if(kind==='characters'&&xi<3)a.lead=true;
       return a;
     });
@@ -1907,7 +1916,7 @@ function buildPlayletEpisodes(scriptText,count,refs,llmEps){
 async function parsePlayletWithLLM(text){
   if(!isConfigured('llm'))return null;
   try{
-    const r=await callReal('llm','请根据下面的短剧剧本/创意，只输出 JSON（不要多余文字）：{"title":"剧名","genre":"故事类型","audience":"目标受众","summary":"剧情概要","episodes":[{"title":"分集标题"}],"assets":{"characters":[{"name":"角色真实姓名（取自剧本，禁止用主角/配角）","desc":"外貌与服装描述"}],"scenes":[{"name":"场景真实名称（取自剧本）","desc":"环境描述"}],"props":[{"name":"道具真实名称（取自剧本）","desc":"道具描述"}]}}\n内容：\n'+String(text||'').slice(0,4000),{});
+    const r=await callReal('llm','请根据下面的短剧剧本/创意，只输出 JSON（不要多余文字）：{"title":"剧名","genre":"故事类型","audience":"目标受众","summary":"剧情概要","episodes":[{"title":"分集标题"}],"assets":{"characters":[{"name":"角色真实姓名（取自剧本，禁止用主角/配角）","desc":"外貌与服装描述（单人正面全身形象，纯白背景；只写本人外貌服装气质，禁止三视图/多视角表述）"}],"scenes":[{"name":"场景真实名称（取自剧本）","desc":"环境描述"}],"props":[{"name":"道具真实名称（取自剧本）","desc":"道具描述"}]}}\n内容：\n'+String(text||'').slice(0,4000),{});
     const m=String(r.text||'').match(/\{[\s\S]*\}/);if(!m)return null;
     const j=JSON.parse(m[0]);return (j&&typeof j==='object')?j:null;
   }catch(e){return null}
@@ -2001,7 +2010,7 @@ async function startPlayletCreateAI(){
 // ----- featured samples （精选项目）: data captured verbatim from the original site -----
 // Bumping PLAYLET_SEED_VERSION refreshes the built-in samples in existing browsers
 // (they live under pavo_playlet_samples); user projects in pavo_playlets are never touched.
-const PLAYLET_SEED_VERSION=3;
+const PLAYLET_SEED_VERSION=4;
 function sampleShot(name,text,refs){const sh=makeShot(0,refs);sh.name=name;sh.prompt=text;return sh}
 function sampleEpisode(n,title,acts,stats,refs){return{n,title,status:'已完成',final:false,shots:acts.map(a=>sampleShot(a[0],a[1],refs)),stats}}
 // V12: sample assets carry looks[] with real 生成提示词 （描述）. spec.prompt = verbatim prompt;
@@ -2193,7 +2202,7 @@ function samplePlaylets(){
 }
 // ----- template project （样板项目《三顾草庐拉PG》): seeded into 我的项目 under its own storage key -----
 const TPL_PLAYLET_ID=1900000000001;
-const TPL_SEED_VERSION=1;
+const TPL_SEED_VERSION=2;
 function tplAsset(kind,name,prompt,lead,extraLooks){
   const looks=[{name:'基础形象',desc:prompt,src:'',grad:1+Math.floor(Math.random()*8)}].concat(extraLooks||[]);
   const a={id:'tpl-'+kind+'-'+name,name,grad:looks[0].grad,src:'',gen:looks.length,looks};
@@ -2457,10 +2466,24 @@ function submitAddAsset(){const v=($('#plm-asset-name')?.value||'').trim();if(!v
 function deletePlayletAsset(kind,id){const p=currentPlaylet();if(!p)return;const key=ASSET_KIND_KEY[kind];p.assets[key]=(p.assets[key]||[]).filter(a=>a.id!==id);persistPlaylet(p);renderPlayletReview()}
 const assetBusy=new Set();
 function isAssetBusy(id){return assetBusy.has(id)}
+// ----- base-portrait framing guard (V15) -----
+// A character's base image is ONE single front full-body portrait. Composed
+// descriptions are portrait-form already, but a user-edited / imported desc
+// may lack the framing — append the framing suffix to the SENT prompt only;
+// the stored 描述 is never modified. Prompts that carry 三视图 wording are
+// the original's own verbatim data and are sent exactly as stored.
+const PORTRAIT_FRAME_SUFFIX='，单人正面全身站立，纯白色背景，全身完整入镜不裁切';
+function portraitPrompt(text){
+const t=String(text||'');
+if(!t||t.includes('三视图'))return t;
+return t+PORTRAIT_FRAME_SUFFIX;
+}
 async function regenAssetCore(p,kind,a,ctrl){
 const looks=assetLooks(a);const look=looks[0];
 try{
-const r=await genMedia('image',look.desc||(kind+'形象：'+a.name+'（'+(p.style||'短剧风格')+'）'),{onPoll:()=>ctrl&&ctrl.boost(5)});
+const rawPrompt=look.desc||(kind+'形象：'+a.name+'（'+(p.style||'短剧风格')+'）');
+const sendPrompt=ASSET_KIND_KEY[kind]==='characters'?portraitPrompt(rawPrompt):rawPrompt;
+const r=await genMedia('image',sendPrompt,{onPoll:()=>ctrl&&ctrl.boost(5)});
 if(r.real&&r.url){look.src=r.url;a.src=r.url;a.demoNote=''}
 else{a.grad=1+Math.floor(Math.random()*8);look.grad=a.grad;a.src='';a.demoNote='演示模式：未配置图像API，已用占位图刷新'}
 return true;
@@ -2562,10 +2585,11 @@ persistPlaylet(p);renderPlayletReview();alert('已保存（本地）。');
 async function genPlayletAssetImage(){
 const c=currentAssetDetail();if(!c)return;const{p,a,look}=c;
 const descEl=$('#plad-desc');const promptText=(descEl?descEl.value:look.desc)||a.name;
+const sendPrompt=c.d.type==='characters'?portraitPrompt(promptText):promptText;
 state.pladBusy=true;renderPlayletReview();
 const ctrl=startGenProgress('plad');
 try{
-const r=await genMedia('image',promptText,{onPoll:()=>ctrl.boost(5)});
+const r=await genMedia('image',sendPrompt,{onPoll:()=>ctrl.boost(5)});
 if(r.real&&r.url){look.src=r.url;a.src=assetMainSrc(a)||r.url;a.demoNote=''}
 else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，已生成占位图'}
 ctrl.finish(true);
@@ -2601,7 +2625,7 @@ if(!look.src){
   state.pladBusy=true;renderPlayletReview();
   const ctrlM=startGenProgress('plad');
   try{
-    const descEl=$('#plad-desc');const mainPrompt=(descEl?descEl.value:look.desc)||a.name;
+    const descEl=$('#plad-desc');const mainPrompt=portraitPrompt((descEl?descEl.value:look.desc)||a.name);
     const rm=await genMedia('image',mainPrompt,{});
     if(rm.real&&rm.url){look.src=rm.url;a.src=assetMainSrc(a)||rm.url;a.demoNote=''}
     else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，正面照为占位图'}
