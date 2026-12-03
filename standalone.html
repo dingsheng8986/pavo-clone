@@ -147,6 +147,21 @@ span:has(> .inmenu){position:relative}
 .pl-check{position:absolute;top:8px;left:8px;background:rgba(5,8,15,.65);border-radius:50%;width:28px;height:28px;display:flex;align-items:center;justify-content:center;margin:0}
 .pl-check input{width:18px;height:18px}
 .pl-paste-preview{white-space:pre-wrap;word-break:break-word}
+/* image preview lightbox */
+.zoomable{cursor:zoom-in}
+.lightbox{position:fixed;inset:0;background:rgba(4,6,12,.93);display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;z-index:300;padding:28px}
+.lightbox.open{display:flex}
+.lightbox img{max-width:94vw;max-height:84vh;border-radius:12px;object-fit:contain;box-shadow:0 18px 60px rgba(0,0,0,.55);background:var(--surface)}
+.lb-close{position:absolute;top:18px;right:22px;width:42px;height:42px;border-radius:50%;font-size:17px;line-height:1;padding:0}
+.lightbox a{color:var(--accent2);font-size:14px}
+.node-img{width:100%;max-height:96px;object-fit:cover;border-radius:8px;margin:4px 0;display:block}
+
+/* --- V11 additions: audit alignment --- */
+.fav-star{position:absolute;top:8px;right:8px;width:34px;height:34px;border-radius:50%;padding:0;font-size:17px;line-height:1;background:rgba(10,13,20,.55);border:1px solid rgba(255,255,255,.25);color:#F5D98A;z-index:2}
+.fav-star:hover{background:rgba(10,13,20,.8)}
+.node.sel{outline:2px solid var(--accent);outline-offset:1px}
+.feed-contest .cover{display:flex;align-items:flex-end;padding:14px;font-weight:800;font-size:17px;color:#fff}
+
 </style></head>
 <body><div class="layout">
 <nav class="side">
@@ -164,11 +179,9 @@ span:has(> .inmenu){position:relative}
   <button id="nav-user" title="登录 / 我的" onclick="onUserBtn()">👤</button>
 </nav>
 <div id="settings-menu" class="popmenu">
-  <b style="padding:6px 10px;display:block">设置</b>
   <button onclick="go('terms');hideMenus()">服务条款</button>
   <button onclick="go('privacy');hideMenus()">隐私政策</button>
-  <button onclick="go('thirdparty');hideMenus()">第三方信息共享</button>
-  <button onclick="go('api');hideMenus()">API 配置</button>
+  <button onclick="go('thirdparty');hideMenus()">第三方信息共享清单</button>
 </div>
 <div id="user-menu" class="popmenu rightmenu"><div id="user-menu-body"></div></div>
 <main>
@@ -176,7 +189,7 @@ span:has(> .inmenu){position:relative}
 
 <!-- HOME / -->
 <section id="view-home" class="view active">
-  <div id="promo-bar" class="promo">Seedance2.5 flash 模型正式上线 ✨ <button onclick="document.querySelector('#promo-bar').remove()">✕</button></div>
+  <div id="promo-bar" class="promo"><span id="promo-text">Seedance2.5 flash 模型正式上线 ✨</span> <button onclick="closePromo()">✕</button></div>
   <h1 class="hero">今天，你想创造什么？</h1>
   <div class="tabs"><button id="tab-free" class="active" onclick="setMode('free')">自由创作</button><button id="tab-3d" onclick="setMode('3d')">3D 预演台</button></div>
   <div class="promptbox">
@@ -207,12 +220,12 @@ span:has(> .inmenu){position:relative}
   <div class="banners">
     <div class="banner g1" onclick="bannerGo('短剧')">剧情短剧<br><small style="font-size:13px">空间叙事，短剧新范式</small></div>
     <div class="banner g2" onclick="go('canvas')">无限画布<br><small style="font-size:13px">画布无垠，创想无限</small></div>
-    <div class="banner g3" onclick="go('skills')">炫酷一镜到底广告<br><small style="font-size:13px">100+ Skills</small></div>
+    <div class="banner g3" onclick="go('skills')"><span id="banner-3-title">品牌视觉识别设计</span><br><small style="font-size:13px">100+ Skills</small></div>
   </div>
-  <div class="banner contest-banner" onclick="go('contest')">🏆 第一镜 AI短片创作大赛<br><small style="font-size:13px">¥30,000 现金总奖池 · 共 69 个奖金名额 · 作品征集 2026.12.04—2026.12.27 · 点击查看详情</small></div>
+  <div class="row" style="margin:4px 0 10px"><b>100+ Skills</b><button onclick="go('skills')">更多 →</button><span class="muted">热门 Skill：</span><button onclick="go('skills')">AI漫剧高级运镜</button><button onclick="go('skills')">AI数字人</button><button onclick="go('skills')">高转化时尚模特图</button><button onclick="go('skills')">第一视角FPV穿越生</button></div>
   <h2 class="green">Pavo.Show</h2>
   <div class="row between"><div id="feed-tabs" class="tabs" style="justify-content:flex-start"><button class="active" onclick="setFeedTab('发现')">发现</button><button onclick="setFeedTab('画布')">画布</button><button onclick="setFeedTab('短剧')">短剧</button></div>
-  <input id="feed-search" placeholder="搜索作品" style="width:220px" oninput="renderFeed()"></div>
+  <span class="row" style="gap:4px"><button id="feed-search-btn" title="搜索作品" onclick="toggleFeedSearch()">🔍</button><input id="feed-search" placeholder="搜索作品" style="width:220px;display:none" oninput="renderFeed()"></span></div>
   <div id="feed-grid" class="grid"></div>
 </section>
 
@@ -237,18 +250,24 @@ span:has(> .inmenu){position:relative}
   <div class="row"><div id="skill-cats" class="row"></div><input id="skill-search" placeholder="搜索 Skill" style="width:200px" oninput="renderSkills()">
   <span style="position:relative"><button class="accent" onclick="toggleSkillNewMenu(event)">新建Skill ▾</button>
   <span id="skill-new-menu" class="popmenu inmenu">
-    <button onclick="startSkillAgentFlow();hideMenus()">创建新的Skill（Agent对话自由创建）</button>
-    <button onclick="document.querySelector('#skill-file').click();hideMenus()">导入已有Skill（上传 SKILL.md 文件）</button>
-    <button onclick="document.querySelector('#skill-folder').click();hideMenus()">导入已有Skill（上传 Skill 文件夹）</button>
+    <button onclick="startSkillAgentFlow();hideMenus()">创建空白Skill</button>
+    <button onclick="document.querySelector('#skill-file').click();hideMenus()">导入Skill</button>
+    <button onclick="document.querySelector('#skill-folder').click();hideMenus()">导入Skill文件/文件夹</button>
   </span></span>
   <input type="file" id="skill-file" accept=".md,text/markdown" style="display:none" onchange="importSkillFile(event)">
   <input type="file" id="skill-folder" webkitdirectory style="display:none" onchange="importSkillFolder(event)">
   </div>
   <div id="skill-grid" class="grid" style="margin-top:14px"></div>
   <div class="promptbox" style="margin-top:22px">
-    <textarea id="skills-prompt" placeholder="你只管发出指令或上传参考，Pavo来搞定一切" oninput="updateSkillsSend()"></textarea>
+    <textarea id="skills-prompt" placeholder="输入你的创作想法……" oninput="updateSkillsSend()"></textarea>
     <div class="row between">
+      <span class="row" style="gap:6px">
       <label style="margin:0"><input type="file" id="skills-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#1E2637;color:#EDF0F7;border:1px solid #28324A">+ 上传参考</span></label>
+      <button onclick="openSkillBarPicker('agent')">Agent ▾ <span id="skills-agent-name">DeepSeek V4.1 Flash</span></button>
+      <button onclick="openSkillBarPicker('model')">模型 ▾ <span id="skills-model-name">DeepSeek V4.1 Flash</span></button>
+      <button onclick="openSkillBarPicker('skill')">Skill ▾ <span id="skills-skill-name">未选择</span></button>
+      <label style="margin:0">全能参考 <select id="skills-refmode" style="width:auto" onchange="state.refMode=this.value"><option>全能参考</option><option>参考图</option><option>参考视频</option></select></label>
+      </span>
       <button id="skills-send" class="primary" disabled onclick="skillsPromptGo()">发送</button>
     </div>
   </div>
@@ -298,6 +317,10 @@ span:has(> .inmenu){position:relative}
     </div>
     <button id="pl-manage-btn" onclick="togglePlayletManage()">管理</button>
   </div>
+  <div id="pl-featured-head" style="display:none;margin-top:14px">
+    <p class="muted" style="margin:0 0 8px">精选优质项目，可一键查看剧本与视频效果</p>
+    <div class="row"><span class="muted">推荐风格：</span><span class="badge">霸总</span><span class="badge">悬疑</span><span class="badge">穿越</span><span class="badge">甜宠</span></div>
+  </div>
   <div id="pl-project-grid" class="grid pl-grid" style="margin-top:12px"></div>
   <div id="pl-manage-bar" class="pl-managebar" style="display:none"><span>请选择要删除的项目</span><span class="row"><button onclick="playletSelectAll()">全选</button><button id="pl-del-btn" disabled onclick="playletDeleteSelected()">删除</button></span></div>
 </section>
@@ -312,6 +335,7 @@ span:has(> .inmenu){position:relative}
   <h2>Pavo AI画布 · 我的项目</h2>
   <h3>发现创作新玩法</h3>
   <div id="feature-strip" class="grid"></div>
+  <div id="feature-skills" class="row" style="margin-top:12px"></div>
   <div class="row" style="margin-top:16px"><button class="primary" onclick="startCanvasCreation()">开始创作</button><button class="accent" onclick="createProject(true)">创建新的视频项目</button></div>
   <h3 style="margin-top:20px">我的项目</h3>
   <div id="project-list" class="grid" style="margin-top:10px"></div>
@@ -333,13 +357,13 @@ span:has(> .inmenu){position:relative}
       <h1 class="hero" style="font-size:30px;margin:14px 0">今天，你想创造什么？</h1>
       <div class="promptbox" style="max-width:820px">
         <div id="chat-asset-chip"></div>
-        <textarea id="chat-prompt" placeholder="你只管发出指令或上传参考，Pavo来搞定一切" oninput="updateChatSend()"></textarea>
+        <textarea id="chat-prompt" placeholder="输入想法或剧本，上传参考，和Pavo一起创作" oninput="updateChatSend()"></textarea>
         <div class="row" style="margin-top:8px;gap:6px">
           <label style="margin:0"><input type="file" id="chat-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#1E2637;color:#EDF0F7;border:1px solid #28324A">＋ 上传参考</span></label>
-          <label style="margin:0">模式 <select id="chat-mode-sel" style="width:auto" onchange="setChatMode(this.value)"><option value="story">剧情短片</option><option value="image">图片生成</option><option value="video" selected>视频生成</option></select></label>
-          <span id="chat-model-wrap"><label style="margin:0">模型 <select id="chat-model" style="width:auto" onchange="state.chatModel=this.value"></select></label></span>
-          <span id="chat-model2-wrap" style="display:none"><label style="margin:0">模型2 <select id="chat-model2" style="width:auto" onchange="state.chatModel2=this.value"></select></label></span>
-          <span id="chat-omni-wrap"><label style="margin:0">全能模式 <select id="chat-omni-sel" style="width:auto" onchange="state.chatOmniMode=this.value"><option>全能模式</option><option>首尾帧</option></select></label></span>
+          <select id="chat-mode-sel" style="width:auto" onchange="setChatMode(this.value)"><option value="story">剧情短片</option><option value="image">图片生成</option><option value="video" selected>视频生成</option></select>
+          <span id="chat-model-wrap"><select id="chat-model" style="width:auto" onchange="state.chatModel=this.value"></select></span>
+          <span id="chat-model2-wrap" style="display:none"><select id="chat-model2" style="width:auto" onchange="state.chatModel2=this.value"></select></span>
+          <span id="chat-omni-wrap"><select id="chat-omni-sel" style="width:auto" onchange="state.chatOmniMode=this.value"><option>全能模式</option><option>首尾帧</option></select></span>
           <span id="chat-params-wrap" style="position:relative"><button id="chat-params-pill" onclick="toggleChatParams(event)">Auto·4s·720p ▾</button>
             <span id="chat-params-pop" class="popmenu inmenu" style="min-width:260px">
               <label>比例 <select id="chat-ratio" onchange="updateParamsPill()"><option>Auto</option><option>9:16</option><option>3:4</option><option>1:1</option><option>4:3</option><option>16:9</option><option>21:9</option></select></label>
@@ -347,12 +371,11 @@ span:has(> .inmenu){position:relative}
               <label>分辨率 <select id="chat-size" onchange="updateParamsPill()"><option>720P</option></select></label>
             </span></span>
           <span id="chat-asset-wrap"><button onclick="openAssetPicker('chat')">@资产</button></span>
-          <span id="chat-credit" class="chip">✦ 0</span>
           <button id="chat-send" class="accent" disabled onclick="chatGenerate()">发送</button>
         </div>
         <div id="chat-mode-note" class="muted" style="margin-top:8px"></div>
       </div>
-      <h3>生成记录</h3><div id="chat-results"></div>
+      <div id="chat-results" style="margin-top:16px"></div>
     </div>
   </div>
 </section>
@@ -362,15 +385,11 @@ span:has(> .inmenu){position:relative}
   <div class="editor-layout">
     <aside class="editor-left">
       <div class="row"><button onclick="go('canvas')">←</button><span class="logo-badge">P</span></div>
-      <label>项目标题（点击改名）</label>
-      <input id="editor-title-input" onchange="renameProject(this.value)">
       <button class="accent" style="width:100%;margin:8px 0" onclick="createProjectInEditor()">＋ 创建新项目</button>
-      <div class="row"><select id="node-filter-kind" style="width:auto" onchange="renderEditor()"><option>画布元素</option><option>全部元素</option></select>
-      <select id="node-filter-type" style="width:auto" onchange="renderEditor()"><option>全部</option><option>文本</option><option>图片</option><option>视频</option><option>音频</option><option>视频合成</option><option>视频编辑</option><option>导演台</option></select>
+      <div class="row"><select id="node-filter-kind" style="width:auto"><option>画布元素</option><option>全部元素</option></select>
+      <select id="node-filter-scope" style="width:auto"><option>全部筛选</option></select>
       <button title="搜索节点" onclick="toggleNodeSearch()">🔍</button></div>
       <input id="node-search" placeholder="搜索节点" style="display:none;margin-top:6px" oninput="renderEditor()">
-      <label>节点文字（添加节点时用）</label><input id="node-text" placeholder="节点文字">
-      <div id="editor-node-list" style="margin-top:10px"></div>
     </aside>
     <div class="editor-center">
       <div id="canvas-area" class="canvas-area" ondblclick="addNodeAt(event)">
@@ -409,7 +428,7 @@ span:has(> .inmenu){position:relative}
         <span id="conn-actions" class="row" style="gap:4px"></span>
       </div>
     </div>
-    <aside id="agent-panel" class="agent-panel">
+    <aside id="agent-panel" class="agent-panel" style="display:none">
       <div class="row between"><b>新对话</b><span class="row" style="gap:4px">
         <button id="agent-new-btn" disabled onclick="newAgentSession()">新对话</button>
         <button onclick="openAgentHistory()">历史对话</button>
@@ -422,16 +441,16 @@ span:has(> .inmenu){position:relative}
         <div id="agent-msgs"></div>
         <div id="agent-skill-options"></div>
       </div>
-      <p class="muted">提示：输入 @ 引用资产，输入 / 调用技能。</p>
+      <p class="muted">开始你的创作，或使用“@”和“/”快捷引用</p>
       <textarea id="agent-input" placeholder="输入内容..." style="min-height:56px"></textarea>
       <div class="row" style="margin-top:6px">
         <label style="margin:0"><input type="file" id="agent-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#1E2637;color:#EDF0F7;border:1px solid #28324A">上传参考</span></label>
-        <button onclick="cycleAgentModel()">模型：<span id="agent-model-name">DeepSeek V4.1 Flash</span></button>
+        <button onclick="cycleAgentModel()">模型</button>
         <button onclick="openAgentSkillPicker()">技能</button>
         <button class="accent" onclick="agentSend()">发送</button>
       </div>
     </aside>
-    <button id="agent-reopen" class="accent" style="display:none;height:40px" onclick="expandAgent()">Agent</button>
+    <button id="agent-reopen" class="accent" style="height:40px" onclick="expandAgent()">Agent</button>
   </div>
 </section>
 
@@ -445,8 +464,6 @@ span:has(> .inmenu){position:relative}
   </div>
   <div id="visual-created">
     <div class="row"><div id="visual-subcats" class="row"></div>
-    <input id="visual-search" placeholder="搜索资产" style="width:200px" oninput="renderVisuals()">
-    <label style="margin:0"><input type="file" id="visual-upload" style="display:none" onchange="visualUpload(event)"><span class="chip" style="background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D">上传</span></label>
     <span style="position:relative"><button onclick="toggleBatchMenu(event)">批量操作 ▾</button>
     <span id="batch-menu" class="popmenu inmenu"><button onclick="toggleMultiMode();hideMenus()">进入多选模式</button></span></span>
     <button id="batch-delete-btn" style="display:none" onclick="batchDeleteAssets()">批量删除</button></div>
@@ -458,8 +475,7 @@ span:has(> .inmenu){position:relative}
       <button data-sutab="场景" onclick="setSubjectTab('场景')">场景</button>
       <button data-sutab="道具" onclick="setSubjectTab('道具')">道具</button>
     </div>
-    <button class="accent" onclick="openSubjectModal()">新建主体</button>
-    <div id="subject-grid" class="grid" style="margin-top:12px"></div>
+    <div id="subject-grid" class="grid"></div>
   </div>
   <div id="visual-published" style="display:none"><div id="published-list" class="grid"></div></div>
 </section>
@@ -471,11 +487,12 @@ span:has(> .inmenu){position:relative}
     <textarea id="d3-prompt" placeholder="3D 预演描述" oninput="update3DSend()"></textarea>
     <div class="row" style="margin-top:8px">
       <label style="margin:0"><input type="file" id="d3-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#1E2637;color:#EDF0F7;border:1px solid #28324A">上传参考</span></label>
-      <label style="margin:0">选择模型 <select id="d3-model" style="width:auto"><option>Agnes Video 2.5 Flash</option><option>Agnes Image 2.5 Flash</option><option>Kling 2.5 Turbo Pro</option><option>Veo 3.1 Fast</option><option>Sora 2</option></select></label>
+      <label style="margin:0">选择模型 <select id="d3-model" style="width:auto"><option>DeepSeek V4.1 Flash 1017</option><option>Kimi K3.1 Pro（需会员）</option><option>Agnes 3.0 flash（每日限免）</option></select></label>
       <label style="margin:0">比例 <select id="d3-list-ratio" style="width:auto"><option>16:9</option><option>9:16</option><option>3:4</option><option>1:1</option><option>4:3</option><option>21:9</option></select></label>
       <label style="margin:0">时长 <select id="d3-list-duration" style="width:auto"><option>自动</option><option>4s</option><option>8s</option><option>12s</option></select></label>
       <button id="d3-list-send" class="accent" disabled onclick="create3DFromPrompt()">发送</button>
     </div>
+    <div id="d3-examples" class="row" style="margin-top:10px"><span class="muted">示例：</span><button onclick="fill3DExample('夜幕下的古风剑客……')">夜幕下的古风剑客……</button><button onclick="fill3DExample('一间温馨的咖啡馆……')">一间温馨的咖啡馆……</button><button onclick="fill3DExample('月光洒在湖面上……')">月光洒在湖面上……</button></div>
   </div>
   <h3>我的 3D-BOX</h3><div id="d3-list" class="grid"></div>
 </section>
@@ -604,8 +621,9 @@ span:has(> .inmenu){position:relative}
     <label>Base URL（各厂商差异大，见 README）</label><input name="baseUrl" placeholder="https://your-video-provider.example/v1">
     <label>API Key</label><input name="apiKey" type="password" placeholder="..."><div class="masked muted"></div>
     <label>Model 名称</label><input name="model">
-    <label>状态查询路径模板（异步任务轮询，{id} 会替换为任务ID）</label><input name="statusPath" placeholder="/video/generations/{id}">
-    <p class="muted">调用方式：POST {Base}/video/generations — 若返回直接视频地址则直接使用；若只返回任务 id/task_id，则按上面模板每约 2 秒轮询（最长约 2 分钟）直到 succeeded/failed。不同厂商路径各不相同，按厂商文档改这一栏即可；调用失败自动回退演示模式并标注。可用项目自带的 mock-api.js 本地自测整条链路（见 README）。</p>
+    <label>视频提交路径（相对 Base URL 的路径，或完整 http(s) URL）</label><input name="videoSubmitPath" placeholder="/video/generations">
+    <label>状态查询路径模板（异步任务轮询；支持相对路径或完整 http(s) URL；{id} 替换为任务ID，{model} 替换为模型名）</label><input name="statusPath" placeholder="/video/generations/{id}">
+    <p class="muted">调用方式：POST {Base}{视频提交路径}（默认 /video/generations）— 若返回直接视频地址则直接使用；若只返回任务 id/task_id/video_id，则按上面模板每约 2 秒轮询（最长约 2 分钟）直到 completed/succeeded/failed。状态模板可以填完整 URL，例如 https://provider.example/status?video_id={id}，其中 {id} 与 {model} 都会被替换。不同厂商路径各不相同，按厂商文档改这两栏即可；调用失败自动回退演示模式并标注。可用项目自带的 mock-api.js 本地自测整条链路（见 README）。</p>
     <button onclick="testApi('video')">测试连接</button> <span class="test-result muted"></span></div>
   <button class="accent" onclick="saveApi()">保存全部 API 配置</button>
   <button onclick="if(confirm('清空全部 API 配置？')){localStorage.removeItem('pavo_api_config');renderApi()}">清空配置</button>
@@ -618,6 +636,12 @@ span:has(> .inmenu){position:relative}
 <div id="wechat-popup" class="modal"><div class="box" style="text-align:center"><h3>微信</h3><div class="qr">▦</div><p class="muted">占位二维码（复刻版演示）<br>使用微信扫一扫关注/联系</p><button onclick="document.querySelector('#wechat-popup').classList.remove('open')">关闭</button></div></div>
 <!-- Generic modal (pricing / credits / account / skill detail etc.) -->
 <div id="modal" class="modal"><div class="box" id="modal-body"></div></div>
+<!-- Image preview lightbox (global) -->
+<div id="img-lightbox" class="lightbox" onclick="if(event.target===this)closeImagePreview()">
+  <button class="lb-close" title="关闭预览" onclick="closeImagePreview()">✕</button>
+  <img id="lb-img" alt="图片预览">
+  <a id="lb-open" target="_blank" rel="noopener" style="display:none">打开原图</a>
+</div>
 <script>
 // Pavo Clone - original implementation, no copied assets/code from original site
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -630,22 +654,27 @@ llm:["DeepSeek V4.1 Flash","Kimi K3.1 Pro","Agnes 3.0 flash"],
 video:["Sora 2 Pro","Sora 2","Kling 2.6","Veo 3.1","Veo 3.1 Fast","Wan 2.6","Seedance 1.5 Pro","Hailuo 2.3","Hailuo MiniMax","Pika 2.2","Runway Aleph","Runway Gen-4 Turbo","Luma Ray 3","Pixverse V5","Kling O1"],
 image:["Nano Banana Pro","Nano Banana","GPT Image 1.5","Seedream 4.5","Flux 2 Pro","Flux 2 Flex","Flux Kontext Pro","Qwen Image","Qwen Image Edit 2511","Ideogram V3","Ideogram V3 Turbo","Recraft V3","ByteDance Seedream 4.0","Midjourney V7","Imagen 4","Imagen 4 Ultra","GPT 4o Image"]
 };
-// ---------- Chat workbench models (latest logged-in capture; distinct from home panel) ----------
-// Video-generation mode list (13) — also used as drama mode's second (video) selector; identical per latest capture.
-const CHAT_VIDEO_MODELS=['Agnes Video 2.5 Flash','Agnes Video 2.5 Pro','Agnes Video 2.5','Agnes Video 2.0 Pro','Agnes Video 2.0','Agnes Video 1.5 Pro','Agnes Video 1.5','Agnes Video 1.0 Pro','Agnes Video 1.0','Sora 2 Pro','Sora 2','Kling 2.5 Turbo Pro','Kling 2.6'];
-const CHAT_MODELS=CHAT_VIDEO_MODELS.map(n=>({n,cap:'video'}));
-// Image-generation mode list (18), default Agnes Image 2.5 Flash.
-const CHAT_IMAGE_MODELS=['Agnes Image 2.5 Flash','Agnes Image G2.5','Agnes Image G2.5 Pro','Agnes Image G2','Seedream 5.0 Pro','Seedream 5.0 Flash','Qwen Image 3 Pro','Qwen Image 3','Seedream 5.0 Lite','Seedream 4.5','General image 2','General image 2 Lite','General image Pro','影像美学 V8.2','N7','全能图片模型G2.6','全能图片模型G2.6 Pro','Seedream 5.5'];
+// ---------- Chat workbench models (V11: lists re-captured from the original 2026-12-03 audit) ----------
+// Entries carry {n:name, badge, desc}; badge/desc are only filled where the audit gave evidence
+// (the two defaults are marked 免费）, everything else is intentionally left blank rather than invented.
+// Video-generation mode list (13) — also used as drama mode's second (video) selector.
+const CHAT_VIDEO_MODELS=[{n:'Agnes Video 2.5 Flash',badge:'免费',desc:''},{n:'Agnes Video 2.5',badge:'',desc:''},{n:'Seedance 2.5 Flash',badge:'',desc:''},{n:'Seedance 2.5',badge:'',desc:''},{n:'Wan 3.0',badge:'',desc:''},{n:'Wan 3.0 Prime',badge:'',desc:''},{n:'MiniMax H3',badge:'',desc:''},{n:'Seedance 2.0',badge:'',desc:''},{n:'Seedance 2.0 Fast',badge:'',desc:''},{n:'Seedance 2.0 Mini',badge:'',desc:''},{n:'HappyHorse 1.1',badge:'',desc:''},{n:'HappyHorse 1.0',badge:'',desc:''},{n:'Kling 4.0',badge:'',desc:''}];
+const CHAT_MODELS=CHAT_VIDEO_MODELS.map(o=>({n:o.n,cap:'video'}));
+// Image-generation mode list (18), default Agnes Image 2.5 Flash （免费）.
+const CHAT_IMAGE_MODELS=[{n:'Agnes Image 2.5 Flash',badge:'免费',desc:''},{n:'全能图片G2.5',badge:'',desc:''},{n:'G2.5 Pro',badge:'',desc:''},{n:'G2',badge:'',desc:''},{n:'Seedream 5.0 Pro',badge:'',desc:''},{n:'Seedream 5.0 Flash',badge:'',desc:''},{n:'Qwen 3 Pro',badge:'',desc:''},{n:'Qwen 3',badge:'',desc:''},{n:'Seedream Lite',badge:'',desc:''},{n:'Seedream 4.5',badge:'',desc:''},{n:'General 2',badge:'',desc:''},{n:'General Lite',badge:'',desc:''},{n:'General Pro',badge:'',desc:''},{n:'影像美学 V8.2',badge:'',desc:''},{n:'影像美学 N7',badge:'',desc:''},{n:'全能图片G2.6',badge:'',desc:''},{n:'G2.6 Pro',badge:'',desc:''},{n:'Seedream 5.5',badge:'',desc:''}];
 // Drama mode first (image) selector list (10), default Agnes Image 2.5 Flash.
-const CHAT_DRAMA_IMAGE_MODELS=['Agnes Image 2.5 Flash','Agnes Image G2.5','Agnes Image G2.5 Pro','Agnes Image G2','Seedream 5.0 Pro','Seedream 5.0 Flash','Seedream 5.0 Lite','Seedream 4.5','全能图片G2.6','Qwen Image 3 Pro'];
-let state={mode:'free',model:'DeepSeek V4.1 Flash',cap:'llm',skill:null,ratio:'Auto',duration:5,autoMatch:true,refMode:'全能参考',feedTab:'发现',skillCat:'全部',skillTab:'featured',detailWork:null,chatMode:'video',chatModel:'Agnes Video 2.5 Flash',chatModel2:'Agnes Video 2.5 Flash',chatOmniMode:'全能模式',chatAsset:null,chatProjectId:null,assetTab:'all',editing3dId:null,agentRecOffset:0,agentSessionId:null,skillFlow:null,visualTab:'created',visualSubcat:'全部',subjectTab:'角色',visualMulti:false,visualChecked:[],pricingCycle:'monthly',d3Playing:false,d3Time:0,d3Tab:'scene',zoom:60,gridSnap:false,snapOn:false,pendingPort:null,selectedConn:null,d3Tool:'选择',d3Angle:0,selected3d:null,playletTab:'upload',playletListTab:'mine',playletStyle:'',playletScript:null,playletManage:false,playletChecked:[],playletId:null,playletEpisode:null,playletSampleObj:null,playletStyleTab:'全部',playletExpanded:true,playletAssetTab:'角色',playletShot:0};
+const CHAT_DRAMA_IMAGE_MODELS=[{n:'Agnes Image 2.5 Flash',badge:'免费',desc:''},{n:'Agnes Image G2.5',badge:'',desc:''},{n:'Agnes Image G2.5 Pro',badge:'',desc:''},{n:'Agnes Image G2',badge:'',desc:''},{n:'Seedream 5.0 Pro',badge:'',desc:''},{n:'Seedream 5.0 Flash',badge:'',desc:''},{n:'Seedream 5.0 Lite',badge:'',desc:''},{n:'Seedream 4.5',badge:'',desc:''},{n:'全能图片G2.6',badge:'',desc:''},{n:'Qwen Image 3 Pro',badge:'',desc:''}];
+function modelNames(list){return list.map(o=>typeof o==='string'?o:o.n)}
+function modelBadge(list,name){const o=list.find(x=>(typeof x==='string'?x:x.n)===name);return (o&&typeof o==='object'&&o.badge)||''}
+let state={mode:'free',model:'DeepSeek V4.1 Flash',cap:'llm',skill:null,ratio:'Auto',duration:5,autoMatch:true,refMode:'全能参考',feedTab:'发现',skillCat:'全部',skillTab:'featured',detailWork:null,chatMode:'video',chatModel:'Agnes Video 2.5 Flash',chatModel2:'Agnes Video 2.5 Flash',chatOmniMode:'全能模式',chatAsset:null,chatProjectId:null,assetTab:'all',editing3dId:null,agentRecOffset:0,agentSessionId:null,skillFlow:null,visualTab:'created',visualSubcat:'图片',subjectTab:'角色',selectedNode:null,skillsBarAgent:'DeepSeek V4.1 Flash',skillsBarModel:'DeepSeek V4.1 Flash',skillsBarSkill:null,visualMulti:false,visualChecked:[],pricingCycle:'monthly',d3Playing:false,d3Time:0,d3Tab:'scene',zoom:60,gridSnap:false,snapOn:false,pendingPort:null,selectedConn:null,d3Tool:'选择',d3Angle:0,selected3d:null,playletTab:'upload',playletListTab:'mine',playletStyle:'',playletScript:null,playletManage:false,playletChecked:[],playletId:null,playletEpisode:null,playletSampleObj:null,playletStyleTab:'全部',playletExpanded:true,playletAssetTab:'角色',playletShot:0};
 function capOf(name){if(MODELS.video.includes(name))return'video';if(MODELS.image.includes(name))return'image';return'llm'}
 function getState(){return state}
 
 // ---------- API Config ----------
 const defaultCfg=()=>({enabled:false,baseUrl:'',apiKey:'',model:''});
+const VIDEO_SUBMIT_PATH_DEFAULT='/video/generations';
 const VIDEO_STATUS_PATH_DEFAULT='/video/generations/{id}';
-function getCfg(){const cfg=LS.get('pavo_api_config',{llm:defaultCfg(),image:defaultCfg(),video:defaultCfg()});['llm','image','video'].forEach(k=>{cfg[k]=Object.assign(defaultCfg(),cfg[k]||{})});if(!cfg.video.statusPath)cfg.video.statusPath=VIDEO_STATUS_PATH_DEFAULT;return cfg}
+function getCfg(){const cfg=LS.get('pavo_api_config',{llm:defaultCfg(),image:defaultCfg(),video:defaultCfg()});['llm','image','video'].forEach(k=>{cfg[k]=Object.assign(defaultCfg(),cfg[k]||{})});if(!cfg.video.videoSubmitPath)cfg.video.videoSubmitPath=VIDEO_SUBMIT_PATH_DEFAULT;if(!cfg.video.statusPath)cfg.video.statusPath=VIDEO_STATUS_PATH_DEFAULT;return cfg}
 function isConfigured(cap){const c=getCfg()[cap];return !!(c&&c.enabled&&c.baseUrl&&c.apiKey)}
 function mask(k){return k?k.slice(0,4)+'****'+k.slice(-4):''}
 function renderApi(){
@@ -657,13 +686,13 @@ el.querySelector('[name=baseUrl]').value=c.baseUrl||'';
 el.querySelector('[name=apiKey]').value=c.apiKey||'';
 el.querySelector('[name=model]').value=c.model||'';
 el.querySelector('.masked').textContent=c.apiKey?('已保存 Key：'+mask(c.apiKey)):'未保存 Key';
-if(cap==='video'){const sp=el.querySelector('[name=statusPath]');if(sp)sp.value=c.statusPath||VIDEO_STATUS_PATH_DEFAULT}
+if(cap==='video'){const submit=el.querySelector('[name=videoSubmitPath]');if(submit)submit.value=c.videoSubmitPath||VIDEO_SUBMIT_PATH_DEFAULT;const sp=el.querySelector('[name=statusPath]');if(sp)sp.value=c.statusPath||VIDEO_STATUS_PATH_DEFAULT}
 el.querySelector('.status').textContent=isConfigured(cap)?'● 已启用，将调用真实 API':'○ 未启用/未填全，生成走演示模式';
 });
 }
 function saveApi(){
 const cfg={};
-['llm','image','video'].forEach(cap=>{const el=$('#cfg-'+cap);cfg[cap]={enabled:el.querySelector('[name=enabled]').checked,baseUrl:el.querySelector('[name=baseUrl]').value.trim().replace(/\/$/,''),apiKey:el.querySelector('[name=apiKey]').value.trim(),model:el.querySelector('[name=model]').value.trim()};if(cap==='video'){const sp=el.querySelector('[name=statusPath]');cfg[cap].statusPath=(sp&&sp.value.trim())||VIDEO_STATUS_PATH_DEFAULT}});
+['llm','image','video'].forEach(cap=>{const el=$('#cfg-'+cap);cfg[cap]={enabled:el.querySelector('[name=enabled]').checked,baseUrl:el.querySelector('[name=baseUrl]').value.trim().replace(/\/$/,''),apiKey:el.querySelector('[name=apiKey]').value.trim(),model:el.querySelector('[name=model]').value.trim()};if(cap==='video'){const submit=el.querySelector('[name=videoSubmitPath]');cfg[cap].videoSubmitPath=(submit&&submit.value.trim())||VIDEO_SUBMIT_PATH_DEFAULT;const sp=el.querySelector('[name=statusPath]');cfg[cap].statusPath=(sp&&sp.value.trim())||VIDEO_STATUS_PATH_DEFAULT}});
 LS.set('pavo_api_config',cfg); renderApi(); alert('API 配置已保存到本机浏览器 localStorage，不会发送到任何第三方（只会发往你填写的 Base URL）');
 }
 async function testApi(cap){
@@ -674,17 +703,79 @@ out.textContent='测试中…（尝试 GET '+base+'/models）';
 try{const r=await fetch(base+'/models',{headers:{Authorization:'Bearer '+key}});out.textContent=r.ok?('连接成功：HTTP '+r.status):('服务器有响应但状态异常：HTTP '+r.status+'（Key/权限/路径请检查）')}
 catch(e){out.textContent='连接失败：'+e.message+' — 常见原因是厂商不允许浏览器直连(CORS)，需用支持跨域的厂商或自建代理，详见 README'}
 }
-function extractVideoUrl(j){if(!j||typeof j!=='object')return'';return j.url||j.video_url||j.result?.url||(Array.isArray(j.data)?(j.data[0]?.url||''):j.data?.url)||''}
-function extractVideoStatus(j){if(!j||typeof j!=='object')return'';return String(j.status||j.data?.status||j.state||'').toLowerCase()}
+function isHttpUrl(v){return typeof v==='string'&&/^https?:\/\//i.test(v.trim())}
+function httpUrlsFrom(v){if(Array.isArray(v))return v.flatMap(httpUrlsFrom);return isHttpUrl(v)?[v.trim()]:[]}
+function firstHttpUrl(...vals){for(const v of vals){const urls=httpUrlsFrom(v);if(urls.length)return urls[0]}return''}
+function videoResponseError(j){
+  if(!j||typeof j!=='object')return'';
+  if(j.error){if(typeof j.error==='string')return j.error;return j.error.message||j.error.msg||j.error.code||'视频接口返回错误'}
+  const code=j.code??j.error_code;
+  if(typeof code==='string'&&code&&!['success','ok','succeeded','completed'].includes(code.toLowerCase()))return j.message||j.msg||('视频接口返回错误：'+code);
+  if(typeof code==='number'&&code>=400)return j.message||j.msg||('视频接口返回错误：'+code);
+  if(j.data===null&&typeof code==='string'&&(j.message||j.msg))return j.message||j.msg;
+  return'';
+}
+function extractVideoUrl(j){
+  if(!j||typeof j!=='object')return'';
+  const fromObj=o=>{if(!o||typeof o!=='object')return'';return o.url||o.video_url||o.videoUrl||''};
+  const fromAny=v=>{if(typeof v==='string')return isHttpUrl(v)?v:'';if(Array.isArray(v))return v.map(fromAny).find(Boolean)||'';if(!v||typeof v!=='object')return'';return fromObj(v)||fromAny(v.output)||fromAny(v.result)||fromAny(v.data)||''};
+  return fromObj(j)||fromAny(j.output)||fromAny(j.result)||fromAny(j.data)||fromObj(j.video||{})||'';
+}
+function extractVideoStatus(j){
+  if(!j||typeof j!=='object')return'';
+  const data=j.data&&!Array.isArray(j.data)?j.data:{};
+  const output=j.output&&typeof j.output==='object'?j.output:{};
+  const result=j.result&&typeof j.result==='object'?j.result:{};
+  return String(j.status||j.state||data.status||data.state||output.status||output.state||result.status||result.state||'').toLowerCase();
+}
+function extractVideoId(j){
+  if(!j||typeof j!=='object')return'';
+  const data=j.data&&!Array.isArray(j.data)?j.data:{};
+  const output=j.output&&typeof j.output==='object'?j.output:{};
+  const result=j.result&&typeof j.result==='object'?j.result:{};
+  return j.video_id||j.videoId||j.id||j.task_id||j.taskId||data.video_id||data.videoId||data.id||data.task_id||data.taskId||output.video_id||output.id||result.video_id||result.id||'';
+}
+function buildVideoStatusUrl(base,cfg,taskId,model,videoMode){
+  let url=String(cfg.statusPath||VIDEO_STATUS_PATH_DEFAULT).split('{id}').join(encodeURIComponent(taskId)).split('{model}').join(encodeURIComponent(model||cfg.model||''));
+  if(!isHttpUrl(url))url=String(base||'').replace(/\/$/,'')+(url.startsWith('/')?url:('/'+url));
+  if((videoMode==='keyframe'||videoMode==='reference')&&(model||cfg.model)&&!/([?&])model_name=/.test(url))url+=(url.includes('?')?'&':'?')+'model_name='+encodeURIComponent(model||cfg.model);
+  return url;
+}
+function collectVideoRefs(opts={}){
+  const first=firstHttpUrl(opts.firstFrame,opts.first_frame,opts.firstFrameUrl,opts.first_frame_url);
+  const last=firstHttpUrl(opts.lastFrame,opts.last_frame,opts.lastFrameUrl,opts.last_frame_url);
+  let refs=httpUrlsFrom(opts.images||opts.referenceImages||opts.reference_images||opts.referenceUrls||opts.reference_urls||opts.reference||opts.referenceImage||opts.reference_image||opts.imageUrls||opts.image_urls||opts.image_url||opts.refs||opts.refUrls||opts.refUrl||opts.ref_url||opts.image||opts.imageUrl||opts.referenceUrl||opts.assetUrl);
+  refs=[...new Set(refs.filter(u=>u!==first&&u!==last))];
+  const wantsFrames=opts.omni==='首尾帧'||opts.frameMode==='keyframe'||opts.videoMode==='keyframe';
+  if(!first&&!last&&wantsFrames&&refs.length){return{firstFrame:refs[0],lastFrame:refs[1]||'',refs:[]}}
+  return{firstFrame:first,lastFrame:last,refs};
+}
+function buildVideoSubmitBody(model,prompt,opts={},cfg={}){
+  const submitPath=String(cfg.videoSubmitPath||VIDEO_SUBMIT_PATH_DEFAULT).trim();
+  if(submitPath!=='/videos')return{model,prompt,ratio:opts.ratio||state.ratio,duration:opts.duration||state.duration};
+  const {firstFrame,lastFrame,refs}=collectVideoRefs(opts);
+  const body={model,prompt,mode:'text',seconds:String(opts.duration||5),size:opts.size||opts.resolution||'720P',aspect_ratio:(opts.ratio&&opts.ratio!=='Auto')?opts.ratio:'16:9'};
+  if(firstFrame||lastFrame){body.mode='keyframe';if(firstFrame)body.first_frame=firstFrame;if(lastFrame)body.last_frame=lastFrame}
+  else if(refs.length){body.mode='reference';body.images=refs}
+  return body;
+}
+function buildVideoSubmitUrl(base,cfg){
+  const submitPath=String(cfg.videoSubmitPath||VIDEO_SUBMIT_PATH_DEFAULT).trim()||VIDEO_SUBMIT_PATH_DEFAULT;
+  return isHttpUrl(submitPath)?submitPath:String(base||'').replace(/\/$/,'')+(submitPath.startsWith('/')?submitPath:('/'+submitPath));
+}
+async function readJsonResponse(r){try{return await r.json()}catch(e){return null}}
 async function pollVideoResult(base,headers,cfg,taskId,opts={}){
-const tpl=(cfg.statusPath||VIDEO_STATUS_PATH_DEFAULT).replace('{id}',encodeURIComponent(taskId));
-const path=tpl.startsWith('/')?tpl:('/'+tpl);
+const url=buildVideoStatusUrl(base,cfg,taskId,opts.model||cfg.model||'',opts.videoMode||opts.mode&&['keyframe','reference'].includes(opts.mode)?(opts.videoMode||opts.mode):'');
 const interval=opts.pollIntervalMs??2000,timeout=opts.pollTimeoutMs??120000,deadline=Date.now()+timeout;
+const doneStatuses=['succeeded','success','completed','complete','done','finished'];
+const activeStatuses=['','queued','queue','pending','processing','running','in_progress','in-progress','created','submitted','waiting','generating'];
 while(true){
-  const r=await fetch(base+path,{headers});if(!r.ok)throw new Error('视频状态查询 HTTP '+r.status);
-  const j=await r.json();const url=extractVideoUrl(j),st=extractVideoStatus(j);
-  if(url&&(!st||['succeeded','success','completed','complete','done','finished'].includes(st)))return url;
-  if(['failed','error','cancelled','canceled'].includes(st))throw new Error('视频任务失败（状态 '+st+'）');
+  const r=await fetch(url,{headers});const j=await readJsonResponse(r);
+  if(!r.ok)throw new Error(videoResponseError(j)||('视频状态查询 HTTP '+r.status));
+  const responseError=videoResponseError(j);if(responseError)throw new Error(responseError);
+  const videoUrl=extractVideoUrl(j),st=extractVideoStatus(j);
+  if(videoUrl&&(!st||doneStatuses.includes(st)||!activeStatuses.includes(st)))return videoUrl;
+  if(['failed','error','cancelled','canceled'].includes(st))throw new Error(j.message||j.error?.message||('视频任务失败（状态 '+st+'）'));
   if(Date.now()+interval>deadline)throw new Error('视频任务轮询超时（'+Math.round(timeout/1000)+'s）');
   await new Promise(res=>setTimeout(res,interval));
 }
@@ -693,11 +784,14 @@ async function callReal(cap,prompt,opts={}){
 const c=getCfg()[cap],base=c.baseUrl.replace(/\/$/,''),model=c.model||opts.model||state.model,headers={Authorization:'Bearer '+c.apiKey,'Content-Type':'application/json'};
 if(cap==='llm'){const r=await fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages:[{role:'user',content:prompt}]})});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();return{type:'text',text:j.choices?.[0]?.message?.content||JSON.stringify(j)}}
 if(cap==='image'){const r=await fetch(base+'/images/generations',{method:'POST',headers,body:JSON.stringify({model,prompt,n:1,size:opts.size||'1024x1024'})});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();const d=j.data?.[0]||{};return{type:'image',url:d.url||(d.b64_json?('data:image/png;base64,'+d.b64_json):'')}}
-const r=await fetch(base+'/video/generations',{method:'POST',headers,body:JSON.stringify({model,prompt,ratio:opts.ratio||state.ratio,duration:opts.duration||state.duration})});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();
+const submitBody=buildVideoSubmitBody(model,prompt,opts,c);
+const r=await fetch(buildVideoSubmitUrl(base,c),{method:'POST',headers,body:JSON.stringify(submitBody)});const j=await readJsonResponse(r);
+if(!r.ok)throw new Error(videoResponseError(j)||('HTTP '+r.status));
+const responseError=videoResponseError(j);if(responseError)throw new Error(responseError);
 const directUrl=extractVideoUrl(j);
 if(directUrl)return{type:'video',url:directUrl,raw:j};
-const taskId=j.id||j.task_id||j.data?.id||j.data?.task_id||j.taskId;
-if(taskId){const url=await pollVideoResult(base,headers,c,taskId,opts);return{type:'video',url,raw:j,taskId}}
+const taskId=extractVideoId(j);
+if(taskId){const url=await pollVideoResult(base,headers,c,taskId,{...opts,model,videoMode:submitBody.mode});return{type:'video',url,raw:j,taskId}}
 return{type:'video',url:'',raw:j}
 }
 async function runGeneration(cap,prompt,opts={}){
@@ -783,7 +877,38 @@ document.addEventListener('click',e=>{if(!e.target.closest('.popmenu')&&!e.targe
 function showWechat(){$('#wechat-popup').classList.add('open')}
 function closeModal(){$('#modal').classList.remove('open')}
 function openModal(html){$('#modal-body').innerHTML=html;$('#modal').classList.add('open')}
-function closeActivity(){$('#activity-popup').classList.remove('open');sessionStorage.setItem('pavo_popup_seen','1')}
+// ---------- Image preview lightbox (global) ----------
+function openImagePreview(src){if(!src)return;const lb=$('#img-lightbox'),im=$('#lb-img'),lk=$('#lb-open');if(!lb||!im)return;im.src=src;if(lk){if(/^https?:\/\//i.test(src)){lk.href=src;lk.style.display=''}else lk.style.display='none'}lb.classList.add('open')}
+function closeImagePreview(){const lb=$('#img-lightbox');if(lb)lb.classList.remove('open');const im=$('#lb-img');if(im){if(typeof im.removeAttribute==='function')im.removeAttribute('src');else im.src=''}}
+document.addEventListener('keydown',e=>{
+  if(!e)return;
+  if(e.key==='Escape'||e.keyCode===27){closeImagePreview();return}
+  // Editor shortcuts (V11): only on the canvas editor, not while typing in a field, not over an open modal.
+  const inEditor=(location.hash||'').startsWith('#/editor');
+  const tag=((e.target&&e.target.tagName)||'').toLowerCase();
+  const typing=tag==='input'||tag==='textarea'||tag==='select';
+  const modalOpen=$('#modal')&&$('#modal').classList&&$('#modal').classList.contains('open');
+  if(!inEditor||typing||modalOpen)return;
+  const k=e.key;
+  if((k==='Delete'||k==='Backspace')){if(state.selectedConn){deleteSelectedConnection();e.preventDefault()}else if(state.selectedNode){const p=currentProject();const idx=p?(p.nodes||[]).findIndex(n=>n.id===state.selectedNode):-1;if(idx>=0){delNode(idx);e.preventDefault()}}}
+  else if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&(k==='z'||k==='Z')){undoEditor();e.preventDefault()}
+  else if((e.ctrlKey||e.metaKey)&&e.shiftKey&&(k==='z'||k==='Z')){redoEditor();e.preventDefault()}
+  else if((e.ctrlKey||e.metaKey)&&(k==='y'||k==='Y')){redoEditor();e.preventDefault()}
+  else if((e.ctrlKey||e.metaKey)&&(k==='d'||k==='D')){duplicateNode();e.preventDefault()}
+  else if((e.ctrlKey||e.metaKey)&&(k==='='||k==='+')){setZoom(10);e.preventDefault()}
+  else if((e.ctrlKey||e.metaKey)&&k==='-'){setZoom(-10);e.preventDefault()}
+  else if((e.ctrlKey||e.metaKey)&&k==='0'){fitCanvas();e.preventDefault()}
+  else if(e.altKey&&e.shiftKey&&(k==='F'||k==='f')){tidyNodes();e.preventDefault()}
+});
+function closeActivity(){$('#activity-popup').classList.remove('open');LS.set('pavo_popup_seen',1)}
+// ---------- Home promo bar / banner rotation (V11) ----------
+const PROMOS=['Seedance2.5 flash 模型正式上线 ✨','全能图片 G2.6 重磅上线🔥'];
+let promoIdx=0,promoTimer=null;
+function startPromoLoop(){const el=$('#promo-text');if(!el)return;promoTimer=setInterval(()=>{promoIdx=(promoIdx+1)%PROMOS.length;const t=$('#promo-text');if(t)t.textContent=PROMOS[promoIdx]},4000)}
+function closePromo(){if(promoTimer)clearInterval(promoTimer);const b=$('#promo-bar');if(b)b.remove()}
+const BANNER3_ROTATE=['品牌视觉识别设计','高转化时尚模特图','AI 漫剧高级运镜'];
+let banner3Idx=0,banner3Timer=null;
+function startBannerLoop(){banner3Timer=setInterval(()=>{banner3Idx=(banner3Idx+1)%BANNER3_ROTATE.length;const t=$('#banner-3-title');if(t)t.textContent=BANNER3_ROTATE[banner3Idx]},5000)}
 function shareText(t){if(navigator.clipboard)navigator.clipboard.writeText(t+' — 来自 Pavo Clone（本地）');alert('已复制分享文本')}
 
 // ---------- User / credits / top bar (logged-in) ----------
@@ -840,10 +965,34 @@ function renderPricing(){
 }
 function pricingInfo(what){const el=$('#pricing-note');if(el)el.textContent=what+'：最新一次实测中弹窗内未发现该入口，详细规则请以原站为准。'}
 function upgradePlan(name){const el=$('#pricing-note');if(el)el.textContent='本地复刻版无支付功能，未发起购买，套餐仍为 Free。「'+name+'」套餐未生效。'}
+function creditTasks(){return LS.get('pavo_credit_tasks',{checkinDate:'',wechat:false,phone:false})}
+function addCredits(n){const c=getCredits()+n;LS.set('pavo_credits',c);renderUser();return c}
 function openCredits(){
-  openModal(`<h3>积分超市</h3><p>当前积分：<b class="credits-val">${getCredits()}</b></p><div class="grid">${PACKS.map(p=>`<div class="card"><div class="body"><b>${p.n} 积分</b><div style="font-size:20px;margin:6px 0">¥${p.price}</div><div class="muted">${p.unit}</div><button class="primary" style="margin-top:10px" onclick="buyPack(${p.n})">购买</button></div></div>`).join('')}</div><p id="credits-note" class="muted">积分可通过购买积分包或开通会员套餐获得（本地复刻版说明）。</p><div class="row"><button onclick="closeModal()">关闭</button></div>`);
+  const t=creditTasks();const today=new Date().toDateString();const secs=LS.get('pavo_video_seconds',0);
+  openModal(`<h3>积分超市</h3><p>积分余额：<b class="credits-val">${getCredits()}</b></p><div class="grid">${PACKS.map(p=>`<div class="card"><div class="body"><b>${p.n} 积分</b><div style="font-size:20px;margin:6px 0">¥${p.price}</div><div class="muted">${p.unit}</div><button class="primary" style="margin-top:10px" onclick="buyPack(${p.n})">购买</button></div></div>`).join('')}</div>
+  <h4 style="margin-top:16px">获取积分规则</h4>
+  <div class="row between"><span>每日签到 +5 积分</span><button ${t.checkinDate===today?'disabled':''} onclick="doCreditTask('checkin')">${t.checkinDate===today?'今日已签到 ✓':'签到'}</button></div>
+  <div class="row between"><span>邀请好友 +100 积分/人</span><span class="muted">分享本站链接给好友即可（演示）</span></div>
+  <h4 style="margin-top:16px">任务中心</h4>
+  <div class="row between"><span>新用户绑定微信 +40 积分</span><button ${t.wechat?'disabled':''} onclick="doCreditTask('wechat')">${t.wechat?'已完成 ✓':'绑定微信'}</button></div>
+  <div class="row between"><span>新用户绑定手机 +10 积分</span><button ${t.phone?'disabled':''} onclick="doCreditTask('phone')">${t.phone?'已完成 ✓':'绑定手机'}</button></div>
+  <div class="row between"><span>购买套餐 +2000 积分</span><button onclick="openPricing()">去开通</button></div>
+  <h4 style="margin-top:16px">兑换区</h4>
+  <div class="row between"><span>100 积分兑换 25 秒视频时长（已拥有 ${secs} 秒）</span><button onclick="exchangeCredits()">兑换</button></div>
+  <p id="credits-note" class="muted">积分可通过购买积分包、签到、任务或开通会员套餐获得（本地复刻版：任务为本地模拟，余额本地生效）。</p><div class="row"><button onclick="closeModal()">关闭</button></div>`);
 }
 function buyPack(n){const el=$('#credits-note');if(el)el.textContent='本地复刻版无支付功能，未发起购买，'+n+' 积分包未生效，积分余额不变。'}
+function doCreditTask(kind){
+  const t=creditTasks();const today=new Date().toDateString();let gain=0,msg='';
+  if(kind==='checkin'){if(t.checkinDate===today)return;t.checkinDate=today;gain=5;msg='签到成功，+5 积分'}
+  else if(kind==='wechat'){if(t.wechat)return;t.wechat=true;gain=40;msg='绑定微信成功（本地模拟），+40 积分'}
+  else if(kind==='phone'){if(t.phone)return;t.phone=true;gain=10;msg='绑定手机成功（本地模拟），+10 积分'}
+  LS.set('pavo_credit_tasks',t);addCredits(gain);openCredits();const el=$('#credits-note');if(el)el.textContent=msg+'，当前余额 '+getCredits()+'。';
+}
+function exchangeCredits(){
+  if(getCredits()<100){openCredits();const el=$('#credits-note');if(el)el.textContent='积分不足 100，无法兑换。';return}
+  addCredits(-100);LS.set('pavo_video_seconds',LS.get('pavo_video_seconds',0)+25);openCredits();const el=$('#credits-note');if(el)el.textContent='兑换成功：+25 秒视频时长。';
+}
 
 // ---------- Contest ----------
 function renderContest(){const s=LS.get('pavo_contest',null);$('#contest-state').textContent=s?('已报名（本地记录）：'+s.time):'尚未报名';$('#contest-btn').textContent=s?'已报名 ✓':'立即报名'}
@@ -853,14 +1002,23 @@ function bannerGo(tab){setFeedTab(tab);document.querySelector('#feed-grid')?.scr
 // ---------- Skills ----------
 const SKILL_CATS=['全部','商业广告','专业影视','动漫游戏','短剧漫剧','自媒体创作','特效玩法','音乐MV','教育培训'];
 const PRESET_SKILLS=[
+{name:'AI漫剧高级运镜',cat:'短剧漫剧',fav:96,use:1520,desc:'漫剧专用的高级运镜组合：推拉摇移、环绕、跟随与升降镜头一键编排，让静态画面拥有电影级调度。',tpl:'用漫剧高级运镜拍摄：{prompt}',updated:'2026-11-12'},
+{name:'AI数字人',cat:'自媒体创作',fav:88,use:1390,desc:'上传形象或选择预设，生成可说话的数字人出镜视频，口型与表情自然同步，适合口播与课程讲解。',tpl:'数字人出镜口播，文案：{prompt}',updated:'2026-11-12'},
+{name:'AI漫剧',cat:'短剧漫剧',fav:92,use:1470,desc:'输入剧本或梗概，自动生成漫剧分镜画面与连贯剧情视频，角色与画风保持一致，新手也能快速开更。',tpl:'生成漫剧，剧情：{prompt}',updated:'2026-11-12'},
+{name:'炫酷一镜到底广告',cat:'商业广告',fav:42,use:88,desc:'一镜到底运镜的品牌广告片：镜头无缝穿梭于场景之间，穿屏转场与高燃节奏拉满，适合产品发布与品牌大片。',tpl:'一镜到底广告片：{prompt}',updated:'2026-11-12'},
+{name:'英语课文与绘本动画',cat:'教育培训',fav:64,use:830,desc:'把英语课文与绘本故事转成带配音的动画视频，图文同步、发音标准，适合课堂教学与亲子共读。',tpl:'把这段英语课文做成绘本动画：{prompt}',updated:'2026-11-12'},
+{name:'第一视角FPV穿越生',cat:'特效玩法',fav:71,use:960,desc:'第一人称 FPV 穿越镜头：高速穿梭于城市、山林与室内空间，沉浸感拉满的飞行视角短片。',tpl:'FPV第一视角穿越：{prompt}',updated:'2026-11-12'},
+{name:'AI战斗导演',cat:'专业影视',fav:77,use:1040,desc:'武打与战斗场面的动作编排：招式拆解、节奏卡点与镜头调度，生成高燃打斗片段。',tpl:'战斗场面导演：{prompt}',updated:'2026-11-12'},
+{name:'高转化时尚模特图',cat:'商业广告',fav:31,use:64,desc:'电商时尚模特展示图：高转化构图与商业级布光，模特姿态自然、服装细节清晰，适合商品主图与详情页。',tpl:'时尚模特商业图：{prompt}',updated:'2026-11-12'},
+{name:'韦斯·安德森风格短片',cat:'专业影视',fav:58,use:690,desc:'对称构图、马卡龙色调与居中调度的安德森式美学短片，一键复刻经典作者电影风格。',tpl:'韦斯·安德森风格短片：{prompt}',updated:'2026-11-12'},
+{name:'原创潮玩角色设计',cat:'动漫游戏',fav:66,use:780,desc:'原创潮玩角色设定：造型、配色与三视图一站生成，适合盲盒、手办与 IP 形象创作。',tpl:'原创潮玩角色设计：{prompt}',updated:'2026-11-12'},
+{name:'选角导演与角色设定',cat:'专业影视',fav:69,use:860,desc:'为剧本角色做选角与设定：外貌、气质、服装与人物小传一次成型，并保持全剧形象一致。',tpl:'为角色做选角与设定：{prompt}',updated:'2026-11-12'},
 {name:'智能分镜',cat:'专业影视',fav:980,use:126000,desc:'输入剧情自动拆解分镜脚本与镜头语言。',tpl:'为这段剧情生成智能分镜：{prompt}'},
 {name:'漫剧运镜',cat:'短剧漫剧',fav:860,use:98400,desc:'漫剧专用运镜组合，推拉摇移一键编排。',tpl:'用漫剧运镜拍摄：{prompt}'},
 {name:'角色一致性',cat:'动漫游戏',fav:920,use:87300,desc:'多镜头保持同一角色形象一致。',tpl:'保持角色一致性生成：{prompt}'},
 {name:'生物机制可视化教学',cat:'教育培训',fav:17,use:29,desc:'一句话生成指定学科、任意主题的 3D 风格科学可视化教学视频，包含完整旁白与字幕。',tpl:'用3D可视化方式讲解：{prompt}，带旁白和字幕'},
-{name:'炫酷一镜到底广告',cat:'商业广告',fav:42,use:88,desc:'一镜到底运镜的品牌广告片，穿屏转场，高燃节奏。',tpl:'一镜到底广告片：{prompt}'},
 {name:'一镜到底 12 种相机运镜',cat:'专业影视',fav:17,use:33,desc:'12种经典相机运镜在一镜到底中依次呈现。',tpl:'用一镜到底+多运镜拍摄：{prompt}'},
 {name:'AI动漫风',cat:'动漫游戏',fav:24,use:57,desc:'将画面转成AI动漫风格短片。',tpl:'动漫风格短片：{prompt}'},
-{name:'高转化时尚模特图',cat:'商业广告',fav:31,use:64,desc:'电商时尚模特展示图，高转化构图。',tpl:'时尚模特商业图：{prompt}'},
 {name:'AI宠物拟人',cat:'特效玩法',fav:19,use:41,desc:'宠物拟人化趣味短视频。',tpl:'宠物拟人化：{prompt}'},
 {name:'AI写真',cat:'自媒体创作',fav:28,use:73,desc:'个人写真风格图像生成。',tpl:'写真风格：{prompt}'},
 {name:'换装试衣',cat:'商业广告',fav:22,use:49,desc:'上传人物图，虚拟换装试衣。',tpl:'虚拟换装试衣：{prompt}'},
@@ -875,34 +1033,25 @@ const PRESET_SKILLS=[
 {name:'探店短视频',cat:'自媒体创作',fav:29,use:118,desc:'探店打卡风格短视频。',tpl:'探店短视频：{prompt}'},
 {name:'二次元角色立绘',cat:'动漫游戏',fav:61,use:260,desc:'二次元角色立绘与设定图。',tpl:'二次元角色立绘：{prompt}'},
 {name:'游戏CG预告',cat:'动漫游戏',fav:48,use:175,desc:'游戏CG风格预告片。',tpl:'游戏CG预告：{prompt}'},
-{name:'像素风小游戏画面',cat:'动漫游戏',fav:21,use:66,desc:'像素风游戏画面生成。',tpl:'像素风画面：{prompt}'},
 {name:'国风仙侠短片',cat:'短剧漫剧',fav:73,use:320,desc:'国风仙侠题材短剧片段。',tpl:'国风仙侠短片：{prompt}'},
 {name:'霸总短剧片段',cat:'短剧漫剧',fav:66,use:410,desc:'都市短剧高能片段生成。',tpl:'都市短剧片段：{prompt}'},
 {name:'悬疑反转短剧',cat:'短剧漫剧',fav:54,use:230,desc:'带反转的悬疑短剧片段。',tpl:'悬疑反转短剧：{prompt}'},
 {name:'绘本故事视频',cat:'教育培训',fav:39,use:150,desc:'儿童绘本故事转动态视频。',tpl:'绘本故事视频：{prompt}'},
-{name:'数学公式可视化',cat:'教育培训',fav:18,use:44,desc:'数学公式动态可视化讲解。',tpl:'公式可视化讲解：{prompt}'},
 {name:'历史事件重现',cat:'教育培训',fav:27,use:83,desc:'历史事件场景重现短片。',tpl:'历史事件重现：{prompt}'},
-{name:'企业培训课件视频',cat:'教育培训',fav:16,use:38,desc:'培训课件转讲解视频。',tpl:'培训课件视频：{prompt}'},
 {name:'电影级调色',cat:'专业影视',fav:47,use:160,desc:'为画面套用电影级调色风格。',tpl:'电影级调色：{prompt}'},
 {name:'老照片修复上色',cat:'专业影视',fav:52,use:190,desc:'老照片修复并上色成短片。',tpl:'老照片修复上色：{prompt}'},
 {name:'航拍延时大片',cat:'专业影视',fav:35,use:110,desc:'航拍延时摄影风格大片。',tpl:'航拍延时：{prompt}'},
-{name:'慢动作特写',cat:'专业影视',fav:24,use:77,desc:'慢动作特写镜头生成。',tpl:'慢动作特写：{prompt}'},
-{name:'粒子特效转场',cat:'特效玩法',fav:31,use:99,desc:'粒子消散/汇聚特效转场。',tpl:'粒子特效转场：{prompt}'},
 {name:'变身特效',cat:'特效玩法',fav:43,use:180,desc:'人物变身特效短视频。',tpl:'变身特效：{prompt}'},
 {name:'时空穿越转场',cat:'特效玩法',fav:37,use:130,desc:'时空穿越感转场镜头。',tpl:'时空穿越转场：{prompt}'},
 {name:'水墨风转场',cat:'特效玩法',fav:22,use:58,desc:'水墨晕染风格转场。',tpl:'水墨风转场：{prompt}'},
-{name:'歌词排版MV',cat:'音乐MV',fav:28,use:92,desc:'歌词动态排版MV。',tpl:'歌词排版MV：{prompt}'},
-{name:'乐队现场风MV',cat:'音乐MV',fav:19,use:47,desc:'乐队现场演出氛围MV。',tpl:'乐队现场MV：{prompt}'},
 {name:'国风音乐MV',cat:'音乐MV',fav:34,use:105,desc:'国风音乐MV画面。',tpl:'国风MV：{prompt}'},
 {name:'美食特写广告',cat:'商业广告',fav:49,use:220,desc:'美食特写广告镜头。',tpl:'美食特写广告：{prompt}'},
 {name:'汽车大片运镜',cat:'商业广告',fav:41,use:135,desc:'汽车广告大片运镜。',tpl:'汽车大片：{prompt}'},
 {name:'房产漫游视频',cat:'商业广告',fav:26,use:71,desc:'房产室内漫游视频。',tpl:'房产漫游：{prompt}'},
-{name:'vlog片头生成',cat:'自媒体创作',fav:23,use:64,desc:'个人vlog片头动画。',tpl:'vlog片头：{prompt}'},
 {name:'知识卡点视频',cat:'自媒体创作',fav:30,use:88,desc:'知识类卡点短视频。',tpl:'知识卡点视频：{prompt}'},
 {name:'动漫MMD风',cat:'动漫游戏',fav:36,use:122,desc:'MMD风格动漫视频。',tpl:'MMD风视频：{prompt}'},
 {name:'武侠打斗片段',cat:'短剧漫剧',fav:58,use:280,desc:'武侠打斗短剧片段。',tpl:'武侠打斗：{prompt}'},
-{name:'科幻机甲预告',cat:'动漫游戏',fav:45,use:168,desc:'科幻机甲预告片。',tpl:'机甲预告：{prompt}'},
-{name:'化学实验可视化',cat:'教育培训',fav:14,use:31,desc:'化学实验过程可视化视频。',tpl:'化学实验可视化：{prompt}'}
+{name:'科幻机甲预告',cat:'动漫游戏',fav:45,use:168,desc:'科幻机甲预告片。',tpl:'机甲预告：{prompt}'}
 ];
 function fmtUse(n){return n>=10000?((n/10000).toFixed(1).replace(/\.0$/,'')+'万次使用'):(n+'次使用')}
 function allSkills(){return PRESET_SKILLS.concat(LS.get('pavo_custom_skills',[]))}
@@ -917,7 +1066,7 @@ function setSkillTab(t){state.skillTab=t;$$('#skill-tabs button').forEach(b=>b.c
 function setSkillCat(c){state.skillCat=c;renderSkills()}
 function skillCard(s,i){
   const fav=isFavSkill(s.name),idx=skillIdx(s.name);
-  return `<div class="card"><div class="cover g${(i%8)+1}"></div><div class="body"><b>${esc(s.name)}</b><div class="muted">${esc(s.cat)} · ❤ ${s.fav+(fav?1:0)} · ${fmtUse(s.use)}</div><div class="row" style="margin-top:8px"><button onclick="showSkill(${idx})">查看</button><button onclick="toggleFavSkillIdx(${idx})">${fav?'❤ 已收藏':'🤍 收藏'}</button><button class="accent" onclick="useSkill(${idx})">去使用</button></div></div></div>`;
+  return `<div class="card" style="cursor:pointer" onclick="showSkill(${idx})"><div class="cover g${(i%8)+1}"><button class="fav-star" title="收藏" onclick="event.stopPropagation();toggleFavSkillIdx(${idx})">${fav?'★':'☆'}</button></div><div class="body"><b>${esc(s.name)}</b><p style="margin:6px 0">${esc(s.desc||'')}</p><span class="badge">${esc(s.cat)}</span></div></div>`;
 }
 function renderSkills(){
   const catsEl=$('#skill-cats');if(!catsEl)return;
@@ -929,8 +1078,20 @@ function renderSkills(){
   list=list.filter(s=>(state.skillCat==='全部'||s.cat===state.skillCat)&&s.name.toLowerCase().includes(q));
   $('#skill-grid').innerHTML=list.length?list.map((s,i)=>skillCard(s,i)).join(''):'<p class="muted">'+(state.skillTab==='fav'?'还没有收藏的 Skill，去精选里点收藏。':state.skillTab==='mine'?'还没有自建 Skill，用右上角「新建Skill ▾」创建或导入。':'暂无技能')+'</p>';
 }
-function showSkill(i){const s=allSkills()[i];if(!s)return;const fav=isFavSkill(s.name);
-  openModal(`<h3>${esc(s.name)}</h3><div class="player g${(i%8)+1}" style="height:220px">▶ 示例预览（占位）</div><p>${esc(s.desc||'')}</p><p class="muted">分类：${esc(s.cat)} · ❤ ${s.fav} · ${fmtUse(s.use)}</p><p class="muted">提示词模板：${esc(s.tpl)}</p><div class="row"><button class="primary" onclick="useSkill(${i});closeModal()">去使用 Skill</button><button onclick="toggleFavSkillIdx(${i});showSkill(${i})">${fav?'❤ 已收藏':'🤍 收藏'}</button><button onclick="shareSkillIdx(${i})">分享</button><button onclick="closeModal()">关闭</button></div>`)}
+function showSkill(i){const s=allSkills()[i];if(!s)return;
+  openModal(`<div class="cover g${(i%8)+1}" style="height:240px;border-radius:12px"></div><h3 style="margin-top:14px">${esc(s.name)}</h3><p>${esc(s.desc||'')}</p><p class="muted">分类：${esc(s.cat)}</p>${s.updated?`<p class="muted">最后更新时间：${esc(s.updated)}</p>`:''}<div class="row"><button onclick="shareSkillIdx(${i})">分享</button><button class="primary" onclick="useSkill(${i});closeModal()">去使用 Skill</button><button onclick="closeModal()">关闭</button></div>`)}
+function openSkillBarPicker(kind){
+  let items,cur;
+  if(kind==='skill'){items=allSkills().map(s=>s.name);cur=state.skillsBarSkill||'未选择'}
+  else{items=MODELS.llm;cur=kind==='agent'?state.skillsBarAgent:state.skillsBarModel}
+  openModal(`<h3>选择${kind==='agent'?'Agent':kind==='model'?'模型':'Skill'}</h3><div class="row">${items.map((n,ix)=>`<button class="${n===cur?'primary':''}" onclick="pickSkillBar('${kind}',${ix})">${esc(n)}</button>`).join('')}</div><div class="row" style="margin-top:10px"><button onclick="closeModal()">取消</button></div>`);
+}
+function pickSkillBar(kind,ix){
+  if(kind==='agent'){state.skillsBarAgent=MODELS.llm[ix];const el=$('#skills-agent-name');if(el)el.textContent=state.skillsBarAgent}
+  else if(kind==='model'){state.skillsBarModel=MODELS.llm[ix];const el=$('#skills-model-name');if(el)el.textContent=state.skillsBarModel}
+  else{state.skillsBarSkill=allSkills()[ix].name;const el=$('#skills-skill-name');if(el)el.textContent=state.skillsBarSkill}
+  closeModal();
+}
 function useSkill(i){const s=allSkills()[i];if(!s)return;state.skill=s;const chip=$('#skill-chip');chip.innerHTML=`<span class="chip">${esc(s.name)} ✕</span>`;chip.onclick=()=>{state.skill=null;chip.innerHTML=''};go('home')}
 // 新建Skill ▾ dropdown
 function toggleSkillNewMenu(e){e.stopPropagation();$('#skill-new-menu').classList.toggle('open')}
@@ -956,49 +1117,48 @@ function renderSkillDrawer(){
 
 // ---------- Works / Pavo.Show / Detail ----------
 const WORKS=[
-{id:1,title:'明天见',author:'示例作者A',time:'2026-11-30 19:52',tag:'短剧',cat:'画布',grad:1,dur:'02:19',prompt:'一个小土豆的温暖冒险故事',desc:'一个小土豆的温暖冒险，AI 动漫短剧示例作品。',tags:['AI动漫','短剧']},
-{id:2,title:'读心术',author:'示例作者A',time:'2026-11-28 14:20',tag:'短剧',cat:'短剧',grad:2,dur:'01:45',prompt:'都市短剧：能听见心声的女孩',desc:'能听见心声的女孩在都市里遇见了沉默的他。',tags:['都市','短剧']},
-{id:3,title:'山海奇缘',author:'示例作者B',time:'2026-11-27 09:10',tag:'短剧',cat:'短剧',grad:3,dur:'02:02',prompt:'东方幻想短剧预告',desc:'东方幻想世界的一段奇缘预告。',tags:['幻想','短剧']},
-{id:4,title:'品牌概念片',author:'示例作者C',time:'2026-11-26 20:00',tag:'画布',cat:'画布',grad:4,dur:'00:45',prompt:'极简科技品牌概念广告',desc:'极简科技风品牌概念广告片。',tags:['广告','品牌']},
-{id:5,title:'海边日记',author:'示例作者B',time:'2026-11-25 11:30',tag:'发现',cat:'发现',grad:5,dur:'01:12',prompt:'夏日海边治愈短片',desc:'夏日海边的治愈日记。',tags:['治愈']},
-{id:6,title:'霓虹都市',author:'示例作者D',time:'2026-11-24 23:41',tag:'发现',cat:'发现',grad:6,dur:'00:58',prompt:'赛博朋克城市夜景',desc:'霓虹灯下的未来都市夜景。',tags:['赛博朋克']},
-{id:7,title:'森林来信',author:'示例作者C',time:'2026-11-23 08:05',tag:'发现',cat:'发现',grad:7,dur:'01:30',prompt:'森林里的一封信',desc:'一封来自森林深处的信。',tags:['自然','治愈']},
-{id:8,title:'一镜餐厅',author:'示例作者D',time:'2026-11-22 19:19',tag:'画布',cat:'画布',grad:8,dur:'01:05',prompt:'一镜到底美食广告',desc:'一镜到底的美食广告，运镜示例。',tags:['广告','一镜到底']},
-{id:9,title:'星际漫游',author:'示例作者A',time:'2026-11-21 16:16',tag:'发现',cat:'发现',grad:2,dur:'02:30',prompt:'星际漫游科幻短片',desc:'一段星际漫游的科幻旅程。',tags:['科幻']},
-{id:10,title:'古镇清晨',author:'示例作者B',time:'2026-11-20 07:07',tag:'发现',cat:'发现',grad:3,dur:'01:18',prompt:'古镇清晨纪实短片',desc:'清晨古镇的烟火气。',tags:['纪实']},
-{id:11,title:'机甲觉醒',author:'示例作者D',time:'2026-11-19 21:21',tag:'短剧',cat:'短剧',grad:6,dur:'02:44',prompt:'机甲觉醒动漫短剧',desc:'少年与机甲的故事开篇。',tags:['动漫','机甲']},
-{id:12,title:'花开有时',author:'示例作者C',time:'2026-11-18 10:10',tag:'画布',cat:'画布',grad:7,dur:'00:52',prompt:'花开延时摄影风格短片',desc:'花开有时的延时之美。',tags:['自然']},
-{id:13,title:'城市跑者',author:'示例作者A',time:'2026-11-17 06:30',tag:'发现',cat:'发现',grad:4,dur:'01:01',prompt:'城市晨跑跟拍短片',desc:'跟着跑者穿过清晨的城市。',tags:['运动']},
-{id:14,title:'深海来信',author:'示例作者B',time:'2026-11-16 22:22',tag:'短剧',cat:'短剧',grad:5,dur:'02:11',prompt:'深海主题悬疑短剧',desc:'来自深海的一封信，悬疑开篇。',tags:['悬疑','短剧']}
+{id:1,title:'明天见',author:'阿梨',time:'2026-11-30 19:52',tag:'短剧',cat:'画布',grad:1,dur:'02:19',prompt:'一个小土豆的温暖冒险故事',desc:'一个小土豆的温暖冒险，AI 动漫短剧示例作品。',tags:['AI动漫','短剧']},
+{id:2,title:'读心术',author:'阿梨',time:'2026-11-28 14:20',tag:'短剧',cat:'短剧',grad:2,dur:'01:45',prompt:'都市短剧：能听见心声的女孩',desc:'能听见心声的女孩在都市里遇见了沉默的他。',tags:['都市','短剧']},
+{id:3,title:'山海奇缘',author:'南风',time:'2026-11-27 09:10',tag:'短剧',cat:'短剧',grad:3,dur:'02:02',prompt:'东方幻想短剧预告',desc:'东方幻想世界的一段奇缘预告。',tags:['幻想','短剧']},
+{id:4,title:'品牌概念片',author:'可乐',time:'2026-11-26 20:00',tag:'画布',cat:'画布',grad:4,dur:'00:45',prompt:'极简科技品牌概念广告',desc:'极简科技风品牌概念广告片。',tags:['广告','品牌']},
+{id:5,title:'海边日记',author:'南风',time:'2026-11-25 11:30',tag:'发现',cat:'发现',grad:5,dur:'01:12',prompt:'夏日海边治愈短片',desc:'夏日海边的治愈日记。',tags:['治愈']},
+{id:6,title:'霓虹都市',author:'阿哲',time:'2026-11-24 23:41',tag:'发现',cat:'发现',grad:6,dur:'00:58',prompt:'赛博朋克城市夜景',desc:'霓虹灯下的未来都市夜景。',tags:['赛博朋克']},
+{id:7,title:'森林来信',author:'可乐',time:'2026-11-23 08:05',tag:'发现',cat:'发现',grad:7,dur:'01:30',prompt:'森林里的一封信',desc:'一封来自森林深处的信。',tags:['自然','治愈']},
+{id:8,title:'一镜餐厅',author:'阿哲',time:'2026-11-22 19:19',tag:'画布',cat:'画布',grad:8,dur:'01:05',prompt:'一镜到底美食广告',desc:'一镜到底的美食广告，运镜示例。',tags:['广告','一镜到底']},
+{id:9,title:'星际漫游',author:'阿梨',time:'2026-11-21 16:16',tag:'发现',cat:'发现',grad:2,dur:'02:30',prompt:'星际漫游科幻短片',desc:'一段星际漫游的科幻旅程。',tags:['科幻']},
+{id:10,title:'古镇清晨',author:'南风',time:'2026-11-20 07:07',tag:'发现',cat:'发现',grad:3,dur:'01:18',prompt:'古镇清晨纪实短片',desc:'清晨古镇的烟火气。',tags:['纪实']},
+{id:11,title:'机甲觉醒',author:'阿哲',time:'2026-11-19 21:21',tag:'短剧',cat:'短剧',grad:6,dur:'02:44',prompt:'机甲觉醒动漫短剧',desc:'少年与机甲的故事开篇。',tags:['动漫','机甲']},
+{id:12,title:'花开有时',author:'可乐',time:'2026-11-18 10:10',tag:'画布',cat:'画布',grad:7,dur:'00:52',prompt:'花开延时摄影风格短片',desc:'花开有时的延时之美。',tags:['自然']},
+{id:13,title:'城市跑者',author:'阿梨',time:'2026-11-17 06:30',tag:'发现',cat:'发现',grad:4,dur:'01:01',prompt:'城市晨跑跟拍短片',desc:'跟着跑者穿过清晨的城市。',tags:['运动']},
+{id:14,title:'深海来信',author:'南风',time:'2026-11-16 22:22',tag:'短剧',cat:'短剧',grad:5,dur:'02:11',prompt:'深海主题悬疑短剧',desc:'来自深海的一封信，悬疑开篇。',tags:['悬疑','短剧']}
 ];
 function favWorks(){return LS.get('pavo_fav_works',[])}
 function isFavWork(id){return favWorks().includes(id)}
 function toggleFavWork(id){let f=favWorks();f=f.includes(id)?f.filter(x=>x!==id):f.concat(id);LS.set('pavo_fav_works',f);renderFeed();if(state.detailWork&&state.detailWork.id===id)renderDetail(id);renderFavorites()}
-function workCard(w){return `<div class="card"><div class="cover g${w.grad}"></div><div class="body"><b>${esc(w.title)}</b> <span class="badge">▶ 视频 ${w.dur}</span><div class="muted">${esc(w.author)}</div><div class="row" style="margin-top:8px"><button onclick="go('detail',${w.id})">查看详情</button><button onclick="toggleFavWork(${w.id})">${isFavWork(w.id)?'❤ 已收藏':'🤍 收藏'}</button></div></div></div>`}
+function workCard(w){return `<div class="card" style="cursor:pointer" onclick="go('detail',${w.id})"><div class="cover g${w.grad}"></div><div class="body"><b>${esc(w.title)}</b><div class="muted">${esc(w.author)}</div></div></div>`}
+function contestFeedCard(){return `<div class="card feed-contest" style="cursor:pointer" onclick="go('contest')"><div class="cover g9">🏆 第一镜 AI短片创作大赛</div><div class="body"><b>第一镜 AI短片创作大赛</b><div class="muted">Pavo 官方</div></div></div>`}
 function renderFeed(){
   const grid=$('#feed-grid');if(!grid)return;
   const q=($('#feed-search')?.value||'').toLowerCase();
   const list=WORKS.filter(w=>(state.feedTab==='发现'||w.cat===state.feedTab||w.tag===state.feedTab)&&(w.title.toLowerCase().includes(q)||w.author.toLowerCase().includes(q)));
-  grid.innerHTML=list.length?list.map(workCard).join(''):'<p class="muted">没有匹配的作品，换个关键词试试。</p>';
+  const cards=list.map(workCard);
+  if(state.feedTab==='发现'&&!q)cards.unshift(contestFeedCard());
+  grid.innerHTML=cards.length?cards.join(''):'<p class="muted">没有匹配的作品，换个关键词试试。</p>';
 }
+function toggleFeedSearch(){const i=$('#feed-search');if(!i)return;const show=i.style.display==='none';i.style.display=show?'':'none';if(show)i.focus();else{i.value='';renderFeed()}}
 function setFeedTab(t){state.feedTab=t;$$('#feed-tabs button').forEach(b=>b.classList.toggle('active',b.textContent===t));renderFeed()}
 let playerTimer=null,playerPct=0,playing=false;
+function nextWork(){const w=state.detailWork||WORKS[0];const i=WORKS.findIndex(x=>x.id===w.id);const n=WORKS[(i+1)%WORKS.length];go('detail',n.id)}
 function renderDetail(id){
   const w=WORKS.find(x=>x.id===id)||WORKS[0];state.detailWork=w;playerPct=0;playing=false;clearInterval(playerTimer);
-  const related=WORKS.filter(x=>x.author===w.author&&x.id!==w.id).concat(WORKS.filter(x=>x.author!==w.author)).slice(0,12);
-  const published=LS.get('pavo_published',[]).includes(w.id);
   $('#detail-content').innerHTML=`
-  <button onclick="go('home')">← 返回 Pavo.Show</button>
-  <h2>${esc(w.title)}</h2>
-  <p class="muted">作者：${esc(w.author)} · 发布时间：${w.time} · 示例作品（占位封面，非原站素材）</p>
-  <div class="player g${w.grad}" id="mock-player">▶</div>
+  <button onclick="go('home')">← 返回首页</button>
+  <div class="player g${w.grad}" id="mock-player" style="margin-top:12px">▶</div>
   <div class="progress" style="margin-top:8px;cursor:pointer" onclick="seekPlayer(event)"><i id="player-bar" style="width:0%"></i></div>
-  <div class="row between"><span class="muted" id="player-time">00:00 / ${w.dur}</span><span>${w.tags.map(t=>`<span class="badge">${esc(t)}</span>`).join(' ')}</span></div>
-  <p style="margin-top:12px">${esc(w.desc)}</p>
-  <p class="muted">提示词：${esc(w.prompt)}</p>
-  <div class="row"><button class="primary" id="play-btn" onclick="togglePlay()">播放</button><button onclick="viewWorkCanvas()">查看画布</button><button onclick="copyPrompt()">复制提示词</button><button onclick="toggleFavWork(${w.id})">${isFavWork(w.id)?'❤ 已收藏':'🤍 收藏'}</button><button onclick="shareWork(${w.id})">分享</button><button class="accent" onclick="publishWork(${w.id})">${published?'已发布 ✓':'发布'}</button></div>
-  <h3 style="margin-top:22px">相关作品</h3>
-  <div class="filmstrip">${related.map(r=>`<div class="film" onclick="go('detail',${r.id})"><div class="cover g${r.grad}" style="height:80px"></div><div style="padding:6px"><b style="font-size:13px">${esc(r.title)}</b><div class="muted">${esc(r.author)}</div></div></div>`).join('')}</div>`;
+  <div class="row between"><span class="muted" id="player-time">00:00 / ${w.dur}</span><span class="row"><button class="primary" id="play-btn" onclick="togglePlay()">播放</button><button onclick="viewWorkCanvas()">查看画布</button><button onclick="nextWork()">下一个</button></span></div>
+  <h2 style="margin-top:14px">${esc(w.title)}</h2>
+  <p class="muted">更新时间：${w.time} <span class="badge">含AI生成内容</span></p>
+  <div class="filmstrip" style="margin-top:18px">${WORKS.map(r=>`<div class="film" onclick="go('detail',${r.id})"><div class="cover g${r.grad}" style="height:80px"></div><div style="padding:6px"><b style="font-size:13px">${esc(r.title)}</b><div class="muted">${esc(r.author)}</div></div></div>`).join('')}</div>`;
 }
 function publishWork(id){const l=LS.get('pavo_published',[]);if(!l.includes(id)){l.push(id);LS.set('pavo_published',l)}alert('已发布（本地），可在创作资产 → 已发布 查看');renderDetail(id)}
 function togglePlay(){
@@ -1028,7 +1188,7 @@ function renderModels(){
 function openModelPanel(cap){const p=$('#model-panel');p.classList.add('open');renderModels();if(cap==='llm')p.scrollIntoView({block:'nearest'})}
 function pickModel(m){state.model=m;state.cap=capOf(m);$('#current-model').textContent=m;if(capOf(m)==='llm')$('#current-agent').textContent=m;renderModels();updateSend()}
 function updateSend(){const has=($('#prompt')?.value||'').trim().length>0;const sb=$('#send-btn');if(sb)sb.disabled=!has;const cap=state.mode==='3d'?'video':state.cap;const note=$('#mode-note');if(note)note.innerHTML=isConfigured(cap)?'真实模式：将调用你配置的 '+cap.toUpperCase()+' API':'<span class="badge demo-badge">演示模式：未配置API</span> 结果为占位演示，不会产生真实生成'}
-function resultHtml(p){if(!p.result)return'';const r=p.result;if(r.type==='text')return`<p>${esc(r.text||'')}</p>`;if(r.type==='image'&&r.url)return`<img class="thumb" src="${r.url}">`;if(r.type==='video'&&r.url)return`<video class="thumb" controls src="${r.url}"></video>`;return`<div class="player g${(p.id%8)+1}" style="height:140px;font-size:28px">▶ 演示结果</div>`}
+function resultHtml(p){if(!p.result)return'';const r=p.result;if(r.type==='text')return`<p>${esc(r.text||'')}</p>`;if(r.type==='image'&&r.url)return`<img class="thumb zoomable" src="${r.url}" onclick="openImagePreview(this.src);event.stopPropagation()">`;if(r.type==='video'&&r.url)return`<video class="thumb" controls src="${r.url}"></video>`;return`<div class="player g${(p.id%8)+1}" style="height:140px;font-size:28px">▶ 演示结果</div>`}
 function updateProj(id,patch){const list=LS.get('pavo_projects',[]);const p=list.find(x=>x.id===id);if(p)Object.assign(p,patch);LS.set('pavo_projects',list);const bar=$('#prog-'+id);if(bar)bar.style.width=(patch.progress||100)+'%';const st=$('#status-'+id);if(st&&patch.status)st.textContent=patch.status;if(patch.status&&document.querySelector('#chat-projects'))renderChatProjects()}
 async function generate(){
   let prompt=$('#prompt').value.trim(); if(!prompt)return;
@@ -1040,7 +1200,7 @@ async function generate(){
   let pct=0;const timer=setInterval(()=>{pct=Math.min(pct+8,92);updateProj(proj.id,{progress:pct})},250);
   let finalStatus,finalResult,finalError;
   try{
-    const {result,real}=await runGeneration(cap,prompt,{model:state.model});
+    const {result,real}=await runGeneration(cap,prompt,{model:state.model,ratio:state.ratio,duration:state.duration});
     clearInterval(timer);finalStatus=real?'已完成（真实API）':'已完成（演示模式）';finalResult=result;
     updateProj(proj.id,{progress:100,status:finalStatus,result});
   }catch(e){clearInterval(timer);finalStatus='已完成（演示模式，真实调用失败）';finalResult={type:'video-demo',text:''};finalError=e.message;updateProj(proj.id,{progress:100,status:finalStatus,result:finalResult,error:finalError});alert('真实 API 调用失败：'+e.message+'\n已回退到演示模式完成流程。')}
@@ -1052,8 +1212,11 @@ function setMode(m){state.mode=m;$('#tab-free').classList.toggle('active',m==='f
 
 // ---------- Canvas view / Projects ----------
 const FEATURES=[
-{n:'01',name:'AI 数字人',desc:'生成可说话的数字人形象'},{n:'02',name:'AI 数字人直播',desc:'数字人直播间搭建'},{n:'03',name:'AI 数字人短视频',desc:'数字人口播短视频'},{n:'04',name:'IP 形象对话',desc:'让你的 IP 形象开口对话'},{n:'05',name:'AI 绘本',desc:'图文绘本自动生成'},{n:'06',name:'AI 绘本短视频',desc:'绘本转动态短视频'}];
-function renderFeatures(){const el=$('#feature-strip');if(!el)return;el.innerHTML=FEATURES.map((f,i)=>`<div class="card"><div class="cover g${(i%8)+1}" style="height:90px"></div><div class="body"><span class="badge">${f.n}</span> <b>${f.name}</b><div class="muted">${f.desc}</div><button class="primary" style="margin-top:8px" onclick="startTypedProject('${f.name}')">开始创作</button></div></div>`).join('')}
+{n:'01',name:'一镜到底广告',desc:'一镜到底运镜的品牌广告片'},{n:'02',name:'3D预演台',desc:'3D 场景预演与机位规划'},{n:'03',name:'AI战斗大师',desc:'战斗场面动作编排与导演'},{n:'04',name:'可视化教学',desc:'学科知识 3D 可视化教学视频'},{n:'05',name:'选角导演与角色设定',desc:'剧本角色选角与形象设定'},{n:'06',name:'视频编辑',desc:'素材剪辑与视频合成'}];
+const FEATURE_SKILL_CHIPS=['AI战斗导演','高转化时尚模特图','第一视角FPV穿越生','韦斯·安德森风格短片','原创潮玩角色设计'];
+function useSkillByName(name){const i=skillIdx(name);if(i>=0)useSkill(i);else go('skills')}
+function renderFeatures(){const el=$('#feature-strip');if(!el)return;el.innerHTML=FEATURES.map((f,i)=>`<div class="card" style="cursor:pointer" onclick="startTypedProject('${f.name}')"><div class="cover g${(i%8)+1}" style="height:90px"></div><div class="body"><span class="badge">${f.n}</span> <b>${f.name}</b><div class="muted">${f.desc}</div></div></div>`).join('');
+  const fs=$('#feature-skills');if(fs)fs.innerHTML=FEATURE_SKILL_CHIPS.map(n=>`<button onclick="useSkillByName('${n}')">${n}</button>`).join('')+`<button onclick="go('skills')">更多Skill →</button>`}
 function startTypedProject(type){const p=createProjectObj(type+' 项目',type);state.chatProjectId=p.id;go('chat');renderChatProjects();const cp=$('#chat-prompt');if(cp)cp.value='用「'+type+'」创作：';alert('已新建「'+type+'」项目，并打开创作工作台')}
 function startCanvasCreation(){const p=createProjectObj('未命名项目','画布项目');editingId=p.id;go('editor',p.id)}
 function createProjectObj(title,type){const p={id:Date.now()+Math.floor(Math.random()*999),title:title||'新的视频项目',prompt:'',model:state.model,cap:'video',created:new Date().toLocaleString(),status:'草稿',progress:0,result:null,nodes:[],type:type||'视频项目'};const l=LS.get('pavo_projects',[]);l.unshift(p);LS.set('pavo_projects',l);return p}
@@ -1062,22 +1225,25 @@ function renderProjects(){
   renderFeatures();
   const el=$('#project-list');if(!el)return;
   const list=LS.get('pavo_projects',[]);
-  el.innerHTML=list.length?list.map(p=>`<div class="card"><div class="cover g${(p.id%8)+1}"></div><div class="body"><b>${esc(p.title)}</b><div class="muted">${esc(p.type||'')} · ${esc(p.model||'')} · ${esc(p.created||'')}</div><div id="status-${p.id}" class="muted">${esc(p.status||'')}</div><div class="progress"><i id="prog-${p.id}" style="width:${p.progress||0}%"></i></div>${resultHtml(p)}${p.error?`<div class="muted">错误：${esc(p.error)}</div>`:''}<div class="row" style="margin-top:8px"><button onclick="openChatFor(${p.id})">打开工作台</button><button onclick="go('editor',${p.id})">打开画布</button><button onclick="delProject(${p.id})">删除</button></div></div></div>`).join(''):'<p class="muted">暂无项目，点上方「开始创作」或选一个玩法开始。</p>';
+  el.innerHTML=list.length?list.map(p=>`<div class="card" style="cursor:pointer" onclick="go('editor',${p.id})"><div class="cover g${(p.id%8)+1}"></div><div class="body"><div class="row between"><b>${esc(p.title)}</b><span style="position:relative"><button onclick="event.stopPropagation();toggleProjectMenu(event,${p.id})">⋯</button><span id="proj-menu-${p.id}" class="popmenu inmenu"><button onclick="event.stopPropagation();go('editor',${p.id})">打开</button><button onclick="event.stopPropagation();delProject(${p.id})">删除</button></span></span></div><div class="muted">${esc(p.type||'')} · ${esc(p.model||'')} · ${esc(p.created||'')}</div><div id="status-${p.id}" class="muted">${esc(p.status||'')}</div><div class="progress"><i id="prog-${p.id}" style="width:${p.progress||0}%"></i></div>${resultHtml(p)}${p.error?`<div class="muted">错误：${esc(p.error)}</div>`:''}</div></div>`).join(''):'<p class="muted">暂无项目，点上方「开始创作」或选一个玩法开始。</p>';
 }
 function delProject(id){LS.set('pavo_projects',LS.get('pavo_projects',[]).filter(p=>p.id!==id));renderProjects()}
+function toggleProjectMenu(e,id){e.stopPropagation();const m=$('#proj-menu-'+id);if(m)m.classList.toggle('open')}
 function openChatFor(id){state.chatProjectId=id;go('chat')}
 
 // ---------- Chat workspace (real structure) ----------
 function chatCap(){return state.chatMode==='image'?'image':'video'}
 function renderChatModelOptions(){
   const sel=$('#chat-model');if(!sel)return;
-  let names,fallback;
-  if(state.chatMode==='image'){names=CHAT_IMAGE_MODELS;fallback='Agnes Image 2.5 Flash'}
-  else if(state.chatMode==='story'){names=CHAT_DRAMA_IMAGE_MODELS;fallback='Agnes Image 2.5 Flash'}
-  else{names=CHAT_VIDEO_MODELS;fallback='Agnes Video 2.5 Flash'}
+  let list,fallback;
+  if(state.chatMode==='image'){list=CHAT_IMAGE_MODELS;fallback='Agnes Image 2.5 Flash'}
+  else if(state.chatMode==='story'){list=CHAT_DRAMA_IMAGE_MODELS;fallback='Agnes Image 2.5 Flash'}
+  else{list=CHAT_VIDEO_MODELS;fallback='Agnes Video 2.5 Flash'}
+  const names=modelNames(list);
   if(!names.includes(state.chatModel))state.chatModel=fallback;
   sel.innerHTML=names.map(m=>`<option ${state.chatModel===m?'selected':''}>${m}</option>`).join('');
-  const sel2=$('#chat-model2');if(sel2){if(!CHAT_VIDEO_MODELS.includes(state.chatModel2))state.chatModel2='Agnes Video 2.5 Flash';sel2.innerHTML=CHAT_VIDEO_MODELS.map(m=>`<option ${state.chatModel2===m?'selected':''}>${m}</option>`).join('')}
+  const vnames=modelNames(CHAT_VIDEO_MODELS);
+  const sel2=$('#chat-model2');if(sel2){if(!vnames.includes(state.chatModel2))state.chatModel2='Agnes Video 2.5 Flash';sel2.innerHTML=vnames.map(m=>`<option ${state.chatModel2===m?'selected':''}>${m}</option>`).join('')}
 }
 const CHAT_RATIOS={video:['Auto','9:16','3:4','1:1','4:3','16:9','21:9'],image:['Auto','9:16','2:3','3:4','1:1','4:3','3:2','16:9','21:9']};
 function renderChatParamOptions(){
@@ -1092,8 +1258,7 @@ function applyChatModeUI(){
   if(m2)m2.style.display=(m==='story')?'':'none';
   if(dur)dur.style.display=(m==='video')?'':'none';
   const assetW=$('#chat-asset-wrap');if(assetW)assetW.style.display=(m==='story')?'none':'';
-  const credit=$('#chat-credit');if(credit)credit.style.display=(m==='story')?'none':'';
-  const prompt=$('#chat-prompt');if(prompt)prompt.placeholder=(m==='image')?'描述你想要的图片，尽情发挥想象吧～':'你只管发出指令或上传参考，Pavo来搞定一切';
+  const prompt=$('#chat-prompt');if(prompt)prompt.placeholder=(m==='image')?'上传参考素材、输入文字，请描述你想生成的图片':((m==='video')?'输入想法或剧本，上传参考，和Pavo一起创作':'你只管发出指令或上传参考，Pavo来搞定一切');
   const sel=$('#chat-mode-sel');if(sel)sel.value=m;
   renderChatParamOptions();
   renderChatModelOptions();updateParamsPill();updateChatNote();updateChatSend();
@@ -1105,7 +1270,6 @@ function updateParamsPill(){
   const ratio=$('#chat-ratio')?.value||'Auto';
   if(state.chatMode==='image')pill.textContent=ratio+'·'+($('#chat-size')?.value||'1K')+' ▾';
   else if(state.chatMode==='video')pill.textContent=ratio+'·'+($('#chat-duration')?.value||'4')+'s·720p ▾';
-  const credit=$('#chat-credit');if(credit)credit.textContent=isConfigured(chatCap())?'按API计费':'✦ 0';
 }
 function toggleChatParams(e){e.stopPropagation();$('#chat-params-pop').classList.toggle('open')}
 function updateChatNote(){const el=$('#chat-mode-note');if(el)el.innerHTML=isConfigured(chatCap())?'真实模式：将调用你配置的 API':'<span class="badge demo-badge">演示模式：未配置API</span>';updateParamsPill()}
@@ -1152,14 +1316,23 @@ function createProjectInEditor(){const p=createProjectObj('未命名项目','画
 function toggleNodeSearch(){const s=$('#node-search');if(s)s.style.display=s.style.display==='none'?'':'none'}
 function ensureNodeIds(p){p.nodes=p.nodes||[];p.connections=p.connections||[];let dirty=false;p.nodes.forEach((n,i)=>{if(!n.id){n.id='nd'+(p.id||0)+'-'+i+'-'+Math.random().toString(36).slice(2,7);dirty=true}});return dirty}
 function nodeById(p,id){return (p.nodes||[]).find(n=>n.id===id)}
+// ---------- Editor undo/redo history (V11) ----------
+let editorHistory={},editorFuture={};
+function snapEditor(p){if(!p)return;(editorHistory[p.id]=editorHistory[p.id]||[]).push(JSON.stringify({nodes:p.nodes||[],connections:p.connections||[]}));if(editorHistory[p.id].length>50)editorHistory[p.id].shift();delete editorFuture[p.id]}
+function applyEditorSnap(p,snap){const s=JSON.parse(snap);p.nodes=s.nodes;p.connections=s.connections;state.selectedConn=null;state.pendingPort=null;state.selectedNode=null;saveProject(p);renderEditor()}
+function undoEditor(){const p=currentProject();if(!p)return;const h=editorHistory[p.id]||[];if(!h.length)return;(editorFuture[p.id]=editorFuture[p.id]||[]).push(JSON.stringify({nodes:p.nodes||[],connections:p.connections||[]}));applyEditorSnap(p,h.pop())}
+function redoEditor(){const p=currentProject();if(!p)return;const f=editorFuture[p.id]||[];if(!f.length)return;(editorHistory[p.id]=editorHistory[p.id]||[]).push(JSON.stringify({nodes:p.nodes||[],connections:p.connections||[]}));applyEditorSnap(p,f.pop())}
+function selectNode(id){state.selectedNode=(state.selectedNode===id)?null:id;renderEditor()}
+function duplicateNode(){const p=currentProject();if(!p||!state.selectedNode)return;const n=nodeById(p,state.selectedNode);if(!n)return;snapEditor(p);const c=Object.assign({},n,{id:'nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),x:n.x+24,y:n.y+24});p.nodes.push(c);state.selectedNode=c.id;saveProject(p);renderEditor()}
+function fitCanvas(){const p=currentProject();const nodes=p?(p.nodes||[]):[];if(!nodes.length){state.zoom=100;renderEditor();return}let mx=0,my=0;nodes.forEach(n=>{mx=Math.max(mx,n.x+180);my=Math.max(my,n.y+80)});state.zoom=Math.max(20,Math.min(100,Math.floor(Math.min(900/mx,520/my)*100)));renderEditor()}
 function renderEditor(){
-  const p=currentProject();const ti=$('#editor-title-input');if(ti)ti.value=p?p.title:'';
+  const p=currentProject();
   const area=$('#canvas-nodes');const empty=$('#canvas-empty'),quick=$('#quick-cards');
   const nodes=p?(p.nodes||[]):[];
   if(p)ensureNodeIds(p);
   if(empty)empty.style.display=nodes.length?'none':'block';
   if(quick)quick.style.display=nodes.length?'none':'flex';
-  const typeF=$('#node-filter-type')?.value||'全部',q=($('#node-search')?.value||'').toLowerCase();
+  const typeF='全部',q=($('#node-search')?.value||'').toLowerCase();
   const shown=nodes.filter(n=>(typeF==='全部'||n.type===typeF)&&(!q||(n.text||'').toLowerCase().includes(q)));
   if(area){
     const shownIds=new Set(shown.map(n=>n.id));
@@ -1169,35 +1342,33 @@ function renderEditor(){
       const sel=state.selectedConn===c.id;
       return `<path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" class="edge${sel?' sel':''}" onclick="selectConnection('${c.id}');event.stopPropagation()"><title>连线：点击选中后可删除</title></path>`;
     }).join('');
-    area.innerHTML=`<svg id="canvas-edges" width="2400" height="1400" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none">${edges}</svg>`+shown.map(n=>{const i=nodes.indexOf(n);const pending=state.pendingPort===n.id;return `<div class="node${pending?' linking':''}" style="left:${n.x}px;top:${n.y}px"><span class="port in" title="输入端口" onclick="portClick('${n.id}','in');event.stopPropagation()">●</span><b>${esc(n.type)}</b><br>${esc(n.text||'')}<br><button onclick="delNode(${i})">删</button><span class="port out" title="输出端口：先点这里，再点另一节点的输入端口连线" onclick="portClick('${n.id}','out');event.stopPropagation()">●</span></div>`}).join('');
+    area.innerHTML=`<svg id="canvas-edges" width="2400" height="1400" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none">${edges}</svg>`+shown.map(n=>{const i=nodes.indexOf(n);const pending=state.pendingPort===n.id;const selN=state.selectedNode===n.id;return `<div class="node${pending?' linking':''}${selN?' sel':''}" style="left:${n.x}px;top:${n.y}px" onclick="selectNode('${n.id}')"><span class="port in" title="输入端口" onclick="portClick('${n.id}','in');event.stopPropagation()">●</span><b>${esc(n.type)}</b><br>${n.src?`<img class="node-img zoomable" src="${n.src}" onclick="openImagePreview(this.src);event.stopPropagation()">`:''}${esc(n.text||'')}<br><button onclick="delNode(${i});event.stopPropagation()">删</button><span class="port out" title="输出端口：先点这里，再点另一节点的输入端口连线" onclick="portClick('${n.id}','out');event.stopPropagation()">●</span></div>`}).join('');
     const svg=$('#canvas-edges');if(svg)svg.style.pointerEvents='none';
     $$('#canvas-edges path').forEach(pth=>pth.style.pointerEvents='stroke');
   }
   const ca=$('#conn-actions');
-  if(ca){const nConn=(p?.connections||[]).length;ca.innerHTML=nConn?`<span class="muted">连线 ${nConn} 条${state.selectedConn?'（已选中 1 条）':''}</span> <button onclick="deleteSelectedConnection()" ${state.selectedConn?'':'disabled'}>删除连线</button> <button onclick="clearConnections()">清除连线</button>`:'<span class="muted">连线：点节点右侧 ● 输出端口，再点另一节点左侧 ● 输入端口</span>'}
-  const listEl=$('#editor-node-list');
-  if(listEl)listEl.innerHTML=nodes.length?shown.map(n=>`<div class="muted" style="padding:4px 0">· ${esc(n.type)}：${esc(n.text||'')}</div>`).join(''):'<p class="muted">暂无节点</p>';
+  if(ca){const nConn=(p?.connections||[]).length;ca.innerHTML=nConn?`<span class="muted">连线 ${nConn} 条${state.selectedConn?'（已选中 1 条）':''}</span> <button onclick="deleteSelectedConnection()" ${state.selectedConn?'':'disabled'}>删除连线</button> <button onclick="clearConnections()">清除连线</button>`:''}
   const zv=$('#zoom-val');if(zv)zv.textContent=state.zoom+'%';
   if(area)area.style.transform='scale('+(state.zoom/100)+')';
   renderMinimap();
 }
-function addNode(type,text,x,y){const p=currentProject();if(!p)return alert('先创建一个项目');ensureNodeIds(p);const n={id:'nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type,text:text||$('#node-text')?.value||(type+' 节点'),x:x??(30+p.nodes.length*40),y:y??(30+p.nodes.length*30)};if(state.gridSnap){n.x=Math.round(n.x/20)*20;n.y=Math.round(n.y/20)*20}p.nodes.push(n);saveProject(p);renderEditor();return n}
-function connectNodes(fromId,toId){const p=currentProject();if(!p||fromId===toId)return null;ensureNodeIds(p);if(!nodeById(p,fromId)||!nodeById(p,toId))return null;if(p.connections.some(c=>c.from===fromId&&c.to===toId))return p.connections.find(c=>c.from===fromId&&c.to===toId);const c={id:'cn'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),from:fromId,to:toId};p.connections.push(c);saveProject(p);renderEditor();return c}
+function addNode(type,text,x,y,src){const p=currentProject();if(!p)return alert('先创建一个项目');ensureNodeIds(p);snapEditor(p);const n={id:'nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type,text:text||(type+' 节点'),x:x??(30+p.nodes.length*40),y:y??(30+p.nodes.length*30)};if(src)n.src=src;if(state.gridSnap){n.x=Math.round(n.x/20)*20;n.y=Math.round(n.y/20)*20}p.nodes.push(n);saveProject(p);renderEditor();return n}
+function connectNodes(fromId,toId){const p=currentProject();if(!p||fromId===toId)return null;ensureNodeIds(p);if(!nodeById(p,fromId)||!nodeById(p,toId))return null;if(p.connections.some(c=>c.from===fromId&&c.to===toId))return p.connections.find(c=>c.from===fromId&&c.to===toId);snapEditor(p);const c={id:'cn'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),from:fromId,to:toId};p.connections.push(c);saveProject(p);renderEditor();return c}
 function portClick(nodeId,kind){const p=currentProject();if(!p)return;
   if(kind==='out'){state.pendingPort=(state.pendingPort===nodeId)?null:nodeId;renderEditor();return}
   if(state.pendingPort&&state.pendingPort!==nodeId){connectNodes(state.pendingPort,nodeId);state.pendingPort=null;renderEditor()}
   else if(state.pendingPort===nodeId){state.pendingPort=null;renderEditor()}
 }
 function selectConnection(id){state.selectedConn=(state.selectedConn===id)?null:id;renderEditor()}
-function deleteConnection(id){const p=currentProject();if(!p)return;p.connections=(p.connections||[]).filter(c=>c.id!==id);if(state.selectedConn===id)state.selectedConn=null;saveProject(p);renderEditor()}
+function deleteConnection(id){const p=currentProject();if(!p)return;snapEditor(p);p.connections=(p.connections||[]).filter(c=>c.id!==id);if(state.selectedConn===id)state.selectedConn=null;saveProject(p);renderEditor()}
 function deleteSelectedConnection(){if(state.selectedConn)deleteConnection(state.selectedConn)}
-function clearConnections(){const p=currentProject();if(!p)return;p.connections=[];state.selectedConn=null;state.pendingPort=null;saveProject(p);renderEditor()}
+function clearConnections(){const p=currentProject();if(!p)return;snapEditor(p);p.connections=[];state.selectedConn=null;state.pendingPort=null;saveProject(p);renderEditor()}
 function addNodeAt(e){const rect=e.currentTarget?e.currentTarget.getBoundingClientRect():{left:0,top:0};const x=(e.offsetX??((e.clientX||0)-rect.left)),y=(e.offsetY??((e.clientY||0)-rect.top));addNode('文本','',Math.max(0,x-60),Math.max(0,y-20))}
-function delNode(i){const p=currentProject();if(!p)return;const removed=p.nodes[i];p.nodes.splice(i,1);if(removed&&removed.id){p.connections=(p.connections||[]).filter(c=>c.from!==removed.id&&c.to!==removed.id)}saveProject(p);renderEditor()}
+function delNode(i){const p=currentProject();if(!p)return;snapEditor(p);const removed=p.nodes[i];p.nodes.splice(i,1);if(removed&&removed.id){p.connections=(p.connections||[]).filter(c=>c.from!==removed.id&&c.to!==removed.id);if(state.selectedNode===removed.id)state.selectedNode=null}saveProject(p);renderEditor()}
 function quickCard(name){const map={'角色四视图':'图片','参考生视频':'视频','音色克隆':'音频'};addNode(map[name]||'文本',name)}
 function toggleAddNodeMenu(e){e.stopPropagation();$('#add-node-menu').classList.toggle('open')}
 function editorUpload(e){const f=e.target.files&&e.target.files[0];if(!f)return;addNode('图片',f.name)}
-function tidyNodes(){const p=currentProject();if(!p)return;(p.nodes||[]).forEach((n,i)=>{n.x=30+(i%3)*220;n.y=30+Math.floor(i/3)*130});saveProject(p);renderEditor()}
+function tidyNodes(){const p=currentProject();if(!p)return;snapEditor(p);(p.nodes||[]).forEach((n,i)=>{n.x=30+(i%3)*220;n.y=30+Math.floor(i/3)*130});saveProject(p);renderEditor()}
 function renderMinimap(){const m=$('#minimap');if(!m||m.style.display!=='block')return;const p=currentProject();if(!p){m.textContent='小地图';return}m.innerHTML=`小地图<br>${(p.nodes||[]).length} 节点 · ${(p.connections||[]).length} 连线`}
 function toggleMinimap(){const m=$('#minimap');if(m)m.style.display=(m.style.display==='block')?'none':'block';renderMinimap()}
 function setZoom(d){state.zoom=Math.max(20,Math.min(200,state.zoom+d));renderEditor()}
@@ -1213,7 +1384,7 @@ function updateSession(s){saveSessions(agentSessions().map(x=>x.id===s.id?s:x))}
 function renderAgent(){
   const panel=$('#agent-panel');if(!panel)return;
   const s=currentSession();
-  const recs=$('#agent-recs');if(recs){const all=allSkills();const rot=[];for(let i=0;i<3;i++)rot.push(all[(state.agentRecOffset+i)%all.length]);recs.innerHTML=rot.map(sk=>`<button style="margin:3px" onclick="agentUseSkill(${skillIdx(sk.name)})">${esc(sk.name)}</button>`).join('')}
+  const recs=$('#agent-recs');if(recs){const AGENT_REC_SKILLS=['炫酷一镜到底广告','英语课文与绘本动画','AI漫剧高级运镜','第一视角FPV穿越生'];recs.innerHTML=AGENT_REC_SKILLS.map(nm=>`<button style="margin:3px" onclick="agentUseSkill(${skillIdx(nm)})">${esc(nm)}</button>`).join('')}
   const msgs=$('#agent-msgs');if(msgs)msgs.innerHTML=s.msgs.map(m=>`<div class="amsg ${m.r}"><b>${m.r==='user'?'我':'Agent'}：</b>${esc(m.t)}</div>`).join('');
   const nb=$('#agent-new-btn');if(nb)nb.disabled=s.msgs.length===0;
   const sh=$('#agent-share-btn');if(sh)sh.disabled=s.msgs.length===0;
@@ -1230,7 +1401,7 @@ function renderAgentOptions(){
 }
 function rotateAgentSkills(){state.agentRecOffset=(state.agentRecOffset+3)%allSkills().length;renderAgent()}
 function agentUseSkill(i){const s=allSkills()[i];if(!s)return;const inp=$('#agent-input');if(inp)inp.value='/'+s.name+' '}
-function cycleAgentModel(){const list=MODELS.llm;const cur=$('#agent-model-name')?.textContent||list[0];const nxt=list[(list.indexOf(cur)+1)%list.length];if($('#agent-model-name'))$('#agent-model-name').textContent=nxt;state.model=nxt}
+function cycleAgentModel(){const list=MODELS.llm;const cur=state.model||list[0];const nxt=list[(list.indexOf(cur)+1)%list.length];state.model=nxt}
 function openAgentSkillPicker(){openModal('<h3>选择技能</h3>'+allSkills().slice(0,20).map(s=>`<button style="margin:3px" onclick="agentUseSkill(${skillIdx(s.name)});closeModal()">${esc(s.name)}</button>`).join('')+'<div style="margin-top:10px"><button onclick="closeModal()">关闭</button></div>')}
 function openAgentSettings(){openModal('<h3>Agent 设置</h3><p class="muted">模型与技能在下方工具栏切换；水印设置在头像菜单中。本面板为本地等价实现。</p><button onclick="closeModal()">关闭</button>')}
 function openAgentHistory(){const list=agentSessions();openModal('<h3>历史对话</h3>'+(list.length?list.map(s=>`<button style="display:block;width:100%;text-align:left;margin:4px 0" onclick="loadAgentSession(${s.id})">对话 ${new Date(s.id).toLocaleString()} · ${s.msgs.length} 条消息</button>`).join(''):'<p class="muted">暂无历史对话</p>')+'<button onclick="closeModal()">关闭</button>')}
@@ -1276,7 +1447,12 @@ function saveSkillFromAgent(){
   if(state.skillFlow)state.skillFlow.readySave=false;
   alert('已保存到 Skill 广场「我的」：'+name);renderAgentOptions();
 }
-function openShortcuts(){openModal('<h3>快捷键</h3><p>· Alt+Shift+F：整理画布</p><p>· 双击画布：新建文本节点</p><p>· 输入 @：引用资产；输入 /：调用技能（本地通用说明）</p><button onclick="closeModal()">关闭</button>')}
+function openShortcuts(){openModal(`<h3>快捷键</h3>
+<h4>节点编辑</h4><p>· Delete：删除选中连线 / 节点</p><p>· Ctrl+D：复制选中节点副本</p><p>· 双击画布：新建文本节点</p>
+<h4>历史</h4><p>· Ctrl+Z：撤销</p><p>· Ctrl+Shift+Z / Ctrl+Y：重做</p>
+<h4>画布视图</h4><p>· Ctrl + + / Ctrl + -：放大 / 缩小</p><p>· Ctrl+0：适应画布</p><p>· Alt+Shift+F：整理画布</p>
+<h4>Agent 输入</h4><p>· 输入 @：引用资产</p><p>· 输入 /：调用技能</p>
+<button onclick="closeModal()">关闭</button>`)}
 
 // ---------- Assets picker ----------
 function openAssetPicker(target){
@@ -1298,7 +1474,7 @@ const VISUAL_SEED=[
 {id:'vs5',kind:'3d',name:'预演场景A',date:'2026-12-01',size:'6.8 MB',dur:'',src:''},
 {id:'vs6',kind:'image',name:'角色设定图',date:'2026-12-01',size:'3.0 MB',dur:'',src:''},
 {id:'vs7',kind:'video',name:'海边延时',date:'2026-11-30',size:'25 MB',dur:'0:12',src:''}];
-const VISUAL_SUBCATS=['全部','图片','视频','音频','短片','3D'];
+const VISUAL_SUBCATS=['图片','视频','音频','短片','3D'];
 const KIND_LABEL={image:'图片',video:'视频',audio:'音频',short:'短片','3d':'3D'};
 function allVisualItems(){
   const hidden=LS.get('pavo_assets_hidden',[]);
@@ -1312,7 +1488,7 @@ function allVisualItems(){
 // compat for older code paths
 function allAssets(){return allVisualItems()}
 function setVisualTab(t){state.visualTab=t;$$('#visual-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.vtab===t));renderVisuals()}
-function setAssetTab(t){state.visualSubcat=t==='all'?'全部':(t==='image'?'图片':'视频');go('visuals');renderVisuals()}
+function setAssetTab(t){state.visualSubcat=t==='image'?'图片':'视频';go('visuals');renderVisuals()}
 function renderVisuals(){
   const vc=$('#visual-created'),vs=$('#visual-subjects'),vp=$('#visual-published');if(!vc)return;
   vc.style.display=state.visualTab==='created'?'':'none';
@@ -1321,15 +1497,14 @@ function renderVisuals(){
   if(state.visualTab==='subjects')return renderSubjects();
   if(state.visualTab==='published')return renderPublished();
   $('#visual-subcats').innerHTML=VISUAL_SUBCATS.map(c=>`<button class="${state.visualSubcat===c?'primary':''}" onclick="state.visualSubcat='${c}';renderVisuals()">${c}</button>`).join('');
-  const q=($('#visual-search')?.value||'').toLowerCase();
-  let list=allVisualItems().filter(a=>(state.visualSubcat==='全部'||KIND_LABEL[a.kind]===state.visualSubcat)&&a.name.toLowerCase().includes(q));
+  let list=allVisualItems().filter(a=>KIND_LABEL[a.kind]===state.visualSubcat);
   const groups={};list.forEach(a=>{(groups[a.date]=groups[a.date]||[]).push(a)});
   const bd=$('#batch-delete-btn');if(bd)bd.style.display=state.visualMulti?'':'none';
-  $('#visual-groups').innerHTML=list.length?Object.keys(groups).sort().reverse().map(d=>`<h4>${esc(d)}</h4><div class="grid">${groups[d].map(a=>visualCard(a)).join('')}</div>`).join(''):'<p class="muted">暂无资产。点上方「上传」，或生成内容后会自动汇入。</p>';
+  $('#visual-groups').innerHTML=list.length?Object.keys(groups).sort().reverse().map(d=>`<h4>${esc(d)}</h4><div class="grid">${groups[d].map(a=>visualCard(a)).join('')}</div>`).join(''):'<p class="muted">暂无资产。生成内容后会自动汇入这里。</p>';
 }
 function visualCard(a){
   const checked=state.visualChecked.includes(a.id);
-  return `<div class="card">${a.src?(a.kind==='image'?`<img src="${a.src}" style="width:100%;height:150px;object-fit:cover">`:`<video src="${a.src}" controls style="width:100%;height:150px;object-fit:cover"></video>`):`<div class="cover g${(String(a.id).length%8)+1}"></div>`}<div class="body"><b>${esc(a.name)}</b><div class="muted">${KIND_LABEL[a.kind]||a.kind} · ${esc(a.size||'—')}${a.dur?' · '+esc(a.dur):''}</div>${state.visualMulti?`<label style="margin:6px 0"><input type="checkbox" ${checked?'checked':''} style="width:auto" onchange="toggleAssetCheck('${a.id}',this.checked)"> 选中</label>`:''}<div class="row" style="margin-top:8px"><button onclick="downloadAsset('${a.id}')">下载</button><button onclick="sendAssetToCanvas('${a.id}')">发送到画布</button><button onclick="assetMore('${a.id}')">更多</button></div></div></div>`;
+  return `<div class="card">${a.src?(a.kind==='image'?`<img class="zoomable" src="${a.src}" style="width:100%;height:150px;object-fit:cover" onclick="openImagePreview(this.src)">`:`<video src="${a.src}" controls style="width:100%;height:150px;object-fit:cover"></video>`):`<div class="cover g${(String(a.id).length%8)+1}"></div>`}<div class="body"><b>${esc(a.name)}</b><div class="muted">${KIND_LABEL[a.kind]||a.kind} · ${esc(a.size||'—')}${a.dur?' · '+esc(a.dur):''}</div>${state.visualMulti?`<label style="margin:6px 0"><input type="checkbox" ${checked?'checked':''} style="width:auto" onchange="toggleAssetCheck('${a.id}',this.checked)"> 选中</label>`:''}</div></div>`;
 }
 function toggleAssetCheck(id,on){state.visualChecked=on?state.visualChecked.concat(id):state.visualChecked.filter(x=>x!==id)}
 function toggleBatchMenu(e){e.stopPropagation();$('#batch-menu').classList.toggle('open')}
@@ -1343,13 +1518,13 @@ function delAsset(id,silent){
 }
 function assetMore(id){openModal('<h3>更多操作</h3><p class="muted">该资产的更多操作（本地）。</p><button style="color:#F26D6D" onclick="delAsset(\''+id+'\');closeModal();renderVisuals()">删除</button> <button onclick="closeModal()">取消</button>')}
 function downloadAsset(id){const a=allVisualItems().find(x=>x.id===id);if(!a)return;if(a.src){const l=document.createElement('a');l.href=a.src;l.download=a.name;l.target='_blank';l.click();return}const blob=new Blob(['Pavo Clone 资产占位\n名称：'+a.name],{type:'text/plain'});const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download=a.name+'.txt';l.click();URL.revokeObjectURL(l.href)}
-function sendAssetToCanvas(id){const a=allVisualItems().find(x=>x.id===id);let p=currentProject()||LS.get('pavo_projects',[])[0];if(!p)p=createProjectObj('未命名项目','画布项目');editingId=p.id;go('editor',p.id);addNode(a&&(a.kind==='video'||a.kind==='short')?'视频':'图片',a?a.name:'资产')}
+function sendAssetToCanvas(id){const a=allVisualItems().find(x=>x.id===id);let p=currentProject()||LS.get('pavo_projects',[])[0];if(!p)p=createProjectObj('未命名项目','画布项目');editingId=p.id;go('editor',p.id);addNode(a&&(a.kind==='video'||a.kind==='short')?'视频':'图片',a?a.name:'资产',undefined,undefined,(a&&a.kind==='image')?a.src:'')}
 function visualUpload(e){const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const assets=LS.get('pavo_assets',[]);assets.unshift({id:'up'+Date.now(),kind:'image',name:f.name,src:r.result,source:'上传'});LS.set('pavo_assets',assets);renderVisuals()};r.readAsDataURL(f)}
 // Subjects
-const SUBJECT_SEED=[{name:'小土豆',type:'角色',tag:'角色-动漫'},{name:'都市女孩',type:'角色',tag:'角色-写实'},{name:'海边小镇',type:'场景',tag:'角色-3D'},{name:'旧木桌',type:'道具',tag:'角色-漫剧'}];
+const SUBJECT_SEED=[{name:'林黛玉',type:'角色',tag:'角色-古风',count:7},{name:'孙悟空',type:'角色',tag:'角色-神话',count:6},{name:'哪吒',type:'角色',tag:'角色-神话',count:5},{name:'白娘子',type:'角色',tag:'角色-古风',count:4},{name:'花木兰',type:'角色',tag:'角色-古风',count:6},{name:'诸葛亮',type:'角色',tag:'角色-历史',count:5},{name:'李白',type:'角色',tag:'角色-历史',count:4},{name:'嫦娥',type:'角色',tag:'角色-神话',count:3},{name:'江南小镇',type:'场景',tag:'场景-写实',count:5},{name:'竹林深处',type:'场景',tag:'场景-国风',count:4},{name:'古城街道',type:'场景',tag:'场景-古风',count:6},{name:'青花瓷瓶',type:'道具',tag:'道具-器物',count:3}];
 function allSubjects(){return SUBJECT_SEED.concat(LS.get('pavo_subjects',[]))}
 function setSubjectTab(t){state.subjectTab=t;$$('#subject-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.sutab===t));renderSubjects()}
-function renderSubjects(){const el=$('#subject-grid');if(!el)return;const list=allSubjects().filter(s=>s.type===state.subjectTab);el.innerHTML=list.length?list.map((s,i)=>`<div class="card"><div class="cover g${(i%8)+1}"></div><div class="body"><b>${esc(s.name)}</b><div class="muted">${esc(s.type)} · <span class="badge">${esc(s.tag)}</span></div></div></div>`).join(''):'<p class="muted">暂无该类主体，点「新建主体」添加。</p>'}
+function renderSubjects(){const el=$('#subject-grid');if(!el)return;const list=allSubjects().filter(s=>s.type===state.subjectTab);el.innerHTML=list.length?list.map((s,i)=>`<div class="card"><div class="cover g${(i%8)+1}"></div><div class="body"><b>${esc(s.name)}</b><div class="muted">${esc(s.type)} · <span class="badge">${esc(s.tag)}</span>${s.count?` · ${s.count} 张`:''}</div></div></div>`).join(''):'<p class="muted">暂无该类主体。</p>'}
 function openSubjectModal(){openModal(`<h3>新建主体</h3><label>名称</label><input id="subj-name"><label>类型</label><select id="subj-type"><option>角色</option><option>场景</option><option>道具</option></select><label>标签</label><select id="subj-tag"><option>角色-动漫</option><option>角色-漫剧</option><option>角色-3D</option><option>角色-写实</option></select><div class="row" style="margin-top:12px"><button class="primary" onclick="saveSubject()">保存</button><button onclick="closeModal()">取消</button></div>`)}
 function saveSubject(){const n=$('#subj-name').value.trim();if(!n)return alert('请填名称');const type=$('#subj-type').value||'角色',tag=$('#subj-tag').value||'角色-动漫';const l=LS.get('pavo_subjects',[]);l.push({name:n,type,tag});LS.set('pavo_subjects',l);closeModal();state.subjectTab=type;$$('#subject-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.sutab===type));renderSubjects();alert('主体已保存（本地）')}
 function renderPublished(){const el=$('#published-list');if(!el)return;const ids=LS.get('pavo_published',[]);const works=WORKS.filter(w=>ids.includes(w.id));el.innerHTML=works.length?works.map(workCard).join(''):'<p class="muted">暂无已发布作品。在作品详情页点「发布」后会显示在这里。</p>'}
@@ -1358,11 +1533,14 @@ function renderAssets(){renderVisuals()}
 
 // ---------- 3D-BOX list + editor ----------
 function update3DSend(){const sb=$('#d3-list-send');if(sb)sb.disabled=!($('#d3-prompt')?.value||'').trim()}
-function new3DItem(name,prompt){return{id:Date.now()+Math.floor(Math.random()*999),name:name||'未命名3D项目',prompt:prompt||'',model:$('#d3-model')?.value||'Agnes Video 2.5 Flash',ratio:$('#d3-list-ratio')?.value||'16:9',duration:$('#d3-list-duration')?.value||'自动',objects:[],lights:[],cameras:[],keyframes:[],settings:{bg:'#0D1017',ground:'#1A2130',fog:false,grid:true,axis:true,rotate:false},shots:[{scene:'默认场景',camera:'全景固定机位',role:'主角',desc:'开场镜头，交代环境'}]}}
+function new3DItem(name,prompt){return{id:Date.now()+Math.floor(Math.random()*999),name:name||'未命名3D项目',prompt:prompt||'',model:$('#d3-model')?.value||'DeepSeek V4.1 Flash 1017',ratio:$('#d3-list-ratio')?.value||'16:9',duration:$('#d3-list-duration')?.value||'自动',created:new Date().toLocaleString('zh-CN',{hour12:false}).replace(/\//g,'-'),objects:[],lights:[],cameras:[],keyframes:[],settings:{bg:'#0D1017',ground:'#1A2130',fog:false,grid:true,axis:true,rotate:false},shots:[{scene:'默认场景',camera:'全景固定机位',role:'主角',desc:'开场镜头，交代环境'}]}}
+function fill3DExample(t){const ta=$('#d3-prompt');if(ta){ta.value=t;update3DSend()}}
+function seed3DIfNeeded(){if(LS.get('pavo_3d_seeded'))return;const l=LS.get('pavo_3d',[]);if(!l.length){const mk=(id,created)=>({id,name:'未命名 3D 项目',prompt:'',model:'DeepSeek V4.1 Flash 1017',ratio:'16:9',duration:'自动',created,objects:[],lights:[],cameras:[],keyframes:[],settings:{bg:'#0D1017',ground:'#1A2130',fog:false,grid:true,axis:true,rotate:false},shots:[{scene:'默认场景',camera:'全景固定机位',role:'主角',desc:'开场镜头，交代环境'}]});LS.set('pavo_3d',[mk(1764759900001,'2026-12-03 14:05'),mk(1764553560002,'2026-11-30 14:46'),mk(1763874840003,'2026-11-22 14:14')])}LS.set('pavo_3d_seeded',1)}
+function createNew3DProject(){const item=new3DItem('未命名 3D 项目','');const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);go('3deditor',item.id)}
 function create3DFromPrompt(){const prompt=$('#d3-prompt').value.trim();if(!prompt)return;const item=new3DItem(prompt.slice(0,24),prompt);const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);render3D();go('3deditor',item.id)}
 function create3D(){const item=new3DItem('未命名3D项目','');const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);render3D();go('3deditor',item.id);return item}
 function createNew3DProject(){const item=new3DItem('未命名3D项目','');const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);state.editing3dId=item.id;go('3deditor',item.id);render3DEditor()}
-function render3D(){const el=$('#d3-list');if(!el)return;const list=LS.get('pavo_3d',[]);el.innerHTML=list.length?list.map(d=>`<div class="card"><div class="cover g${(d.id%8)+1}"></div><div class="body"><b>${esc(d.name)}</b><div class="muted">比例 ${esc(d.ratio)} · 时长 ${esc(d.duration)} · ${(d.objects||[]).length} 个物体</div><div class="row" style="margin-top:8px"><button class="primary" onclick="go('3deditor',${d.id})">打开编辑器</button><button onclick="del3D(${d.id})">删除</button></div></div></div>`).join(''):'<p class="muted">暂无3D-BOX项目…在上方输入 3D 预演描述并发送，创建第一个。</p>'}
+function render3D(){seed3DIfNeeded();const el=$('#d3-list');if(!el)return;const list=LS.get('pavo_3d',[]);const newCard=`<div class="card" style="cursor:pointer" onclick="createNew3DProject()"><div class="cover g2" style="display:flex;align-items:center;justify-content:center;font-size:34px;color:#fff">＋</div><div class="body"><b>新建3D-BOX</b><div class="muted">从空白场景开始预演</div></div></div>`;el.innerHTML=newCard+list.map(d=>`<div class="card"><div class="cover g${(d.id%8)+1}" style="cursor:pointer" onclick="go('3deditor',${d.id})"></div><div class="body"><b>${esc(d.name)}</b><div class="muted">${d.created?esc(d.created)+' · ':''}比例 ${esc(d.ratio)} · 时长 ${esc(d.duration)} · ${(d.objects||[]).length} 个物体</div><div class="row" style="margin-top:8px"><button class="primary" onclick="go('3deditor',${d.id})">打开编辑器</button><button onclick="del3D(${d.id})">删除</button></div></div></div>`).join('')}
 function del3D(id){LS.set('pavo_3d',LS.get('pavo_3d',[]).filter(x=>x.id!==id));render3D()}
 function current3D(){return LS.get('pavo_3d',[]).find(x=>x.id===state.editing3dId)}
 function save3DItem(item){LS.set('pavo_3d',LS.get('pavo_3d',[]).map(x=>x.id===item.id?item:x))}
@@ -1618,13 +1796,118 @@ async function startPlayletCreateAI(){
 
 
 // ----- project list (mine / featured samples) + manage mode -----
-function samplePlayletData(id,title,epCount,grad){
-  const assets=derivePlayletAssets();
-  const refs=[assets.characters[0].name,assets.scenes[0].name];
-  const episodes=Array.from({length:epCount},(_,i)=>makeEpisode(i+1,EP_TITLE_IDEAS[i%EP_TITLE_IDEAS.length],refs));
-  return{id,title,style:'现代都市写实风',ratio:'9:16',source:'sample',scriptText:'',ideaText:'',outline:{genre:'都市情感',audience:'18–35 岁短剧观众',summary:'示例项目（本地占位数据）：主角在都市生活里接连遇上冲突与转折，最终迎来反转。'},episodes,assets,autoSync:true,step:1,unlocked:1,grad,created:'2026-12-01 10:00',sample:true};
+// ----- featured samples （精选项目）: data captured verbatim from the original site -----
+// Bumping PLAYLET_SEED_VERSION refreshes the built-in samples in existing browsers
+// (they live under pavo_playlet_samples); user projects in pavo_playlets are never touched.
+const PLAYLET_SEED_VERSION=2;
+function sampleShot(name,text,refs){const sh=makeShot(0,refs);sh.name=name;sh.prompt=text;return sh}
+function sampleEpisode(n,title,acts,stats,refs){return{n,title,status:'已完成',final:false,shots:acts.map(a=>sampleShot(a[0],a[1],refs)),stats}}
+function sampleAssetList(pid,kind,names){return names.map((name,i)=>{const a={id:'ps'+pid+'-'+kind+'-'+i,name,grad:((i+(kind==='scenes'?3:kind==='props'?5:0))%8)+1,src:'',gen:1};if(kind==='characters')a.badge='日常';return a})}
+function sampleProjectShell(o){o.source='sample';o.scriptText='';o.ideaText='';o.autoSync=true;o.step=1;o.unlocked=1;o.sample=true;return o}
+function sampleProject1(){
+  const chars=['林小夏','李晓雅','陈默','王小雨','男生混混','女生混混','女生混混'];
+  const scenes=['教室','学校走廊','天台','学校论坛','林小夏家'];
+  const props=['手机','电脑','书包','校服'];
+  const refs=[chars[0],scenes[0]];
+  return sampleProjectShell({id:-1,title:'裁决少女',style:'悬疑剧情',ratio:'9:16',grad:2,created:'2026-11-30 11:24',totalShots:11,
+    outline:{genre:'校园霸凌',audience:'青少年、家长、教育工作者、年轻女性观众',styleText:'悬疑剧情、都市现实、悬疑、复仇、校园霸凌、剧情反转、成长',styleTags:['校园霸凌','悬疑剧情','都市现实'],tone:'深刻、感人、引人深思',narration:'无',subtitles:'无',theme:'校园霸凌、复仇、成长',perspective:'以暴制暴、逆袭成长',setting:'现代都市高中',
+    summary:'高一开学初，性格内向、自卑敏感的女孩林小夏渴望融入集体，因而在班级公认的富家千金李晓雅主动示好时毫无防备，对其推心置腹，倾诉了自己的家庭变故与暗恋秘密。不料李晓雅表面亲切，内心却极为傲慢冷漠，不仅将林小夏的秘密当作谈资公之于众，还伙同他人对其进行长期的言语羞辱、使唤与孤立，甚至以钢笔事件为借口进一步勒索。林小夏在孤立无援中几近崩溃，却在文具店姐姐的帮助下意外得到一张写有神秘电话号码的纸条。绝望之际，她拨通了电话，由此联系上隐藏在校园中的神秘组织“裁决组”。随后，林默以转学生的身份悄然潜入云海一中，他表面笨拙懦弱，实则冷静敏锐，通过装傻充愣暗中观察、收集证据，并在关键时刻出手，揭露李晓雅等人的霸凌行径与虚伪面目。在“裁决组”的协助下，林小夏逐渐从受害者蜕变为勇敢的反抗者，亲手揭开霸凌者的真面目并让他们付出代价。然而，事件背后却牵扯出一年前坠楼学姐的悬案，暗示着更大的阴谋与秘密。林小夏与林默的反抗，注定将揭开校园深处更多不为人知的真相，而属于他们的正义的较量才刚刚开始。',
+    worldview:'1. 裁决少女：本剧以现代都市高中为背景，聚焦校园霸凌与复仇的现实问题，通过林小夏的成长与逆袭，探讨人性善恶与正义的界限。\n2. 校园霸凌的隐蔽性：剧中李晓雅等人的霸凌行为以"开玩笑"为名，隐蔽而持续，揭示了校园霸凌的复杂性和隐蔽性。\n3. 以暴制暴的反思：林小夏的复仇之路充满争议，剧集通过她的经历反思以暴制暴的合理性，引发观众对正义与复仇的思考。',
+    coreChars:'1. 林小夏：16岁，高一新生，性格内向、自卑敏感，家庭变故后变得更加封闭。经历了李晓雅的背叛与霸凌后，她逐渐觉醒，开始以自己的方式反击，最终成长为"裁决少女"。\n2. 李晓雅：16岁，班级公认的富家千金，表面亲切友善，内心傲慢冷漠，善于利用他人的秘密进行操控，是校园霸凌的始作俑者。\n3. 陈默：17岁，高二学长，性格沉稳内敛，外表冷峻，内心善良。他默默关注着林小夏，是她在复仇路上的重要支持者。\n4. 王小雨：16岁，林小夏的同班同学，性格开朗活泼，是林小夏在班级中唯一的朋友，在关键时刻给予她支持和帮助。'},
+    episodes:[
+      sampleEpisode(1,'裁决少女',[
+        ['第一幕：校园的初遇','林小夏（内心独白）："新的开始，新的学校，希望这次能交到朋友。"李晓雅（微笑，伸出手）："你好，我是李晓雅，以后我们就是朋友了。"林小夏（有些受宠若惊）："你好，我是林小夏。"（背景音乐：轻快而略带忧伤的旋律）'],
+        ['第二幕：信任的崩塌','李晓雅（冷笑）："你以为你是谁？一个穷鬼也配和我做朋友？"林小夏（震惊，声音颤抖）："晓雅，你……你说什么？"李晓雅（嘲讽）："你那些秘密，全班都知道了，哈哈哈！"（教室里爆发出哄笑声）'],
+        ['第三幕：孤立与嘲笑','同学甲（嘲笑）："看，那就是林小夏，听说她家破产了。"同学乙（附和）："就是，还暗恋陈默，也不看看自己什么样。"林小夏（低头，快步走过，内心独白）："为什么……为什么会这样？"'],
+        ['第四幕：反击的开始','林小夏（眼神坚定，内心独白）："我不能再这样下去了，我要让他们付出代价。"（林小夏开始收集李晓雅等人的黑料，画面快速切换）'],
+        ['第五幕：裁决的序章','林小夏（站在天台，望着远方，内心独白）："裁决，才刚刚开始。"（镜头拉远，天台上的林小夏显得孤独而坚定）']
+      ],{chars:5,scenes:5,shots:11,secs:53},refs),
+      sampleEpisode(2,'复仇的代价',[
+        ['第一幕：黑料的曝光','林小夏（冷静地操作电脑）："是时候让他们尝尝被曝光的滋味了。"（学校论坛上，李晓雅等人的黑料被一一曝光，引起轩然大波）'],
+        ['第二幕：李晓雅的反击','李晓雅（愤怒，冲进教室）："林小夏，是你干的对不对？"林小夏（平静）："是我，又怎样？"李晓雅（威胁）："你等着，我不会放过你的。"'],
+        ['第三幕：陈默的出现','陈默（走到林小夏身边，轻声）："你做得很好，但别让仇恨吞噬了你。"林小夏（有些动容）："陈默学长……"'],
+        ['第四幕：真相的揭露','王小雨（拿出证据）："大家看，这是李晓雅霸凌林小夏的证据！"（同学们纷纷震惊，李晓雅的真面目被揭露）'],
+        ['第五幕：新的开始','林小夏（微笑，望着天空）："复仇结束了，但我的成长才刚刚开始。"（镜头定格在林小夏坚定的笑容上）']
+      ],{chars:5,scenes:5,shots:11,secs:53},refs)
+    ],
+    assets:{characters:sampleAssetList(-1,'characters',chars),scenes:sampleAssetList(-1,'scenes',scenes),props:sampleAssetList(-1,'props',props)}});
 }
-function samplePlaylets(){return[samplePlayletData(-1,'示例短剧·都市篇',2,1),samplePlayletData(-2,'示例短剧·茶馆篇',5,3),samplePlayletData(-3,'示例短剧·面馆篇',5,5)]}
+function sampleProject2(){
+  const chars=['林小萌','苏晴','陈晓','王丽','张老师'];
+  const scenes=['大学宿舍','大学食堂','大学图书馆','大学校园','联谊会现场'];
+  const props=['行李箱','手机','书本','联谊会装饰'];
+  const refs=[chars[0],scenes[0]];
+  return sampleProjectShell({id:-2,title:'绿茶舍友的现形记',style:'校园写实',ratio:'9:16',grad:4,created:'2026-11-29 17:30',
+    outline:{genre:'校园生活 / 青春励志 / 悬疑反转',audience:'15-25岁在校学生、年轻白领、喜欢校园题材和反转剧情的观众',styleText:'温馨励志、校园、悬疑、成长',tone:'温馨、励志、悬疑',narration:'无',subtitles:'无',theme:'宿舍关系、校园霸凌、成长',perspective:'女性成长、宿舍生活、反绿茶',setting:'现代都市大学',
+    summary:'大一新生林小萌怀揣梦想进入大学，却遭遇了表面温柔体贴、实则心机深沉的"绿茶"舍友苏晴。苏晴表面上对林小萌关怀备至，实则暗中挑拨离间，散布谣言，让林小萌在宿舍中逐渐被孤立。林小萌在好友陈晓的帮助下，逐渐看清苏晴的真面目，并收集证据，最终在宿舍联谊会上当众揭露苏晴的虚伪，赢得了室友们的理解与支持，完成了从自卑到自信的蜕变。',
+    worldview:'1. 绿茶舍友的现形记：本剧以现代都市大学为背景，聚焦宿舍生活中的"绿茶"现象，通过林小萌与苏晴的较量，探讨人际关系中的真诚与虚伪。\n2. 宿舍关系的复杂性：剧中苏晴的"绿茶"行为以关怀为名，实则暗藏心机，揭示了宿舍人际关系的复杂性和隐蔽性。\n3. 成长的力量：林小萌从自卑到自信的蜕变，展现了年轻人在面对困境时的成长与蜕变，传递了积极向上的正能量。',
+    coreChars:'1. 林小萌：18岁，大一新生，性格单纯善良，初入大学对一切充满期待。遭遇苏晴的"绿茶"行为后，她逐渐学会辨别真假，最终成长为自信独立的女生。\n2. 苏晴：18岁，林小萌的舍友，表面温柔体贴、善解人意，实则心机深沉，善于利用他人的善良进行操控，是宿舍矛盾的制造者。\n3. 陈晓：18岁，林小萌的好友，性格直爽，敢爱敢恨，在林小萌最困难的时候给予她支持和帮助，是她成长路上的重要伙伴。\n4. 王丽：18岁，林小萌的另一位舍友，性格温和，起初被苏晴蒙蔽，后来在真相揭露后选择支持林小萌。'},
+    episodes:[
+      sampleEpisode(1,'绿茶舍友的现形记',[
+        ['第一幕：初入大学','△ 画面：林小萌拖着行李箱走进宿舍，脸上洋溢着对大学生活的期待。△ 台词：林小萌（兴奋）："终于到大学了，新的生活开始了！"△ 台词：苏晴（微笑，主动上前）："你好，我是苏晴，以后我们就是舍友了，有什么需要帮忙的尽管说。"']
+      ],{chars:3,scenes:5,shots:7,secs:51},refs),
+      sampleEpisode(2,'暗流涌动',[
+        ['第一幕：挑拨离间','△ 画面：苏晴在王丽耳边低语，王丽的表情逐渐变得疑惑。△ 台词：苏晴（故作关心）："小萌最近好像总是一个人，是不是有什么心事啊？"△ 台词：王丽（疑惑）："是啊，她最近确实有点奇怪。"'],
+        ['第二幕：孤立的开始','△ 画面：林小萌独自坐在食堂角落，看着苏晴和王丽有说有笑，心中感到失落。△ 台词：林小萌（内心独白）："为什么大家都开始疏远我了？我做错了什么？"']
+      ],{chars:4,scenes:5,shots:8,secs:58},refs),
+      sampleEpisode(3,'真相的线索',[
+        ['第一幕：好友的提醒','△ 画面：陈晓拉着林小萌走到角落，神情严肃。△ 台词：陈晓（认真）："小萌，我觉得苏晴有点不对劲，你要小心她。"△ 台词：林小萌（疑惑）："不会吧，苏晴对我挺好的啊。"']
+      ],{chars:4,scenes:5,shots:8,secs:54},refs),
+      sampleEpisode(4,'证据的收集',[
+        ['第一幕：暗中调查','△ 画面：林小萌和陈晓在图书馆翻看资料，神情专注。△ 台词：陈晓（小声）："你看，这是苏晴在背后说你坏话的聊天记录。"△ 台词：林小萌（震惊）："原来真的是她……"'],
+        ['第二幕：联谊会的准备','△ 画面：宿舍里大家忙着准备联谊会，苏晴表面上热情地帮忙，实则暗中观察林小萌。△ 台词：苏晴（微笑）："联谊会一定会很精彩的，大家都要来哦！"']
+      ],{chars:4,scenes:5,shots:8,secs:56},refs),
+      sampleEpisode(5,'绿茶的现形',[
+        ['第一幕：当众揭露','△ 画面：联谊会上，林小萌站起来，拿出证据，苏晴的脸色瞬间变得苍白。△ 台词：林小萌（坚定）："苏晴，你的真面目大家都看清楚了！"△ 台词：苏晴（慌乱）："你……你在说什么？我听不懂。"△ 台词：王丽（恍然大悟）："原来一直都是你在挑拨离间！"△ 画面：室友们纷纷向林小萌道歉，大家重新和好，宿舍里充满了欢声笑语。']
+      ],{chars:4,scenes:5,shots:9,secs:49},refs)
+    ],
+    assets:{characters:sampleAssetList(-2,'characters',chars),scenes:sampleAssetList(-2,'scenes',scenes),props:sampleAssetList(-2,'props',props)}});
+}
+function sampleProject3(){
+  const chars=['林小满','刘账房','赵衙役','桂婶','张婶','楼掌柜'];
+  const scenes=['林家面馆','面馆后院','县城街道','老面庄','县城客栈','美食节现场'];
+  const props=['阳春面','葱油面','油泼面','面条','调料','请帖'];
+  const refs=[chars[0],scenes[0]];
+  return sampleProjectShell({id:-3,title:'小满面馆 - 5集短剧.docx',style:'古装美食',ratio:'9:16',grad:6,created:'2026-11-28 10:58',
+    outline:{genre:'古装穿越 + 美食爽文 + 市井创业',audience:'女频 / 短剧泛受众 / 美食爱好者',styleText:'温馨治愈、古装、美食、励志、创业',tone:'温馨、励志、轻松',narration:'无',subtitles:'无',theme:'美食、创业、成长',perspective:'女性创业、市井生活、美食治愈',setting:'架空古代南方县城',
+    summary:'现代百万粉面食博主林小满意外穿越到架空古代南方县城，成了父母欠债、濒临倒闭的林家面馆少东家，开局即面临二两银子的债务危机。林小满凭借专业面食手艺，先以一碗骨汤阳春面征服首位顾客赵绅；面对竞争对手老面庄钱坤的当众踢馆刁难，她以精湛的葱油面稳住口碑；在遭遇左邻右舍碎嘴供应的恶意打压时，她顺势推出香辣筋道的油泼面意外爆火。五集内，林小满从濒临倒闭的小面馆起步，凭借手艺与智慧逐步打响名声，开启一段从危机四伏到渐入佳境的美食创业之旅。',
+    worldview:'1. 小满面馆：本剧以架空古代南方县城为背景，聚焦美食与创业的市井生活，通过林小满的穿越创业，展现古代市井的烟火气与人情味。\n2. 美食的力量：剧中林小满的面食手艺不仅是谋生的手段，更是连接人心的桥梁，通过一碗碗面，传递了美食治愈人心的力量。\n3. 市井创业的艰辛与希望：林小满的创业之路充满挑战，从债务危机到同行打压，她凭借智慧与手艺克服困难，展现了市井创业的艰辛与希望。',
+    coreChars:'1. 林小满：22岁，现代百万粉面食博主，意外穿越到古代，成为林家面馆的少东家。性格乐观开朗，厨艺精湛，凭借现代面食知识在古代闯出一片天。\n2. 赵绅：30岁，县城首富，性格豪爽，喜欢美食，是林小满面馆的首位顾客，也是她创业路上的重要支持者。\n3. 钱坤：45岁，老面庄老板，性格傲慢，视林小满为竞争对手，多次当众踢馆刁难，是剧中的主要反派。\n4. 刘账房：50岁，林家面馆的老账房，性格严谨，忠心耿耿，是林小满创业路上的得力助手。\n5. 桂婶：40岁，邻居，性格泼辣，喜欢说闲话，是林小满创业路上的小麻烦。\n6. 张婶：45岁，邻居，性格温和，喜欢美食，是林小满的忠实顾客。\n7. 楼掌柜：35岁，县城客栈老板，性格精明，是林小满的商业合作伙伴。'},
+    episodes:[
+      sampleEpisode(1,'开局一碗阳春面',[
+        ['第一幕：穿越初醒','△ 画面：林小满睁开眼，发现自己躺在破旧的面馆后院，周围是陌生的古代摆设。△ 台词：林小满（惊讶）："我这是……穿越了？这面馆也太破了吧！"△ 画面：刘账房走进来，神情焦急。△ 台词：刘账房（焦急）："少东家，债主又来催了，咱们还欠二两银子呢！"'],
+        ['第二幕：首位顾客','△ 画面：赵绅走进面馆，坐下点了一碗阳春面。△ 台词：赵绅（好奇）："听说这面馆换了新东家，来碗阳春面尝尝。"△ 台词：林小满（自信）："好嘞，马上就来！"△ 画面：林小满熟练地煮面、调汤，端上一碗热气腾腾的阳春面。△ 台词：赵绅（惊喜）："这面……也太好吃了！"']
+      ],{chars:3,scenes:6,shots:12,secs:57},refs),
+      sampleEpisode(2,'葱油面稳住口碑',[
+        ['第一幕：钱坤踢馆','△ 画面：钱坤带着几个伙计走进面馆，气势汹汹。△ 台词：钱坤（傲慢）："听说你这面馆换了新东家，我来尝尝，看看是不是浪得虚名！"△ 台词：林小满（镇定）："钱老板，请坐，尝尝我们的葱油面。"'],
+        ['第二幕：葱油面的胜利','△ 画面：林小满精心制作葱油面，香气四溢。△ 台词：钱坤（尝了一口，脸色微变）："这……这味道……"△ 台词：赵绅（笑道）："怎么样，钱老板，服不服？"']
+      ],{chars:3,scenes:6,shots:8,secs:52},refs),
+      sampleEpisode(3,'油泼面意外爆火',[
+        ['第一幕：碎嘴的打压','△ 画面：桂婶和张婶在面馆门口说闲话，神情不屑。△ 台词：桂婶（刻薄）："这面馆迟早要倒闭，换了东家也没用！"△ 台词：张婶（附和）："就是，也不知道能撑几天。"'],
+        ['第二幕：油泼面的爆火','△ 画面：林小满推出新品油泼面，香辣筋道，吸引了众多顾客。△ 台词：林小满（热情）："新品油泼面，香辣过瘾，大家快来尝尝！"△ 台词：顾客甲（惊喜）："这面也太好吃了，我要再来一碗！"']
+      ],{chars:4,scenes:6,shots:8,secs:48},refs),
+      sampleEpisode(4,'县城美食节的邀请',[
+        ['第一幕：意外的邀请','△ 画面：楼掌柜走进面馆，递给林小满一张请帖。△ 台词：楼掌柜（微笑）："林姑娘，县城美食节邀请你去参加，这可是个好机会！"△ 台词：林小满（惊喜）："真的吗？太好了！"'],
+        ['第二幕：美食节的准备','△ 画面：林小满和刘账房忙着准备美食节的食材，神情专注。△ 台词：刘账房（认真）："少东家，这次一定要好好表现，让全县城都知道咱们面馆！"△ 台词：林小满（自信）："放心吧，一定没问题！"']
+      ],{chars:3,scenes:6,shots:9,secs:59},refs),
+      sampleEpisode(5,'美食节上的对决',[
+        ['第一幕：美食节的现场','△ 画面：美食节现场人山人海，各个摊位前都排满了人。△ 台词：林小满（紧张）："这么多人，有点紧张啊。"△ 台词：赵绅（鼓励）："别怕，你一定行的！"'],
+        ['第二幕：与钱坤的对决','△ 画面：林小满和钱坤的摊位相邻，两人同时开始制作面食。△ 台词：钱坤（挑衅）："小丫头，今天就让你见识见识什么叫真正的面食！"△ 台词：林小满（镇定）："那就比比看吧！"△ 画面：林小满的面食赢得了评委和顾客的一致好评，钱坤灰溜溜地离开。']
+      ],{chars:3,scenes:6,shots:10,secs:55},refs)
+    ],
+    assets:{characters:sampleAssetList(-3,'characters',chars),scenes:sampleAssetList(-3,'scenes',scenes),props:sampleAssetList(-3,'props',props)}});
+}
+function buildSamplePlaylets(){return[sampleProject1(),sampleProject2(),sampleProject3()]}
+function samplePlaylets(){
+  const stored=LS.get('pavo_playlet_samples',null);
+  if(!Array.isArray(stored)||LS.get('pavo_playlet_seed_version',0)!==PLAYLET_SEED_VERSION){
+    const fresh=buildSamplePlaylets();
+    LS.set('pavo_playlet_samples',fresh);
+    LS.set('pavo_playlet_seed_version',PLAYLET_SEED_VERSION);
+    return fresh;
+  }
+  return stored;
+}
 function currentPlaylet(){
   const id=state.playletId;if(id===null||id===undefined)return null;
   if(typeof id==='number'&&id<0){if(!state.playletSampleObj||state.playletSampleObj.id!==id)state.playletSampleObj=samplePlaylets().find(p=>p.id===id)||null;return state.playletSampleObj}
@@ -1649,6 +1932,7 @@ function playletCardHtml(p){
 }
 function renderPlayletGrid(){
   const el=$('#pl-project-grid');if(!el)return;
+  const fh=$('#pl-featured-head');if(fh)fh.style.display=state.playletListTab==='featured'?'':'none';
   if(state.playletListTab==='featured'){el.innerHTML=samplePlaylets().map(playletCardHtml).join('');return}
   const list=playlets();
   el.innerHTML=list.length?list.map(playletCardHtml).join(''):'<p class="muted">暂无短剧项目。在上方上传剧本或输入创意，创建你的第一部短剧。</p>';
@@ -1708,7 +1992,8 @@ const rows=eps.map((ep,i)=>`<div class="panel" style="margin:8px 0"><div class="
 return `<button onclick="go('playlet')">← 返回短剧</button>
 <h2 style="margin:12px 0 4px">${esc(p.title)}</h2>
 <p class="muted">视频风格：${esc(p.style||'未选择')} / 视频比例：${esc(p.ratio||'9:16')}</p>
-<div class="panel"><h3>简介</h3><p>剧集：${eps.length} 集</p><p>故事类型：${esc(o.genre||'')}</p><p>目标受众：${esc(o.audience||'')}</p><p>剧情概要：${esc(o.summary||'')}</p></div>
+${p.totalShots?`<p class="muted">共${eps.length}集，共${p.totalShots}个镜头</p>`:''}
+<div class="panel"><h3>简介</h3><p>剧集名：${esc(p.title)}</p><p>剧集：${eps.length} 集</p><p>故事类型：${esc(o.genre||'')}</p><p>目标受众：${esc(o.audience||'')}</p>${o.styleText?`<p>风格：${esc(o.styleText)}</p>`:''}${o.styleTags&&o.styleTags.length?`<p>风格标签：${o.styleTags.map(t=>`<span class="badge">${esc(t)}</span>`).join(' ')}</p>`:''}${o.tone?`<p>语气：${esc(o.tone)}</p>`:''}${o.narration?`<p>旁白：${esc(o.narration)}</p>`:''}${o.subtitles?`<p>字幕：${esc(o.subtitles)}</p>`:''}${o.theme?`<p>主题：${esc(o.theme)}</p>`:''}${o.perspective?`<p>创作视角：${esc(o.perspective)}</p>`:''}${o.setting?`<p>背景设定：${esc(o.setting)}</p>`:''}<p>剧情概要：${esc(o.summary||'')}</p>${o.worldview?`<p style="white-space:pre-wrap">世界观：${esc(o.worldview)}</p>`:''}${o.coreChars?`<p style="white-space:pre-wrap">核心角色：${esc(o.coreChars)}</p>`:''}</div>
 <div class="panel"><div class="row between"><h3 style="margin:0">剧本内容</h3><span class="row"><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">剧本操作 ▾</button><span class="popmenu inmenu"><button onclick="reparsePlaylet()">重新解析</button><button onclick="exportPlayletScript()">导出剧本</button></span></span><button onclick="togglePlayletEpisodes()">${state.playletExpanded?'收起分集':'展开分集'}</button></span></div>${rows||'<p class="muted">暂无分集</p>'}</div>
 <div class="pl-bottombar"><span>剧本整理完成，可开始生成资产</span><button class="primary" onclick="playletNextStep()">下一步</button></div>`;
 }
@@ -1748,7 +2033,7 @@ alert(added?('已同步资产：补齐 '+added+' 个资产（本地演示）。'
 function playletStep2Html(p){
 const kind=state.playletAssetTab,key=ASSET_KIND_KEY[kind];
 const list=playletAssetsOf(p,kind);
-const cards=list.map(a=>`<div class="card">${a.src?`<img src="${a.src}" style="width:100%;height:130px;object-fit:cover">`:`<div class="cover g${a.grad||1}" style="height:130px"></div>`}<div class="body"><div class="row between"><b>${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#F26D6D" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.badge?`<span class="badge" style="background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D">${esc(a.badge)}</span>`:''}<div class="muted">已添加形象 ${a.gen||1}/1 · 基础形象</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}<button style="margin-top:8px" onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button></div></div>`).join('');
+const cards=list.map(a=>`<div class="card">${a.src?`<img class="zoomable" src="${a.src}" style="width:100%;height:130px;object-fit:cover" onclick="openImagePreview(this.src)">`:`<div class="cover g${a.grad||1}" style="height:130px"></div>`}<div class="body"><div class="row between"><b>${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#F26D6D" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.badge?`<span class="badge" style="background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D">${esc(a.badge)}</span>`:''}<div class="muted">已添加形象 ${a.gen||1}/1 · 基础形象</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}<button style="margin-top:8px" onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button></div></div>`).join('');
 return `<button onclick="go('playlet')">← 返回短剧</button>
 <h2 style="margin:12px 0 4px">${esc(p.title)} · 资产库</h2>
 <div class="row"><button class="accent" onclick="syncPlayletAssets()">同步资产</button><label style="margin:0"><input type="checkbox" ${p.autoSync?'checked':''} style="width:auto" onchange="setPlayletAutoSync(this.checked)"> 自动同步</label></div>
@@ -1789,6 +2074,7 @@ function segDone(seg){return seg.video==='已生成'}
 function shotStatus(sh){const segs=sh.segments||[];if(segs.some(s=>s.status==='正在生成'))return'正在生成';if(segs.length&&segs.every(segDone))return'已生成';return'未生成'}
 function shotStatusTag(sh){const st=shotStatus(sh);const cls=st==='已生成'?'tag-ok':st==='正在生成'?'tag-run':'tag-none';return `<span class="badge ${cls}">${st}</span>`}
 function episodeStats(p,ep){
+  if(ep.stats)return{chars:ep.stats.chars,scenes:ep.stats.scenes,shots:ep.stats.shots,secs:ep.stats.secs};
   const secs=(ep.shots||[]).reduce((a,sh)=>a+(sh.segments||[]).reduce((x,s)=>x+(s.duration||0),0),0);
   const shots=(ep.shots||[]).length;
   return{chars:playletAssetsOf(p,'角色').length,scenes:playletAssetsOf(p,'场景').length,shots,secs};
@@ -1827,7 +2113,7 @@ function playletEpisodeHtml(p,epN){
     const segs=sh.segments||[];
     const kfN=segs.filter(s=>s.kf==='已生成').length,vidN=segs.filter(segDone).length;
     const dur=segs.reduce((a,s)=>a+(s.duration||0),0);
-    const segRows=segs.map((sg,gi)=>`<div class="pl-seg">${sg.src?`<img class="seg-thumb" src="${sg.src}" style="object-fit:cover">`:`<span class="seg-thumb g${((si+gi)%8)+1}"></span>`}<b>${esc(sg.name)}</b><span class="muted">${sg.duration}s · 关键帧：${esc(sg.kf||'未生成')} · 视频：${esc(sg.video||'未生成')}</span><span class="row"><button onclick="genSegmentUI(${si},${gi},'image')">关键帧 生成</button><button onclick="genSegmentUI(${si},${gi},'video')">视频 生成</button><button onclick="segHistory(${si},${gi})">历史</button></span></div>`).join('');
+    const segRows=segs.map((sg,gi)=>`<div class="pl-seg">${sg.src?`<img class="seg-thumb zoomable" src="${sg.src}" style="object-fit:cover" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb g${((si+gi)%8)+1}"></span>`}<b>${esc(sg.name)}</b><span class="muted">${sg.duration}s · 关键帧：${esc(sg.kf||'未生成')} · 视频：${esc(sg.video||'未生成')}</span><span class="row"><button onclick="genSegmentUI(${si},${gi},'image')">关键帧 生成</button><button onclick="genSegmentUI(${si},${gi},'video')">视频 生成</button><button onclick="segHistory(${si},${gi})">历史</button></span></div>`).join('');
     return `<div class="pl-shot ${state.playletShot===si?'sel':''}"><div class="row between"><b>分镜${si+1}：${esc(sh.name)}</b>${shotStatusTag(sh)}</div>
     <div class="muted">分镜时长 ${dur}s / 关键帧 ${kfN}/${segs.length} / 视频 ${vidN}/${segs.length}</div>
     <p style="margin:8px 0">分镜提示词：${esc(sh.prompt||'')} <button onclick="openShotPrompt(${si})">✎ 编辑</button></p>
@@ -1926,18 +2212,22 @@ document.addEventListener('DOMContentLoaded',()=>{
   renderModels();renderApi();renderUser();updateSend();
   $('#prompt').addEventListener('input',updateSend);
   const cp=$('#chat-prompt');if(cp)cp.addEventListener('input',updateChatSend);
+  const agi=$('#agent-input');if(agi)agi.addEventListener('input',()=>{const v=agi.value;if(/(^|\s)@$/.test(v))openAssetPicker('editor');else if(v==='/')openAgentSkillPicker()});
   $('#ref-file').addEventListener('change',e=>{
     const f=e.target.files[0];if(!f)return;const r=new FileReader();
-    r.onload=()=>{$('#ref-preview').innerHTML=`<img class="thumb" src="${r.result}"><div class="muted">参考图仅本地预览，并已存入素材库（本机）</div>`;
+    r.onload=()=>{$('#ref-preview').innerHTML=`<img class="thumb zoomable" src="${r.result}" onclick="openImagePreview(this.src)"><div class="muted">参考图仅本地预览，并已存入素材库（本机）</div>`;
       const assets=LS.get('pavo_assets',[]);assets.unshift({id:'up'+Date.now(),kind:'image',name:f.name,src:r.result,source:'上传参考图'});LS.set('pavo_assets',assets)};
     r.readAsDataURL(f)});
   const crf=$('#chat-ref-file');if(crf)crf.addEventListener('change',e=>{const f=e.target.files[0];if(f){state.chatAsset=f.name;const chip=$('#chat-asset-chip');if(chip)chip.innerHTML=`<span class="chip">${esc(f.name)}（参考）</span>`}});
+  const lb=$('#img-lightbox');if(lb)lb.addEventListener('click',e=>{if(e.target===lb)closeImagePreview()});
   if(!location.hash)location.hash='#/';
   route();
+  startPromoLoop();startBannerLoop();
   start3DLoop();
   const d3cv=$('#d3-canvas');
   if(d3cv&&d3cv.addEventListener){let drag=null;d3cv.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY}});d3cv.addEventListener('mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};if(d3CanvasDrag(dx,dy))render3DEditor()});d3cv.addEventListener('mouseup',()=>{drag=null});d3cv.addEventListener('click',e=>{const rect=d3cv.getBoundingClientRect?d3cv.getBoundingClientRect():{left:0,top:0};const mx=e.clientX-rect.left,my=e.clientY-rect.top;const items=state.lastScene3D||[];const hit=[...items].reverse().find(it=>Math.hypot(it.sx-mx,it.sy-my)<Math.max(18,it.scalePx/2));if(hit){selectSceneObj(hit.sec,hit.id)}})}
-  if(!sessionStorage.getItem('pavo_popup_seen')){$('#activity-popup').classList.add('open')}
+  if(!LS.get('pavo_popup_seen')){$('#activity-popup').classList.add('open')}
 });
+
 </script>
 </body></html>

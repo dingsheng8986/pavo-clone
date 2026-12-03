@@ -25,7 +25,7 @@
 
 标注「已按登录后实测重构」的部分：结构、控件与标签来自 2026-12-02 登录后实地勘查；内部渲染（真实 3D 引擎、画布连线、帧级时间轴）仍为本地等价实现。原站**没有**独立的订阅页/订单页（升级与购买都在弹窗内完成），本版同样不虚构这类页面。
 
-**QA 状态（2026-12-02，V6 短剧模块补齐后）：** 全部清单见 [QA.md](QA.md)（含 V4 的 Q 章三处闭环、V5 的 R 章复检合并、V6 的 S 章短剧模块）。最终数字：静态 qa-check.js **716/716**、运行时 qa-runtime.js **273/273**、真实 API qa-api.js **15/15**、本地 HTTP 九文件均 200。V5 合并了最新登录后复检：定价换为 ¥49/129/369/599 月付-only（与同日较早捕获 ¥89/199/699/999 的冲突及处理原则见 QA.md R 章差异说明）、/chat 图片模式按完整捕获重做（18 模型、Auto·1K、无全能模式）、剧情模式双选择器与最新 13 个视频模型名单。V6 补齐了整块缺失的短剧（/playlet）模块：创建/列表/风格库/三步项目页/分集详情与逐片段生成（QA.md S 章，运行时新增 R30 共 82 项）。剩余如实限制：某一家真实厂商的线上 API 仍可能与「OpenAI 兼容 + 状态路径轮询」约定不同；原站自有素材/视频不复制（占位呈现）。
+**QA 状态（2026-12-03，V9 视频接口适配后）：** 全部清单见 [QA.md](QA.md)。当前数字：静态 qa-check.js **726/726**、运行时 qa-runtime.js **305/305**、真实 API qa-api.js **25/25**。V9 新增可配置的视频提交路径与完整 URL 状态模板，并按提交路径 `/videos` 适配一类异步视频接口（video_id 提交、根路径状态查询、completed + url 完成形状、queue_full 错误透传），证据见 QA.md V 章。剩余如实限制：其他厂商的线上 API 仍可能与已支持的约定不同；原站自有素材/视频不复制（占位呈现）。
 
 这是按 Pavo AI（app.pavo-ai.cn）公开页面与登录后实测结构重建的同类产品：**界面与功能用原创代码实现，没有复制原站的 Logo、图片、视频、文案素材**，封面均为 CSS 渐变占位，作品均为示例标题。价格、积分、模型名单等短事实标签按实测记录；套餐权益只展示已核对的主要点。
 
@@ -53,9 +53,11 @@ python3 -m http.server 8080
 |---|---|---|---|
 | Agent / LLM | `https://api.deepseek.com/v1` | `deepseek-chat` | `POST {Base}/chat/completions`，body 为 `{model, messages}` |
 | 图像生成 | `https://api.openai.com/v1` | `gpt-image-1` 或你的图像模型名 | `POST {Base}/images/generations`，body 为 `{model, prompt, n:1}`，取返回 `data[0].url` 或 `b64_json` |
-| 视频生成 | 你选的视频厂商 Base URL | 厂商的视频模型名 | `POST {Base}/video/generations`，body 为 `{model, prompt, ratio, duration}`；返回直接地址则用之，只返回任务 id 则按「状态查询路径模板」轮询 |
+| 视频生成 | 你选的视频厂商 Base URL | 厂商的视频模型名 | `POST {Base}{视频提交路径}`（默认 `/video/generations`）；返回直接地址则用之，只返回任务 id 则按「状态查询路径模板」轮询 |
 
-视频组多一个字段：**状态查询路径模板**（默认 `/video/generations/{id}`，`{id}` 会替换成提交返回的任务 ID）。轮询约每 2 秒一次、最长约 2 分钟，状态变为 succeeded 后取返回的视频地址，failed 则报错并回退演示。厂商如果用别的查询路径（如 `/tasks/{id}`），改这一栏即可，不用改代码。
+视频组多两个字段：**视频提交路径**（默认 `/video/generations`，可改成厂商的提交路径）与**状态查询路径模板**（默认 `/video/generations/{id}`）。状态模板既可以是相对路径，也可以是完整 `http(s)` URL（包括与 Base URL 不同路径/根路径的查询地址）；`{id}` 会替换成提交返回的任务 ID（兼容 `id` / `task_id` / `video_id` / `data.*` 等形状），`{model}` 会替换成模型名。轮询约每 2 秒一次、最长约 2 分钟，状态变为 completed/succeeded 后取返回的视频地址（兼容 `url` / `video_url` / `data.url` / `output.url` 等形状；有地址但无状态字段也视为完成），failed 或厂商错误对象（如 `{code, message}`、`{error:{message}}`）则把厂商 message 报错并回退演示。
+
+当提交路径填 `/videos` 时，请求体自动切换为该类接口的形状：`{model, prompt, mode, seconds（字符串）, size, aspect_ratio}`。其中提示词直达为 `mode:"text"`；调用方传入 http(s) 首/尾帧 URL 时为 `mode:"keyframe"`（`first_frame` / `last_frame`）；传入 http(s) 参考图 URL 时为 `mode:"reference"`（`images:[...]`）；本地文件、data URI、blob URL 无法直达厂商，会自动回退 `mode:"text"`。keyframe/reference 模式轮询时会自动给状态 URL 追加 `model_name={模型名}`（模板里已写则不重复追加）。其他提交路径保持原来的通用请求体 `{model, prompt, ratio, duration}`。
 
 ### 先用自带 mock 服务器自测真实链路（推荐）
 
@@ -66,7 +68,7 @@ cd ~/workspace/pavo-clone
 node mock-api.js          # 监听 http://localhost:8787（可用 PORT 环境变量改端口）
 ```
 
-然后在克隆版 API 配置页把三组都填成：Base URL `http://localhost:8787/v1`、API Key 任意（如 `test-key`）、Model 任意，勾选启用并保存。之后在首页/工作台生成：LLM 会返回 mock 文本、图像会返回一张真实 PNG、视频会走「提交任务 → 轮询状态 → 拿到 sample.mp4 地址」的异步全流程。把 Base URL 换成你自己的兼容端点（或厂商地址）即是同样的用法。自动化验证脚本 `node qa-api.js` 就是这样起 mock 并驱动克隆代码实测的（15 项）。
+然后在克隆版 API 配置页把三组都填成：Base URL `http://localhost:8787/v1`、API Key 任意（如 `test-key`）、Model 任意，勾选启用并保存。之后在首页/工作台生成：LLM 会返回 mock 文本、图像会返回一张真实 PNG、视频会走「提交任务 → 轮询状态 → 拿到 sample.mp4 地址」的异步全流程。把 Base URL 换成你自己的兼容端点（或厂商地址）即是同样的用法。自动化验证脚本 `node qa-api.js` 就是这样起 mock 并驱动克隆代码实测的（25 项，含 `/videos` 提交 + 根路径状态查询的 Agnes 形状夹具）。
 
 填写步骤：① 填 Base URL（注意带 `/v1` 与否按厂商文档）；② 填 API Key；③ 填 Model；④ 勾选「启用」；⑤ 点「测试连接」（会尝试 `GET {Base}/models` 带 Key 请求）；⑥ 点页面底部「保存全部 API 配置」。
 

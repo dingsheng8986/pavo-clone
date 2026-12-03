@@ -16,7 +16,7 @@ const MP4_BYTES = Buffer.concat([
   Buffer.from('pavo-clone-mock-video'),
 ]);
 
-const stats = { models: 0, chat: 0, images: 0, videoSubmit: 0, videoPolls: 0 };
+const stats = { models: 0, chat: 0, images: 0, videoSubmit: 0, videoPolls: 0, agnesSubmit: 0, agnesPolls: 0, lastAgnesBody: null, lastAgnesPoll: null };
 const tasks = new Map();
 let taskSeq = 0;
 
@@ -84,6 +84,37 @@ const server = http.createServer(async (req, res) => {
     const origin = 'http://' + req.headers.host;
     // Succeed on the first poll (clients poll every ~2s; tests use a shorter interval).
     return json(res, 200, { id: task.id, status: 'succeeded', url: origin + '/sample.mp4', data: [{ url: origin + '/sample.mp4' }] });
+  }
+
+  // Agnes-shaped video contract (test fixture): submit at /v1/videos returns
+  // only a video_id; status is polled at the host-root /agnesapi endpoint and
+  // completion is reported with status "completed" plus a root-level url.
+  if (req.method === 'POST' && p === '/v1/videos') {
+    stats.agnesSubmit++;
+    const body = await readBody(req);
+    stats.lastAgnesBody = body;
+    const prompt = body.prompt || '';
+    if (prompt.includes('__queue_full__')) {
+      return json(res, 200, { code: 'video_queue_full', message: 'Video queue is full, please retry later', data: null });
+    }
+    const id = prompt.includes('__poll_queue_full__') ? 'queue-full' : 'agnes-task-' + (++taskSeq);
+    return json(res, 200, { video_id: id, status: 'processing' });
+  }
+
+  if (req.method === 'GET' && p === '/agnesapi') {
+    stats.agnesPolls++;
+    const videoId = url.searchParams.get('video_id') || '';
+    stats.lastAgnesPoll = { video_id: videoId, model_name: url.searchParams.get('model_name') || '' };
+    if (videoId === 'queue-full') {
+      return json(res, 200, { code: 'video_queue_full', message: 'Video queue is full, please retry later', data: null });
+    }
+    if (videoId === 'no-status') {
+      const origin = 'http://' + req.headers.host;
+      return json(res, 200, { video_id: videoId, url: origin + '/sample.mp4' });
+    }
+    if (!videoId) return json(res, 404, { error: { code: 'missing_video_id', message: 'video_id is required' } });
+    const origin = 'http://' + req.headers.host;
+    return json(res, 200, { video_id: videoId, status: 'completed', url: origin + '/sample.mp4' });
   }
 
   if (req.method === 'GET' && p === '/sample.mp4') {
