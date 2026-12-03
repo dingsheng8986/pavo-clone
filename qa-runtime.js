@@ -1146,6 +1146,44 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(G('portraitPrompt')('测试角色，外貌描述') === '测试角色，外貌描述，单人正面全身站立，纯白色背景，全身完整入镜不裁切', 'R39f portrait guard appends the framing suffix to a plain prompt');
   ok(G('portraitPrompt')(sp39a.assets.characters[0].looks[0].desc) === sp39a.assets.characters[0].looks[0].desc, 'R39g portrait guard sends verbatim 三视图 prompts exactly as stored');
 
+  // ---------- R40: V16 one-click download of all asset images ----------
+  const dlAnchors40 = [];
+  const origCreateEl40 = sandbox.document.createElement;
+  sandbox.document.createElement = () => { const a = origCreateEl40(); a.click = () => { dlAnchors40.push({ href: a.href, download: a.download, target: a.target }); }; return a; };
+  const origFetch40 = sandbox.fetch;
+  sandbox.fetch = async url => { if (String(url).includes('fail.png')) throw new Error('boom'); return { ok: true, blob: async () => ({ qa: 1 }) }; };
+  localStorage.setItem('pavo_playlets', JSON.stringify([{ id: 777101, title: '下载测试', style: '现代都市写实风', ratio: '9:16', episodes: [{ n: 1, title: '第一集', shots: [] }], assets: { characters: [{ id: 'c1', name: '林小夏', grad: 1, src: '', gen: 1, looks: [{ name: '基础形象', desc: '', src: 'https://cdn.example.com/lin.png', grad: 1, threeViewSrc: 'data:image/png;base64,TV16' }] }], scenes: [{ id: 's1', name: '教室', grad: 2, src: '', gen: 1, looks: [{ name: '基础形象', desc: '', src: '', grad: 2 }] }], props: [] }, step: 2, unlocked: 3 }]));
+  G('openPlayletProject')(777101); G('route')();
+  ok($id('pl-review-content').innerHTML.includes('下载全部资产图片'), 'R40a step-2 control row renders the 下载全部资产图片 button');
+  const items40 = G('collectAssetImages')(G('currentPlaylet')());
+  ok(items40.length === 2 && items40[0].file === '林小夏_基础形象.png' && items40[1].file === '林小夏_基础形象_三视图.png', 'R40b collect gathers portrait URL + three-view data URI, skips the placeholder scene', JSON.stringify(items40.map(i => i.file)));
+  alerts.length = 0; dlAnchors40.length = 0;
+  await G('downloadAllAssetImages')();
+  const dlOk40 = dlAnchors40.filter(a => a.download);
+  ok(dlOk40.length === 2 && dlOk40[0].download === '林小夏_基础形象.png' && dlOk40[1].download === '林小夏_基础形象_三视图.png', 'R40c exactly 2 files download with the right names', JSON.stringify(dlAnchors40));
+  const sum40a = G('getState')().lastAssetImgDl;
+  ok(sum40a && sum40a.ok === 2 && sum40a.fail === 0 && sum40a.total === 2 && alerts.some(a => a.includes('成功 2、失败 0')), 'R40d summary counts 2 ok / 0 fail with completion alert', JSON.stringify(sum40a));
+  // zero real images -> empty notice, nothing downloaded
+  localStorage.setItem('pavo_playlets', JSON.stringify([{ id: 777102, title: '空项目', style: '现代都市写实风', ratio: '9:16', episodes: [{ n: 1, title: '第一集', shots: [] }], assets: { characters: [{ id: 'c2', name: '路人', grad: 3, src: '', gen: 1, looks: [{ name: '基础形象', desc: '', src: '', grad: 3 }] }], scenes: [], props: [] }, step: 2, unlocked: 3 }]));
+  G('openPlayletProject')(777102); G('route')();
+  alerts.length = 0; dlAnchors40.length = 0;
+  await G('downloadAllAssetImages')();
+  ok(dlAnchors40.length === 0 && alerts.some(a => a.includes('暂无已生成的图片可下载')), 'R40e zero-image project shows the empty notice and downloads nothing');
+  // one failing fetch: batch continues, failure counted + new-tab fallback
+  localStorage.setItem('pavo_playlets', JSON.stringify([{ id: 777103, title: '失败测试', style: '现代都市写实风', ratio: '9:16', episodes: [{ n: 1, title: '第一集', shots: [] }], assets: { characters: [{ id: 'c3', name: '阿明', grad: 1, src: '', gen: 2, looks: [{ name: '基础形象', desc: '', src: 'https://cdn.example.com/ok.png', grad: 1 }, { name: '夜行装', desc: '', src: 'https://cdn.example.com/fail.png', grad: 1 }] }], scenes: [], props: [] }, step: 2, unlocked: 3 }]));
+  G('openPlayletProject')(777103); G('route')();
+  alerts.length = 0; dlAnchors40.length = 0;
+  await G('downloadAllAssetImages')();
+  const sum40b = G('getState')().lastAssetImgDl;
+  ok(sum40b && sum40b.ok === 1 && sum40b.fail === 1 && sum40b.total === 2, 'R40f one failing fetch does not stop the batch; summary counts 成功1/失败1', JSON.stringify(sum40b));
+  ok(dlAnchors40.some(a => a.download === '阿明_基础形象.png') && dlAnchors40.some(a => a.target === '_blank' && String(a.href).includes('fail.png')), 'R40g good file downloads by name; failed image falls back to a new tab', JSON.stringify(dlAnchors40));
+  const dupItems40 = G('collectAssetImages')({ assets: { characters: [{ name: '重名', looks: [{ name: '基础形象', src: 'https://x/1.png' }, { name: '基础形象', src: 'https://x/2.png' }] }], scenes: [], props: [] } });
+  ok(dupItems40.length === 2 && dupItems40[0].file === '重名_基础形象.png' && dupItems40[1].file === '重名_基础形象_2.png', 'R40h filename collisions get a numeric suffix', JSON.stringify(dupItems40.map(i => i.file)));
+  ok(G('sanitizeDlName')('a/b:c') === 'a_b_c' && G('isRealImageSrc')('https://x/1.png') && G('isRealImageSrc')('data:image/png;base64,AA') && !G('isRealImageSrc')(''), 'R40i sanitizer strips illegal chars; real-image test accepts http/data only');
+  sandbox.document.createElement = origCreateEl40;
+  sandbox.fetch = origFetch40;
+  localStorage.removeItem('pavo_playlets');
+
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));
   process.exit(fail ? 1 : 0);

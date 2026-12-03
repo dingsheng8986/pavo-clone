@@ -309,6 +309,15 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes('禁止三视图/多视角表述'), 'S17f LLM extraction prompt instructs portrait-form character descriptions');
 }
 
+// S18: V16 — one-click download of every REAL asset image in the project
+{
+  ok(js.includes('function downloadAllAssetImages') && js.includes('function collectAssetImages') && js.includes('function isRealImageSrc') && js.includes('function sanitizeDlName'), 'S18a V16 download functions defined (collect / real-image test / sanitize)');
+  ok(js.includes('onclick="downloadAllAssetImages()"') && js.includes('下载全部资产图片'), 'S18b step-2 control row carries the 下载全部资产图片 button next to 导出全部资产');
+  ok(js.includes('暂无已生成的图片可下载'), 'S18c zero-image project shows the empty notice');
+  ok(js.includes("'_'+sanitizeDlName(l.name)+'.png'") && js.includes("'_三视图.png'"), 'S18d filename pattern {资产名}_{形象名}.png + {资产名}_{形象名}_三视图.png');
+  ok(js.includes('正在下载 ') && js.includes('state.lastAssetImgDl') && js.includes("a.target='_blank'"), 'S18e live progress label, summary state, and new-tab fallback wired');
+}
+
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);
 if (fails.length) { console.log('FAILURES:\n- ' + fails.join('\n- ')); }
 process.exit(fail ? 1 : 0);

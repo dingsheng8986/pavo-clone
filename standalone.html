@@ -2436,6 +2436,51 @@ const data={project:p.title,style:p.style||'',ratio:p.ratio||'',exportedAt:new D
 ASSET_KINDS.forEach(kind=>{const key=ASSET_KIND_KEY[kind];data.assets[key]=(p.assets[key]||[]).map(a=>({name:a.name,lead:!!a.lead,looks:assetLooks(a).map(l=>({name:l.name,desc:l.desc,src:l.src}))}))});
 const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=p.title+'-全部资产.json';a.click();URL.revokeObjectURL(a.href);
 }
+// ----- V16: one-click download of every REAL generated asset image -----
+// Only real images count: an http(s) URL or a data: URI stored on a look
+// (src = main portrait, threeViewSrc = three-view sheet). CSS-gradient
+// placeholders have empty src and are never downloaded.
+const assetImgDl={busy:false,done:0,total:0};
+function isRealImageSrc(s){return typeof s==='string'&&(/^https?:\/\//i.test(s)||s.startsWith('data:'))}
+function sanitizeDlName(s){return String(s==null?'':s).replace(/[\u0000-\u001f\\/:*?"<>|]/g,'_').trim()||'未命名'}
+function collectAssetImages(p){
+if(!p)return[];
+normalizePlayletAssets(p);
+const items=[];
+ASSET_KINDS.forEach(kind=>{const key=ASSET_KIND_KEY[kind];(p.assets[key]||[]).forEach(a=>{assetLooks(a).forEach(l=>{
+if(isRealImageSrc(l.src))items.push({src:l.src,file:sanitizeDlName(a.name)+'_'+sanitizeDlName(l.name)+'.png'});
+if(isRealImageSrc(l.threeViewSrc))items.push({src:l.threeViewSrc,file:sanitizeDlName(a.name)+'_'+sanitizeDlName(l.name)+'_三视图.png'});
+})})});
+const used=new Set();
+items.forEach(it=>{let f=it.file;if(used.has(f)){const base=f.replace(/\.png$/,'');let n=2;while(used.has(base+'_'+n+'.png'))n++;f=base+'_'+n+'.png'}used.add(f);it.file=f});
+return items;
+}
+async function downloadOneAssetImage(src,file){
+const r=await fetch(src);
+if(!r.ok)throw new Error('HTTP '+r.status);
+const blob=await r.blob();
+const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=file;a.click();
+setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+function openAssetImageTab(src){const a=document.createElement('a');a.href=src;a.target='_blank';a.click()}
+async function downloadAllAssetImages(){
+const p=currentPlaylet();if(!p||assetImgDl.busy)return;
+const items=collectAssetImages(p);
+if(!items.length){alert('暂无已生成的图片可下载');return}
+assetImgDl.busy=true;assetImgDl.done=0;assetImgDl.total=items.length;renderPlayletReview();
+let okN=0,failN=0;const files=[];
+for(const it of items){
+try{await downloadOneAssetImage(it.src,it.file);okN++;files.push(it.file)}
+catch(e){failN++;try{openAssetImageTab(it.src)}catch(_){}}
+assetImgDl.done++;
+renderPlayletReview();
+if(assetImgDl.done<items.length)await new Promise(r=>setTimeout(r,400));
+}
+assetImgDl.busy=false;assetImgDl.done=0;assetImgDl.total=0;
+state.lastAssetImgDl={ok:okN,fail:failN,total:items.length,files};
+renderPlayletReview();
+alert('资产图片下载完成：成功 '+okN+'、失败 '+failN+(failN?'（失败的图片已在新标签页打开，请手动保存）':'')+'。');
+}
 function playletStep2Html(p){
 normalizePlayletAssets(p);
 const kind=state.playletAssetTab,key=ASSET_KIND_KEY[kind];
@@ -2444,7 +2489,7 @@ const cards=list.map((a,ai)=>{const looks=assetLooks(a);const mainSrc=assetMainS
 const assetBatchBar=state.assetBatch?`<div class="pl-batchbar"><span>已选 ${state.assetBatchSel.length} 个资产</span><button onclick="assetBatchSelectPage()">全选本页</button><button onclick="assetBatchClear()">取消选择</button><button class="primary" ${state.assetBatchSel.length?'':'disabled'} onclick="batchGenSelectedAssets()">批量生成所选资产</button><button onclick="toggleAssetBatch()">退出批量选择</button>${state.assetBatchBusy?genProgHtml('assetbatch','批量生成中'):''}</div>`:'';
 return `<button onclick="go('playlet')">← 返回短剧</button>
 <h2 style="margin:12px 0 4px">${esc(p.title)} · 资产库</h2>
-<div class="row"><button class="accent" onclick="syncPlayletAssets()">同步资产</button><label style="margin:0"><input type="checkbox" ${p.autoSync?'checked':''} style="width:auto" onchange="setPlayletAutoSync(this.checked)"> 自动同步资产</label><button onclick="exportAllAssets()">导出全部资产</button><button class="${state.assetBatch?'accent':''}" onclick="toggleAssetBatch()">批量选择</button></div>
+<div class="row"><button class="accent" onclick="syncPlayletAssets()">同步资产</button><label style="margin:0"><input type="checkbox" ${p.autoSync?'checked':''} style="width:auto" onchange="setPlayletAutoSync(this.checked)"> 自动同步资产</label><button onclick="exportAllAssets()">导出全部资产</button><button ${assetImgDl.busy?'disabled':''} onclick="downloadAllAssetImages()">${assetImgDl.busy?('正在下载 '+assetImgDl.done+'/'+assetImgDl.total):'下载全部资产图片'}</button><button class="${state.assetBatch?'accent':''}" onclick="toggleAssetBatch()">批量选择</button></div>
 <div class="tabs" style="justify-content:flex-start">${ASSET_KINDS.map(k=>`<button class="${kind===k?'active':''}" onclick="setPlayletAssetTab('${k}')">${k}列表</button>`).join('')}</div>
 <div class="row"><button class="primary" onclick="openAddAssetModal()">+ 新增${kind}</button>${kind==='角色'?'<span class="muted">创建空白角色或从素材库添加</span>':''}</div>
 ${assetBatchBar}
