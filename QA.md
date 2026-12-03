@@ -604,3 +604,39 @@ QA 口径说明：qa-check.js / qa-runtime.js / qa-api.js 中**没有**断言旧
 | qa-api.js 真实 API | 25 / 0 | **26 / 0**（新增 A25 详情页智能生成走 mock 图像 API 并存图） |
 | standalone.html | 246,550 B | **294,383 B**（函数替换法重建；内联 JS/CSS 与源文件逐字节一致、语法通过） |
 | 发布 | V11 已发布 | **已发布**：提交「V12 playlet asset system + template project alignment」推送 GitHub Pages，线上校验标记「音色描述」通过（见仓库提交记录） |
+
+---
+
+## V13 — 生成进度条 + 批量选择生成 + 三视图参考生成（2026-12-03）
+
+用户反馈两点：① 图片（及视频）生成时没有进度条；② 没有批量选择生成。另修正 V12 对三视图的理解：主图与三视图是两张独立的图，三视图由正面照参考生成。
+
+### A. 统一进度条组件（genProg）
+- 新增可复用组件 `genProgHtml / startGenProgress / genProgState`（CSS 类 `.genprog`）：动画进度条 + 百分比 + 「生成中」标签 + 已用秒数。
+- 真实 API 不返回进度：进度由平滑渐近动画驱动（先快后慢），**封顶 90%**；只有结果真正到达才 `finish(true)` 跳 100%；失败时 `finish(false)` 变红为错误态，随后照常显示既有的诚实报错/演示回退提示。演示模式同样有进度条（genMedia 演示时长 300ms→1200ms 以便可见；runGeneration 演示为 1800ms）。
+- 视频轮询映射：`pollVideoResult` 每轮询一次回调 `opts.onPoll`，各调用面以 `ctrl.boost()` 把轮询次数映射到同一条进度条（仍封顶 90%，状态 completed 才 100%）。
+- 接入面：/chat 图片与视频结果卡（pending 卡渲染 `gp-chat-<id>`）、首页生成（onTick 驱动项目卡既有进度条）、资产卡「再次生成」（`gp-asset-<id>`）、资产详情「智能生成」（`gp-plad`）与三视图（`gp-plad3v`）、分集片段关键帧/视频区（`gp-seg-<si>-<gi>-<kind>`）、批量操作另有整批总进度条（`gp-epbatch` / `gp-assetbatch`，手动驱动，文案含已完成计数语义）。
+
+### B. 批量选择生成
+- **分集详情**：顶栏新增「批量选择」开关。开启后每张分镜卡出现复选框，顶部出现选择条（已选 N 个分镜 / 全选 / 取消选择 / 批量生成图片（所选） / 批量生成视频（所选） / 退出批量选择）。`batchGenSelectedShots(kind)` 与原「批量生成图片/视频」（全部）共用 `runEpisodeBatch(kind, shotIdxs)`：并发 ≤3（`runPool`），每片段各自进度条 + 整批总进度条，单项失败不中断其余，结束 alert 汇总「成功 x、失败 y」并写入 `state.lastBatchSummary`。
+- **资产库（第 2 步）**：同步/导出/新增按钮保持不变，新增「批量选择」开关：角色/场景/道具三页签的资产卡出现复选框（选择可跨页签累积），选择条含 已选 N 个资产 / 全选本页 / 取消选择 / 批量生成所选资产 / 退出批量选择。`batchGenSelectedAssets()` 以各资产当前形象的提示词逐个走图片 API 重出图（与「再次生成」共用 `regenAssetCore`），每卡进度条 + 总进度条，失败隔离 + 汇总。
+- 选择状态为瞬时状态不持久化：切步、离开项目页、切换路由或关闭批量模式即清空（`clearBatchState`）。
+
+### C. 三视图模型（修正 V12）
+- **数据模型**：每个形象（look）上正面照与三视图分开存：主图 = `look.src`（只有一张人物正面全身照）；三视图 = `look.threeViewSrc`（独立字段，另有 `tvGrad` 占位色与 `tvNote` 方式标注）。旧数据在 `assetLooks` 规范化时自动补齐新字段。详情页主图区只显示正面照，三视图拼图区只显示 threeViewSrc，缩略图条「主图 / 三视图」两张分别对应；场景/道具无三视图，不受影响。
+- **生成方式 = 参考正面照图生图**（按 agnes-ai.com 官方文档实现）：请求体 `{model, prompt: 三视图指令, size: "1K", ratio: "9:16", image: [正面照]}`。三视图指令大意：参考正面照中的同一角色，生成该角色的三视图设定图（含正面、侧面、背面全身，白底，形象与正面照一致）+ 角色描述。
+- **参考图入参**：官方 `image: string[]` 顶层字段，支持公共 URL **或 Data URI Base64** —— 正面照两种形态都可直接作参考。只有演示模式的 CSS 占位图（不是真图）不能作参考，此时才降级为「角色描述 + 三视图模板」文生图并在三视图区标注（演示模式标注含「参考生成需要先用真实 API 生成正面照」）。
+- **降级重试**：若接口拒绝 image 字段（HTTP 错误），自动去掉参考字段以纯文生图重试一次，结果标注「参考图字段未被接口接受，已自动降级为纯文生图生成」；参考成功标注「由正面照参考生成（图生图）」。
+- **自动串联**：还没有正面照时点「生成三视图」，先自动生成正面照再接着生成三视图，两个进度条（plad → plad3v）依次走。
+- **普通文生图同步对齐官方文档**：`callReal` 图片分支统一发送 size 档位（`imgSizeTier`：界面档位直用、像素串映射到 1K–4K、默认 1K，不再发 "1024x1024"）与 ratio（界面所选比例在官方支持列表内才带）；保持既有调用兼容（mock 与既有测试全绿）。
+- 视频/LLM 合同经官方文档核对与现有实现一致（video: mode 必填、keyframe 用 first_frame/last_frame、reference 用 images、轮询带 model_name；llm 为标准 chat/completions），未改动。
+- mock-api 同步：记录 `lastImageBody / lastImageRef / imageRefAttempts`，收到 image 数组即按图生图回图；新增夹具：prompt 含 `__fail__` → 500（批量失败隔离）、带参考字段且 prompt 含 `__ref_unsupported__` → 400（降级重试）。
+
+### V13 总账
+| 检查 | V12 终态 | V13 |
+|---|---|---|
+| qa-check.js 静态 | 930 / 0 | **976 / 0**（新增 S15 共 38 项；新 onclick 处理函数被 S3 自动纳入） |
+| qa-runtime.js 运行时 | 386 / 0 | **412 / 0**（新增 R38 共 26 项：进度语义/chat 待生成进度条/分集批量选图+视频/资产库批量选/三视图分离存储与场景无入口） |
+| qa-api.js 真实 API | 26 / 0 | **35 / 0**（新增 A26–A34 共 9 项：三视图参考请求与档位/降级重试/无正面照自动串联/Data URI 参考/批量失败隔离） |
+| standalone.html | 294,383 B | **310,135 B**（函数替换法重建；内联 JS/CSS 与源文件逐字节一致、语法通过） |
+| 发布 | V12 已发布 | **已发布**：提交「V13 generation progress bars + batch-select generation」推送 GitHub Pages，线上校验标记「批量选择」通过（见仓库提交记录） |

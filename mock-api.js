@@ -16,7 +16,7 @@ const MP4_BYTES = Buffer.concat([
   Buffer.from('pavo-clone-mock-video'),
 ]);
 
-const stats = { models: 0, chat: 0, images: 0, videoSubmit: 0, videoPolls: 0, agnesSubmit: 0, agnesPolls: 0, lastAgnesBody: null, lastAgnesPoll: null };
+const stats = { models: 0, chat: 0, images: 0, videoSubmit: 0, videoPolls: 0, agnesSubmit: 0, agnesPolls: 0, lastAgnesBody: null, lastAgnesPoll: null, lastImageBody: null, lastImageRef: null, imageRefAttempts: 0 };
 const tasks = new Map();
 let taskSeq = 0;
 
@@ -62,7 +62,21 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'POST' && p === '/v1/images/generations') {
     stats.images++;
-    await readBody(req);
+    const ibody = await readBody(req);
+    stats.lastImageBody = ibody;
+    // Image-to-image (official Agnes shape): top-level image: string[] reference.
+    const refList = Array.isArray(ibody.image) ? ibody.image : (Array.isArray(ibody.images) ? ibody.images : (ibody.image ? [ibody.image] : []));
+    const hasRef = refList.length > 0;
+    if (hasRef) { stats.imageRefAttempts++; stats.lastImageRef = refList; }
+    // Failure fixture: prompts containing __fail__ get an HTTP 500 (batch tests).
+    if (String(ibody.prompt || '').includes('__fail__')) {
+      return json(res, 500, { error: { message: 'mock image failure (__fail__ fixture)' } });
+    }
+    // Ref-unsupported fixture: a reference-image field on a __ref_unsupported__
+    // prompt gets HTTP 400, so clients must retry text-only (three-view tests).
+    if (hasRef && String(ibody.prompt || '').includes('__ref_unsupported__')) {
+      return json(res, 400, { error: { message: 'mock: reference image field not supported (__ref_unsupported__ fixture)' } });
+    }
     return json(res, 200, { created: 1, data: [{ b64_json: PNG_B64 }] });
   }
 

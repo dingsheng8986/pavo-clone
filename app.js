@@ -21,7 +21,7 @@ const CHAT_IMAGE_MODELS=[{n:'Agnes Image 2.5 Flash',badge:'免费',desc:''},{n:'
 const CHAT_DRAMA_IMAGE_MODELS=[{n:'Agnes Image 2.5 Flash',badge:'免费',desc:''},{n:'Agnes Image G2.5',badge:'',desc:''},{n:'Agnes Image G2.5 Pro',badge:'',desc:''},{n:'Agnes Image G2',badge:'',desc:''},{n:'Seedream 5.0 Pro',badge:'',desc:''},{n:'Seedream 5.0 Flash',badge:'',desc:''},{n:'Seedream 5.0 Lite',badge:'',desc:''},{n:'Seedream 4.5',badge:'',desc:''},{n:'全能图片G2.6',badge:'',desc:''},{n:'Qwen Image 3 Pro',badge:'',desc:''}];
 function modelNames(list){return list.map(o=>typeof o==='string'?o:o.n)}
 function modelBadge(list,name){const o=list.find(x=>(typeof x==='string'?x:x.n)===name);return (o&&typeof o==='object'&&o.badge)||''}
-let state={mode:'free',model:'DeepSeek V4.1 Flash',cap:'llm',skill:null,ratio:'Auto',duration:5,autoMatch:true,refMode:'全能参考',feedTab:'发现',skillCat:'全部',skillTab:'featured',detailWork:null,chatMode:'video',chatModel:'Agnes Video 2.5 Flash',chatModel2:'Agnes Video 2.5 Flash',chatOmniMode:'全能模式',chatAsset:null,chatProjectId:null,assetTab:'all',editing3dId:null,agentRecOffset:0,agentSessionId:null,skillFlow:null,visualTab:'created',visualSubcat:'图片',subjectTab:'角色',selectedNode:null,skillsBarAgent:'DeepSeek V4.1 Flash',skillsBarModel:'DeepSeek V4.1 Flash',skillsBarSkill:null,visualMulti:false,visualChecked:[],pricingCycle:'monthly',d3Playing:false,d3Time:0,d3Tab:'scene',zoom:60,gridSnap:false,snapOn:false,pendingPort:null,selectedConn:null,d3Tool:'选择',d3Angle:0,selected3d:null,playletTab:'upload',playletListTab:'mine',playletStyle:'',playletScript:null,playletManage:false,playletChecked:[],playletId:null,playletEpisode:null,playletSampleObj:null,playletStyleTab:'全部',playletExpanded:true,playletAssetTab:'角色',playletShot:0,playletAssetDetail:null,playletAssetLook:0,pladView:'main'};
+let state={mode:'free',model:'DeepSeek V4.1 Flash',cap:'llm',skill:null,ratio:'Auto',duration:5,autoMatch:true,refMode:'全能参考',feedTab:'发现',skillCat:'全部',skillTab:'featured',detailWork:null,chatMode:'video',chatModel:'Agnes Video 2.5 Flash',chatModel2:'Agnes Video 2.5 Flash',chatOmniMode:'全能模式',chatAsset:null,chatProjectId:null,assetTab:'all',editing3dId:null,agentRecOffset:0,agentSessionId:null,skillFlow:null,visualTab:'created',visualSubcat:'图片',subjectTab:'角色',selectedNode:null,skillsBarAgent:'DeepSeek V4.1 Flash',skillsBarModel:'DeepSeek V4.1 Flash',skillsBarSkill:null,visualMulti:false,visualChecked:[],pricingCycle:'monthly',d3Playing:false,d3Time:0,d3Tab:'scene',zoom:60,gridSnap:false,snapOn:false,pendingPort:null,selectedConn:null,d3Tool:'选择',d3Angle:0,selected3d:null,playletTab:'upload',playletListTab:'mine',playletStyle:'',playletScript:null,playletManage:false,playletChecked:[],playletId:null,playletEpisode:null,playletSampleObj:null,playletStyleTab:'全部',playletExpanded:true,playletAssetTab:'角色',playletShot:0,playletAssetDetail:null,playletAssetLook:0,pladView:'main',assetBatch:false,assetBatchSel:[],assetBatchBusy:false,epBatch:false,epBatchSel:[],epBatchBusy:false,pladBusy:false,pladTvBusy:false,lastBatchSummary:null};
 function capOf(name){if(MODELS.video.includes(name))return'video';if(MODELS.image.includes(name))return'image';return'llm'}
 function getState(){return state}
 
@@ -132,13 +132,20 @@ while(true){
   if(videoUrl&&(!st||doneStatuses.includes(st)||!activeStatuses.includes(st)))return videoUrl;
   if(['failed','error','cancelled','canceled'].includes(st))throw new Error(j.message||j.error?.message||('视频任务失败（状态 '+st+'）'));
   if(Date.now()+interval>deadline)throw new Error('视频任务轮询超时（'+Math.round(timeout/1000)+'s）');
+  if(opts.onPoll)try{opts.onPoll()}catch(_){}
   await new Promise(res=>setTimeout(res,interval));
 }
 }
+// Agnes image contract (official docs): size is a tier string "1K"|"2K"|"3K"|"4K"
+// (never a pixel string); ratio is optional from a fixed list; image-to-image
+// passes the reference as a top-level image: string[] (public URL or Data URI).
+function imgSizeTier(s){s=String(s||'').trim();if(/^[1-4]K$/i.test(s))return s.toUpperCase();const m=s.match(/(\d+)\s*x\s*(\d+)/i);if(m){const mx=Math.max(+m[1],+m[2]);return mx<=1200?'1K':mx<=2200?'2K':mx<=3200?'3K':'4K'}return '1K'}
+const IMG_RATIOS=['1:1','3:4','4:3','16:9','9:16','2:3','3:2','21:9'];
+function isRefImage(v){return typeof v==='string'&&(isHttpUrl(v)||v.startsWith('data:image/'))}
 async function callReal(cap,prompt,opts={}){
 const c=getCfg()[cap],base=c.baseUrl.replace(/\/$/,''),model=c.model||opts.model||state.model,headers={Authorization:'Bearer '+c.apiKey,'Content-Type':'application/json'};
 if(cap==='llm'){const r=await fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages:[{role:'user',content:prompt}]})});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();return{type:'text',text:j.choices?.[0]?.message?.content||JSON.stringify(j)}}
-if(cap==='image'){const r=await fetch(base+'/images/generations',{method:'POST',headers,body:JSON.stringify({model,prompt,n:1,size:opts.size||'1024x1024'})});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();const d=j.data?.[0]||{};return{type:'image',url:d.url||(d.b64_json?('data:image/png;base64,'+d.b64_json):'')}}
+if(cap==='image'){const useRef=isRefImage(opts.refImage);const mkBody=withRef=>{const b={model,prompt,n:1,size:imgSizeTier(opts.size)};if(IMG_RATIOS.includes(opts.ratio))b.ratio=opts.ratio;if(withRef)b.image=[opts.refImage];return b};let r=await fetch(base+'/images/generations',{method:'POST',headers,body:JSON.stringify(mkBody(useRef))});let refDropped=false;if(!r.ok&&useRef){refDropped=true;r=await fetch(base+'/images/generations',{method:'POST',headers,body:JSON.stringify(mkBody(false))})}if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();const d=j.data?.[0]||{};return{type:'image',url:d.url||(d.b64_json?('data:image/png;base64,'+d.b64_json):''),refUsed:useRef&&!refDropped,refDropped}}
 const submitBody=buildVideoSubmitBody(model,prompt,opts,c);
 const r=await fetch(buildVideoSubmitUrl(base,c),{method:'POST',headers,body:JSON.stringify(submitBody)});const j=await readJsonResponse(r);
 if(!r.ok)throw new Error(videoResponseError(j)||('HTTP '+r.status));
@@ -159,6 +166,48 @@ if(isConfigured(cap)){
 await new Promise(r=>setTimeout(r,1800));
 return{result:{type:cap==='image'?'image-demo':cap==='video'?'video-demo':'text',text:cap==='llm'?('围绕“'+prompt+'”的示例文本结果。配置 Agent API 后这里会显示真实模型回复。'):''},real:false};
 }
+
+// ---------- Generation progress (V13) ----------
+// One reusable progress UI for every generation surface. Real APIs return no
+// progress, so the bar is driven by a smooth asymptotic animation capped at
+// 90%; it only reaches 100% when the result actually arrives (finish(true)).
+// Video polling attempts boost the bar via opts.onPoll (still capped at 90%).
+const genProgs={};
+function genProgHtml(key,label){
+  return `<div class="genprog" id="gp-${key}"><div class="genprog-head"><span class="genprog-label">${esc(label||'生成中')}</span><span class="genprog-meta"><span id="gp-pct-${key}">0%</span> · <span id="gp-el-${key}">0s</span></span></div><div class="genprog-track"><i id="gp-bar-${key}"></i></div></div>`;
+}
+function genProgState(key){const c=genProgs[key];return c?{pct:Math.round(c.pct),done:c.done,failed:c.failed,elapsed:Math.floor((Date.now()-c.t0)/1000)}:null}
+function stopGenProgress(key,keep){const c=genProgs[key];if(!c)return;if(c.timer)clearInterval(c.timer);c.timer=null;if(!keep)delete genProgs[key]}
+function startGenProgress(key,opts={}){
+  stopGenProgress(key);
+  const c={pct:0,t0:Date.now(),done:false,failed:false,manual:!!opts.manual,onTick:opts.onTick||null,timer:null};
+  const paint=()=>{
+    const bar=$('#gp-bar-'+key),pctEl=$('#gp-pct-'+key),elEl=$('#gp-el-'+key),wrap=$('#gp-'+key);
+    const p=Math.max(0,Math.min(100,Math.round(c.pct)));
+    if(bar)bar.style.width=p+'%';
+    if(pctEl)pctEl.textContent=p+'%';
+    if(elEl)elEl.textContent=Math.floor((Date.now()-c.t0)/1000)+'s';
+    if(wrap&&c.failed)wrap.classList.add('failed');
+    if(wrap&&c.done)wrap.classList.add('done');
+    if(c.onTick)try{c.onTick(c.pct,c)}catch(_){}
+  };
+  c.paint=paint;
+  c.set=v=>{c.pct=Math.max(c.pct,Math.min(90,v));paint()};
+  c.boost=(n=6)=>{c.set(c.pct+n)};
+  c.finish=okFlag=>{c.done=true;c.failed=!okFlag;c.pct=100;paint();stopGenProgress(key,true)};
+  genProgs[key]=c;
+  paint();
+  c.timer=setInterval(()=>{if(!c.manual)c.pct=Math.min(90,c.pct+(90-c.pct)*0.07+0.5);paint()},150);
+  return c;
+}
+// Small concurrency pool (<= limit workers); one item's failure never aborts the rest.
+async function runPool(items,limit,fn){
+  let i=0;const n=Math.max(1,Math.min(limit,items.length||1));const workers=[];
+  for(let w=0;w<n;w++)workers.push((async()=>{while(i<items.length){const idx=i++;await fn(items[idx],idx)}})());
+  await Promise.all(workers);
+}
+// Batch selection is transient UI state: cleared when leaving the page/step.
+function clearBatchState(){state.assetBatch=false;state.assetBatchSel=[];state.epBatch=false;state.epBatchSel=[]}
 
 // ---------- Router (hash) ----------
 const CRUMBS={home:'首页 /',skills:'首页 / Skill 广场',playlet:'首页 / 短剧','playlet-review':'首页 / 短剧 / 项目',canvas:'首页 / 画布 · 我的项目',chat:'首页 / 画布 / 创作工作台',editor:'首页 / 画布 / 画布编辑器',visuals:'首页 / 创作资产', '3dbox':'首页 / 3D-BOX', '3deditor':'首页 / 3D-BOX / 编辑器',detail:'首页 / Pavo.Show / 作品详情',favorites:'首页 / 我的收藏',login:'首页 / 登录',terms:'设置 / 服务条款',privacy:'设置 / 隐私政策',thirdparty:'设置 / 第三方信息共享',contest:'首页 / 第一镜 AI短片创作大赛',api:'设置 / API 配置'};
@@ -195,6 +244,7 @@ function route(){
   const h=(location.hash||'#/').replace(/^#\/?/,'');
   const parts=h.split('/').filter(Boolean);
   const head=parts[0]||'';
+  if(head!=='playlet')clearBatchState();
   if(h==='' )return showView('home');
   if(head==='skills')return showView('skills');
   if(head==='playlet'){
@@ -557,13 +607,13 @@ async function generate(){
   const proj={id:Date.now(),title:prompt.slice(0,24)||'未命名项目',prompt,model:state.model,cap,mode:state.mode,ratio:state.ratio,duration:state.duration,refMode:state.refMode,created:new Date().toLocaleString(),status:'生成中',progress:0,result:null,nodes:[],type:state.mode==='3d'?'3D预演':'自由创作'};
   const projects=LS.get('pavo_projects',[]);projects.unshift(proj);LS.set('pavo_projects',projects);
   go('canvas');renderProjects();
-  let pct=0;const timer=setInterval(()=>{pct=Math.min(pct+8,92);updateProj(proj.id,{progress:pct})},250);
+  const ctrl=startGenProgress('home-'+proj.id,{onTick:p=>updateProj(proj.id,{progress:Math.min(92,Math.round(p))})});
   let finalStatus,finalResult,finalError;
   try{
-    const {result,real}=await runGeneration(cap,prompt,{model:state.model,ratio:state.ratio,duration:state.duration});
-    clearInterval(timer);finalStatus=real?'已完成（真实API）':'已完成（演示模式）';finalResult=result;
+    const {result,real}=await runGeneration(cap,prompt,{model:state.model,ratio:state.ratio,duration:state.duration,onPoll:()=>ctrl.boost(5)});
+    ctrl.finish(true);finalStatus=real?'已完成（真实API）':'已完成（演示模式）';finalResult=result;
     updateProj(proj.id,{progress:100,status:finalStatus,result});
-  }catch(e){clearInterval(timer);finalStatus='已完成（演示模式，真实调用失败）';finalResult={type:'video-demo',text:''};finalError=e.message;updateProj(proj.id,{progress:100,status:finalStatus,result:finalResult,error:finalError});alert('真实 API 调用失败：'+e.message+'\n已回退到演示模式完成流程。')}
+  }catch(e){ctrl.finish(false);finalStatus='已完成（演示模式，真实调用失败）';finalResult={type:'video-demo',text:''};finalError=e.message;updateProj(proj.id,{progress:100,status:finalStatus,result:finalResult,error:finalError});alert('真实 API 调用失败：'+e.message+'\n已回退到演示模式完成流程。')}
   addGenerationRecord({id:proj.id,projectId:proj.id,cap,prompt,model:state.model,mode:state.mode,created:proj.created,status:finalStatus,result:finalResult,error:finalError});
   renderProjects();
   if(document.querySelector('#chat-projects'))renderChatProjects();
@@ -652,16 +702,18 @@ async function chatGenerate(){
   const opts={ratio:$('#chat-ratio')?.value||'Auto',duration:+($('#chat-duration')?.value||4),size:$('#chat-size')?.value||'',model:state.chatModel,mode:state.chatMode,omni:state.chatOmniMode,asset:state.chatAsset};
   const rec={id:Date.now(),projectId:state.chatProjectId,cap,prompt,model:state.chatMode==='story'?(state.chatModel+' + '+state.chatModel2):state.chatModel,created:new Date().toLocaleString(),status:'生成中',result:null,opts};
   const all=chatResults();all.unshift(rec);LS.set('pavo_chat_results',all);renderChatResults();
+  const ctrl=startGenProgress('chat-'+rec.id);
   try{
-    const {result,real}=await runGeneration(cap,prompt,opts);
+    const {result,real}=await runGeneration(cap,prompt,{...opts,onPoll:()=>ctrl.boost(5)});
+    ctrl.finish(true);
     Object.assign(rec,{status:real?'已完成（真实API）':'已完成（演示模式）',result});
-  }catch(e){Object.assign(rec,{status:'已完成（演示模式，真实调用失败）',result:{type:cap+'-demo',text:''},error:e.message});alert('真实 API 调用失败：'+e.message+'\n已回退演示模式。')}
+  }catch(e){ctrl.finish(false);await new Promise(r=>setTimeout(r,350));Object.assign(rec,{status:'已完成（演示模式，真实调用失败）',result:{type:cap+'-demo',text:''},error:e.message});alert('真实 API 调用失败：'+e.message+'\n已回退演示模式。')}
   const all2=chatResults().map(r=>r.id===rec.id?rec:r);LS.set('pavo_chat_results',all2);renderChatResults();
 }
 function renderChatResults(){
   const el=$('#chat-results');if(!el)return;
   const list=chatResults().filter(r=>!state.chatProjectId||r.projectId===state.chatProjectId||!r.projectId);
-  el.innerHTML=list.length?list.map(r=>`<div class="panel"><div class="row between"><b>${r.cap==='video'?'🎥 视频':r.cap==='llm'?'💬 文本':'🖼 图像'} · ${esc(r.model)}</b><span class="muted">${esc(r.created)} · ${esc(r.status)}</span></div><p>${esc(r.prompt)}</p>${r.result?resultHtml({id:r.id,result:r.result}):'<div class="progress"><i style="width:60%"></i></div>'}${r.error?`<div class="muted">错误：${esc(r.error)}</div>`:''}<div class="row" style="margin-top:8px"><button onclick="saveResultToProject(${r.id})">保存到项目</button><button onclick="downloadResult(${r.id})">下载占位</button><button onclick="copyResultPrompt(${r.id})">复制提示词</button></div></div>`).join(''):'<p class="muted">暂无生成记录，在上方输入提示词点发送。</p>';
+  el.innerHTML=list.length?list.map(r=>`<div class="panel"><div class="row between"><b>${r.cap==='video'?'🎥 视频':r.cap==='llm'?'💬 文本':'🖼 图像'} · ${esc(r.model)}</b><span class="muted">${esc(r.created)} · ${esc(r.status)}</span></div><p>${esc(r.prompt)}</p>${r.result?resultHtml({id:r.id,result:r.result}):genProgHtml('chat-'+r.id,(r.cap==='video'?'视频':'图片')+'生成中')}${r.error?`<div class="muted">错误：${esc(r.error)}</div>`:''}<div class="row" style="margin-top:8px"><button onclick="saveResultToProject(${r.id})">保存到项目</button><button onclick="downloadResult(${r.id})">下载占位</button><button onclick="copyResultPrompt(${r.id})">复制提示词</button></div></div>`).join(''):'<p class="muted">暂无生成记录，在上方输入提示词点发送。</p>';
 }
 function saveResultToProject(id){const r=chatResults().find(x=>x.id===id);if(!r)return;const list=LS.get('pavo_projects',[]);let p=list.find(x=>x.id===r.projectId);if(!p){p=createProjectObj(r.prompt.slice(0,24)||'生成项目');}p.result=r.result;p.status=r.status;p.prompt=r.prompt;LS.set('pavo_projects',LS.get('pavo_projects',[]).map(x=>x.id===p.id?p:x));alert('已保存到项目「'+p.title+'」，在画布页可查看')}
 function downloadResult(id){const r=chatResults().find(x=>x.id===id);if(!r)return;if(r.result&&r.result.url){const a=document.createElement('a');a.href=r.result.url;a.download='pavo-result';a.target='_blank';a.click();return}const blob=new Blob(['Pavo Clone 演示结果占位\n提示词：'+r.prompt+'\n模型：'+r.model+'\n时间：'+r.created],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pavo-result-'+r.id+'.txt';a.click();URL.revokeObjectURL(a.href)}
@@ -1034,11 +1086,11 @@ function makeEpisode(n,title,refs){const count=3+((n*7)%3);const shots=[];for(le
 let playletAssetSeq=0;
 function newPlayletAssetId(){return 'pa'+Date.now().toString(36)+(playletAssetSeq++)+Math.random().toString(36).slice(2,5)}
 function assetStyleOf(p){return (p&&(p.assetStyle||p.style))||'现代都市写实风'}
-function makePlayletLook(name,desc,grad){return{name:name||'基础形象',desc:desc||'',src:'',grad:grad||1}}
+function makePlayletLook(name,desc,grad){return{name:name||'基础形象',desc:desc||'',src:'',grad:grad||1,threeViewSrc:'',tvGrad:0,tvNote:''}}
 function assetLooks(a){
   if(!a)return[];
   if(!Array.isArray(a.looks)||!a.looks.length)a.looks=[makePlayletLook('基础形象',a.desc||'',a.grad||1)];
-  a.looks.forEach(l=>{if(l.desc===undefined)l.desc='';if(l.src===undefined)l.src='';if(!l.grad)l.grad=a.grad||1});
+  a.looks.forEach(l=>{if(l.desc===undefined)l.desc='';if(l.src===undefined)l.src='';if(!l.grad)l.grad=a.grad||1;if(l.threeViewSrc===undefined)l.threeViewSrc='';if(l.tvGrad===undefined)l.tvGrad=0;if(l.tvNote===undefined)l.tvNote=''});
   if(a.src&&!a.looks.some(l=>l.src))a.looks[0].src=a.src;
   a.gen=a.looks.length;
   const w=a.looks.find(l=>l.src);
@@ -1596,6 +1648,7 @@ return `<div class="pl-stepper">${names.map((n,i)=>{const s=i+1;const cls=s===cu
 function playletGoStep(n){
 const p=currentPlaylet();if(!p)return;
 if(n>(p.unlocked||1))return;
+clearBatchState();
 p.step=n;persistPlaylet(p);
 const wasDetail=!!state.playletAssetDetail||!!state.playletEpisode;
 state.playletAssetDetail=null;state.playletEpisode=null;
@@ -1605,6 +1658,7 @@ renderPlayletReview();
 function playletNextStep(){
 const p=currentPlaylet();if(!p)return;
 const cur=p.step||1;if(cur>=3)return;
+clearBatchState();
 const wasDetail=!!state.playletAssetDetail;state.playletAssetDetail=null;
 p.step=cur+1;p.unlocked=Math.max(p.unlocked||1,cur+1);persistPlaylet(p);
 if(wasDetail){location.hash='#/playlet/review/'+p.id;return}
@@ -1612,6 +1666,7 @@ renderPlayletReview();
 }
 function playletPrevStep(){
 const p=currentPlaylet();if(!p)return;
+clearBatchState();
 if(state.playletEpisode){playletGoStep(3);return}
 if(state.playletAssetDetail){backToAssetLibrary();return}
 const cur=p.step||1;if(cur<=1)return;
@@ -1619,6 +1674,7 @@ p.step=cur-1;persistPlaylet(p);renderPlayletReview();
 }
 function playletPrevToAssets(){
 const p=currentPlaylet();if(!p)return;
+clearBatchState();
 p.step=2;p.unlocked=Math.max(p.unlocked||1,2);persistPlaylet(p);
 state.playletEpisode=null;location.hash='#/playlet/review/'+p.id;
 }
@@ -1687,12 +1743,14 @@ function playletStep2Html(p){
 normalizePlayletAssets(p);
 const kind=state.playletAssetTab,key=ASSET_KIND_KEY[kind];
 const list=playletAssetsOf(p,kind);
-const cards=list.map((a,ai)=>{const looks=assetLooks(a);const mainSrc=assetMainSrc(a);return `<div class="card">${mainSrc?`<img class="zoomable" src="${mainSrc}" style="width:100%;height:130px;object-fit:cover" onclick="openImagePreview(this.src)">`:`<div class="cover g${a.grad||1}" style="height:130px;cursor:pointer" onclick="goAssetDetail('${key}',${ai})"></div>`}<div class="body"><div class="row between"><b style="cursor:pointer" onclick="goAssetDetail('${key}',${ai})">${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#F26D6D" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.lead?`<span class="badge" style="background:linear-gradient(135deg,#F5B84C,#F26D6D);color:#0C0F1D">主角</span>`:''}<div class="muted">已添加形象 ${looks.length}/${looks.length} · ${looks.map(l=>esc(l.name)).join(' / ')}</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}<span class="row" style="margin-top:8px"><button onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button><button onclick="goAssetDetail('${key}',${ai})">详情</button></span></div></div>`}).join('');
+const cards=list.map((a,ai)=>{const looks=assetLooks(a);const mainSrc=assetMainSrc(a);return `<div class="card">${mainSrc?`<img class="zoomable" src="${mainSrc}" style="width:100%;height:130px;object-fit:cover" onclick="openImagePreview(this.src)">`:`<div class="cover g${a.grad||1}" style="height:130px;cursor:pointer" onclick="goAssetDetail('${key}',${ai})"></div>`}<div class="body">${state.assetBatch?`<label class="pl-batchcheck"><input type="checkbox" ${state.assetBatchSel.includes(key+':'+a.id)?'checked':''} onchange="toggleAssetBatchSel('${key}','${a.id}',this.checked)"> 选择</label>`:''}<div class="row between"><b style="cursor:pointer" onclick="goAssetDetail('${key}',${ai})">${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#F26D6D" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.lead?`<span class="badge" style="background:linear-gradient(135deg,#F5B84C,#F26D6D);color:#0C0F1D">主角</span>`:''}<div class="muted">已添加形象 ${looks.length}/${looks.length} · ${looks.map(l=>esc(l.name)).join(' / ')}</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}${assetBusy.has(a.id)?genProgHtml('asset-'+a.id,'图片生成中'):''}<span class="row" style="margin-top:8px"><button onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button><button onclick="goAssetDetail('${key}',${ai})">详情</button></span></div></div>`}).join('');
+const assetBatchBar=state.assetBatch?`<div class="pl-batchbar"><span>已选 ${state.assetBatchSel.length} 个资产</span><button onclick="assetBatchSelectPage()">全选本页</button><button onclick="assetBatchClear()">取消选择</button><button class="primary" ${state.assetBatchSel.length?'':'disabled'} onclick="batchGenSelectedAssets()">批量生成所选资产</button><button onclick="toggleAssetBatch()">退出批量选择</button>${state.assetBatchBusy?genProgHtml('assetbatch','批量生成中'):''}</div>`:'';
 return `<button onclick="go('playlet')">← 返回短剧</button>
 <h2 style="margin:12px 0 4px">${esc(p.title)} · 资产库</h2>
-<div class="row"><button class="accent" onclick="syncPlayletAssets()">同步资产</button><label style="margin:0"><input type="checkbox" ${p.autoSync?'checked':''} style="width:auto" onchange="setPlayletAutoSync(this.checked)"> 自动同步资产</label><button onclick="exportAllAssets()">导出全部资产</button></div>
+<div class="row"><button class="accent" onclick="syncPlayletAssets()">同步资产</button><label style="margin:0"><input type="checkbox" ${p.autoSync?'checked':''} style="width:auto" onchange="setPlayletAutoSync(this.checked)"> 自动同步资产</label><button onclick="exportAllAssets()">导出全部资产</button><button class="${state.assetBatch?'accent':''}" onclick="toggleAssetBatch()">批量选择</button></div>
 <div class="tabs" style="justify-content:flex-start">${ASSET_KINDS.map(k=>`<button class="${kind===k?'active':''}" onclick="setPlayletAssetTab('${k}')">${k}列表</button>`).join('')}</div>
 <div class="row"><button class="primary" onclick="openAddAssetModal()">+ 新增${kind}</button>${kind==='角色'?'<span class="muted">创建空白角色或从素材库添加</span>':''}</div>
+${assetBatchBar}
 <div class="grid" style="margin-top:12px">${cards||'<p class="muted">暂无'+kind+'，点上方按钮添加，或点「同步资产」按剧本提取。</p>'}</div>
 <div class="pl-bottombar"><span>本页资产将应用于整个项目</span><button class="primary" onclick="playletNextStep()">下一步</button></div>`;
 }
@@ -1709,20 +1767,60 @@ persistPlaylet(p);closeModal();renderPlayletReview();
 }
 function submitAddAsset(){const v=($('#plm-asset-name')?.value||'').trim();if(!v)return alert('先填写名称');addAssetByName(state.playletAssetTab,v)}
 function deletePlayletAsset(kind,id){const p=currentPlaylet();if(!p)return;const key=ASSET_KIND_KEY[kind];p.assets[key]=(p.assets[key]||[]).filter(a=>a.id!==id);persistPlaylet(p);renderPlayletReview()}
-async function regenPlayletAsset(kind,id){
-const p=currentPlaylet();if(!p)return;const key=ASSET_KIND_KEY[kind];const a=(p.assets[key]||[]).find(x=>x.id===id);if(!a)return;
+const assetBusy=new Set();
+function isAssetBusy(id){return assetBusy.has(id)}
+async function regenAssetCore(p,kind,a,ctrl){
 const looks=assetLooks(a);const look=looks[0];
-const r=await genMedia('image',look.desc||(kind+'形象：'+a.name+'（'+(p.style||'短剧风格')+'）'));
+try{
+const r=await genMedia('image',look.desc||(kind+'形象：'+a.name+'（'+(p.style||'短剧风格')+'）'),{onPoll:()=>ctrl&&ctrl.boost(5)});
 if(r.real&&r.url){look.src=r.url;a.src=r.url;a.demoNote=''}
 else{a.grad=1+Math.floor(Math.random()*8);look.grad=a.grad;a.src='';a.demoNote='演示模式：未配置图像API，已用占位图刷新'}
+return true;
+}catch(e){a.demoNote='真实 API 调用失败：'+e.message;return false}
+}
+async function regenPlayletAsset(kind,id){
+const p=currentPlaylet();if(!p)return;const key=ASSET_KIND_KEY[kind];const a=(p.assets[key]||[]).find(x=>x.id===id);if(!a)return;
+assetBusy.add(a.id);renderPlayletReview();
+const ctrl=startGenProgress('asset-'+a.id);
+const okFlag=await regenAssetCore(p,kind,a,ctrl);
+ctrl.finish(okFlag);
+assetBusy.delete(a.id);
 persistPlaylet(p);renderPlayletReview();
+}
+// ----- asset library batch-select (V13) -----
+function toggleAssetBatch(){state.assetBatch=!state.assetBatch;if(!state.assetBatch)state.assetBatchSel=[];renderPlayletReview()}
+function toggleAssetBatchSel(key,id,on){const k=key+':'+id;state.assetBatchSel=on?Array.from(new Set(state.assetBatchSel.concat(k))):state.assetBatchSel.filter(x=>x!==k);renderPlayletReview()}
+function assetBatchSelectPage(){const p=currentPlaylet();if(!p)return;const key=ASSET_KIND_KEY[state.playletAssetTab];const ids=playletAssetsOf(p,state.playletAssetTab).map(a=>key+':'+a.id);state.assetBatchSel=Array.from(new Set(state.assetBatchSel.concat(ids)));renderPlayletReview()}
+function assetBatchClear(){state.assetBatchSel=[];renderPlayletReview()}
+async function batchGenSelectedAssets(){
+const p=currentPlaylet();if(!p||!state.assetBatchSel.length)return;
+const items=state.assetBatchSel.map(sel=>{const ci=sel.indexOf(':');const key=sel.slice(0,ci),id=sel.slice(ci+1);const kind=ASSET_KINDS.find(k=>ASSET_KIND_KEY[k]===key);const a=(p.assets[key]||[]).find(x=>x.id===id);return a?{kind,key,a}:null}).filter(Boolean);
+if(!items.length)return;
+state.assetBatchBusy=true;
+items.forEach(it=>assetBusy.add(it.a.id));
+renderPlayletReview();
+const overall=startGenProgress('assetbatch',{manual:true});
+let done=0,okN=0,failN=0;
+await runPool(items,3,async it=>{
+  const ctrl=startGenProgress('asset-'+it.a.id);
+  const okFlag=await regenAssetCore(p,it.kind,it.a,ctrl);
+  ctrl.finish(okFlag);
+  assetBusy.delete(it.a.id);
+  if(okFlag)okN++;else failN++;
+  done++;overall.set(done/items.length*90);
+});
+overall.finish(failN===0);
+state.lastBatchSummary={ok:okN,fail:failN,total:items.length};
+state.assetBatchBusy=false;
+persistPlaylet(p);renderPlayletReview();
+alert('批量生成资产完成：成功 '+okN+'、失败 '+failN+'（'+(isConfigured('image')?'真实API':'演示模式')+'）。');
 }
 
 
 // ----- step 3: 分集视频 + episode detail -----
-async function genMedia(cap,prompt){
-  if(isConfigured(cap)){const r=await callReal(cap,prompt,{});return{url:r.url||'',real:true}}
-  await new Promise(r=>setTimeout(r,300));
+async function genMedia(cap,prompt,opts={}){
+  if(isConfigured(cap)){const r=await callReal(cap,prompt,opts);return{url:r.url||'',real:true,refUsed:!!r.refUsed,refDropped:!!r.refDropped}}
+  await new Promise(r=>setTimeout(r,1200));
   return{url:'',real:false};
 }
 function segDone(seg){return seg.video==='已生成'}
@@ -1741,7 +1839,7 @@ state.playletAssetDetail={type:key,idx};state.playletAssetLook=0;state.pladView=
 location.hash='#/playlet/review/'+p.id+'/asset/'+key+'/'+idx;
 }
 function backToAssetLibrary(){
-const p=currentPlaylet();state.playletAssetDetail=null;state.playletAssetLook=0;
+const p=currentPlaylet();state.playletAssetDetail=null;state.playletAssetLook=0;clearBatchState();
 if(p)location.hash='#/playlet/review/'+p.id;
 }
 function currentAssetDetail(){
@@ -1776,14 +1874,71 @@ persistPlaylet(p);renderPlayletReview();alert('已保存（本地）。');
 async function genPlayletAssetImage(){
 const c=currentAssetDetail();if(!c)return;const{p,a,look}=c;
 const descEl=$('#plad-desc');const promptText=(descEl?descEl.value:look.desc)||a.name;
-const r=await genMedia('image',promptText);
+state.pladBusy=true;renderPlayletReview();
+const ctrl=startGenProgress('plad');
+try{
+const r=await genMedia('image',promptText,{onPoll:()=>ctrl.boost(5)});
 if(r.real&&r.url){look.src=r.url;a.src=assetMainSrc(a)||r.url;a.demoNote=''}
 else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，已生成占位图'}
+ctrl.finish(true);
+}catch(e){ctrl.finish(false);a.demoNote='真实 API 调用失败：'+e.message}
+state.pladBusy=false;
 persistPlaylet(p);renderPlayletReview();
 }
 function downloadPlayletAssetImage(){
 const c=currentAssetDetail();if(!c||!c.look.src)return;
 const a=document.createElement('a');a.href=c.look.src;a.download=c.a.name+'-'+c.look.name+'.png';a.target='_blank';a.click();
+}
+// ----- three-view generation (V13): a SEPARATE image, generated FROM the front portrait -----
+// The look stores the front portrait (src) and the three-view sheet (threeViewSrc) apart.
+// Flow: no front portrait yet -> generate it first, then the three-view (chained, two bars).
+// Per the official Agnes image docs, the reference goes in a top-level image: string[]
+// field and may be a public URL *or* a Data URI — both are valid references. If the
+// provider rejects the field, one text-only retry is made and the look is labeled as
+// downgraded. Only a demo CSS placeholder (not a real image at all) cannot serve as a
+// reference; that is the one case that falls back to text-to-image with a label.
+function threeViewPrompt(a,look){
+return '参考正面照中的同一角色，生成该角色的三视图设定图，包含正面、侧面、背面全身视角，纯白色背景，形象、服装与面部特征与正面照保持一致。角色描述：'+(look.desc||a.name);
+}
+async function genPlayletThreeView(){
+const c=currentAssetDetail();if(!c||c.d.type!=='characters')return;const{p,a,look}=c;
+// Step 1 (chained): make sure a front portrait exists.
+if(!look.src){
+  state.pladBusy=true;renderPlayletReview();
+  const ctrlM=startGenProgress('plad');
+  try{
+    const descEl=$('#plad-desc');const mainPrompt=(descEl?descEl.value:look.desc)||a.name;
+    const rm=await genMedia('image',mainPrompt,{});
+    if(rm.real&&rm.url){look.src=rm.url;a.src=assetMainSrc(a)||rm.url;a.demoNote=''}
+    else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，正面照为占位图'}
+    ctrlM.finish(true);
+  }catch(e){ctrlM.finish(false);state.pladBusy=false;a.demoNote='真实 API 调用失败：'+e.message;persistPlaylet(p);renderPlayletReview();return}
+  state.pladBusy=false;
+}
+// Step 2: the three-view sheet itself (size tier + ratio per the official docs;
+// any real front portrait — http URL or Data URI — is passed as image: [portrait]).
+state.pladTvBusy=true;renderPlayletReview();
+const ctrl=startGenProgress('plad3v');
+const refSrc=look.src||'';
+try{
+  const r=await genMedia('image',threeViewPrompt(a,look),{size:'1K',ratio:'9:16',...(refSrc?{refImage:refSrc}:{})});
+  if(r.real&&r.url){
+    look.threeViewSrc=r.url;
+    if(r.refDropped)look.tvNote='参考图字段未被接口接受，已自动降级为纯文生图生成';
+    else if(r.refUsed)look.tvNote='由正面照参考生成（图生图）';
+    else look.tvNote='无真实正面照可参考，已用角色描述文生图';
+  }else{
+    look.threeViewSrc='';look.tvGrad=1+Math.floor(Math.random()*8);
+    look.tvNote=isConfigured('image')?'图像接口未返回图片，三视图为占位图':'演示模式：未配置图像API，三视图为占位图；参考生成需要先用真实 API 生成正面照';
+  }
+  ctrl.finish(true);
+}catch(e){ctrl.finish(false);look.tvNote='真实 API 调用失败：'+e.message}
+state.pladTvBusy=false;
+persistPlaylet(p);renderPlayletReview();
+}
+function downloadPlayletThreeView(){
+const c=currentAssetDetail();if(!c||!c.look.threeViewSrc)return;
+const a=document.createElement('a');a.href=c.look.threeViewSrc;a.download=c.a.name+'-'+c.look.name+'-三视图.png';a.target='_blank';a.click();
 }
 function togglePlayletVoiceAuto(){const c=currentAssetDetail();if(!c)return;c.a.voiceAuto=c.a.voiceAuto===false?true:false;persistPlaylet(c.p);renderPlayletReview()}
 function playletAssetDetailHtml(p){
@@ -1798,7 +1953,10 @@ const mainSrc=look.src||'';
 const view=state.pladView||'main';
 const imgBtns=src=>`<span class="plad-imgbtns"><button title="重新生成" onclick="genPlayletAssetImage()">↻</button><button title="下载" ${src?'':'disabled'} onclick="downloadPlayletAssetImage()">⬇</button></span>`;
 const mainTile=mainSrc?`<div class="plad-tile ${view==='main'?'sel':''}"><img class="zoomable" src="${mainSrc}" onclick="openImagePreview(this.src)">${imgBtns(mainSrc)}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`:`<div class="plad-tile cover g${look.grad||a.grad||1} ${view==='main'?'sel':''}">${imgBtns('')}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`;
-const quad=isChar?`<div class="plad-tile ${view==='quad'?'sel':''}"><div class="plad-quad3">${['正面','侧面','背面'].map(v=>mainSrc?`<div class="plad-cell"><img class="zoomable" src="${mainSrc}" onclick="openImagePreview(this.src)"><span>${v}</span></div>`:`<div class="plad-cell cover g${look.grad||a.grad||1}"><span>${v}</span></div>`).join('')}</div>${imgBtns(mainSrc)}<span class="plad-cap">三视图拼图</span></div>`:'';
+const tvSrc=look.threeViewSrc||'';
+const tvBtns=`<span class="plad-imgbtns"><button title="生成三视图" onclick="genPlayletThreeView()">↻</button><button title="下载" ${tvSrc?'':'disabled'} onclick="downloadPlayletThreeView()">⬇</button></span>`;
+const quad=isChar?`<div class="plad-tile ${view==='quad'?'sel':''}"><div class="plad-quad3">${['正面','侧面','背面'].map(v=>tvSrc?`<div class="plad-cell"><img class="zoomable" src="${tvSrc}" onclick="openImagePreview(this.src)"><span>${v}</span></div>`:`<div class="plad-cell cover g${look.tvGrad||look.grad||a.grad||1}"><span>${v}</span></div>`).join('')}</div>${tvBtns}<span class="plad-cap">三视图拼图</span></div>`:'';
+const tvControls=isChar?`${state.pladTvBusy?genProgHtml('plad3v','三视图生成中'):''}<div class="row" style="margin:0 0 12px"><button onclick="genPlayletThreeView()">生成三视图</button>${look.tvNote?`<span class="muted">${esc(look.tvNote)}</span>`:''}</div>`:'';
 return `<button onclick="backToAssetLibrary()">← 返回资产库</button>
 <h2 style="margin:12px 0 4px">${esc(a.name)} · ${kindName}详情</h2>
 ${a.demoNote?`<p class="muted">${esc(a.demoNote)}</p>`:''}
@@ -1814,7 +1972,7 @@ ${a.demoNote?`<p class="muted">${esc(a.demoNote)}</p>`:''}
 <div class="row" style="flex-wrap:wrap"><select id="plad-model" title="选择模型"><option>Agnes Image 2.5 Flash</option></select><select id="plad-style" title="风格"><option>${esc(st)}</option></select><button class="accent" onclick="genPlayletAssetImage()">智能生成</button><button class="primary" onclick="savePlayletAssetDetail()">保存</button></div>
 ${isChar?`<div class="plad-voice"><h3>角色声音</h3><div class="row"><button class="${a.voiceAuto===false?'':'accent'}" onclick="togglePlayletVoiceAuto()">AI自动适配</button><button disabled>Preview voice</button></div><label>音色描述<textarea id="plad-voice" rows="3" maxlength="100" placeholder="描述你想要的音色，例如：中年男声，沉稳有力，带有磁性" oninput="pladVoiceCount()">${esc(a.voiceDesc||'')}</textarea></label><div class="muted" style="text-align:right"><span id="plad-voice-count">${(a.voiceDesc||'').length}/100</span></div><label style="margin:0"><input type="checkbox" id="plad-voice-all" ${a.voiceApplyAll?'checked':''} style="width:auto"> 应用到所有形象</label></div>`:''}
 </div>
-<div class="plad-images"><h3 style="margin-top:0">${esc(a.name)}-${esc(look.name)}</h3>${mainTile}${quad}<div class="plad-thumbs"><button class="plad-thumb ${view==='main'?'sel':''}" onclick="setPladView('main')">主图</button>${isChar?`<button class="plad-thumb ${view==='quad'?'sel':''}" onclick="setPladView('quad')">三视图</button>`:''}</div></div>
+<div class="plad-images"><h3 style="margin-top:0">${esc(a.name)}-${esc(look.name)}</h3>${state.pladBusy?genProgHtml('plad','图片生成中'):''}${mainTile}${quad}${tvControls}<div class="plad-thumbs"><button class="plad-thumb ${view==='main'?'sel':''}" onclick="setPladView('main')">主图</button>${isChar?`<button class="plad-thumb ${view==='quad'?'sel':''}" onclick="setPladView('quad')">三视图</button>`:''}</div></div>
 </div>`;
 }
 function episodeStatusText(p,ep){
@@ -1838,7 +1996,7 @@ function addPlayletEpisode(){
   persistPlaylet(p);renderPlayletReview();
 }
 function deletePlayletEpisode(n){const p=currentPlaylet();if(!p)return;if(!confirm('删除第'+n+'集？'))return;p.episodes=(p.episodes||[]).filter(e=>e.n!==n);persistPlaylet(p);renderPlayletReview()}
-function goPlayletEpisode(n){const p=currentPlaylet();if(!p)return;state.playletShot=0;location.hash='#/playlet/review/'+p.id+'/episode/'+n}
+function goPlayletEpisode(n){const p=currentPlaylet();if(!p)return;clearBatchState();state.playletShot=0;location.hash='#/playlet/review/'+p.id+'/episode/'+n}
 function currentEpisode(p){return (p.episodes||[]).find(e=>e.n===state.playletEpisode)||null}
 function episodeAllGenerated(ep){return (ep.shots||[]).length>0&&(ep.shots||[]).every(sh=>(sh.segments||[]).length>0&&(sh.segments||[]).every(segDone))}
 function selectPlayletShot(i){state.playletShot=i;renderPlayletReview()}
@@ -1850,8 +2008,10 @@ function segBlockHtml(si,sg,gi){
   <div class="row between"><b>${esc(sg.name)}</b><span class="badge">${sg.duration}s</span></div>
   ${sg.prompt?`<p class="pl-segprompt">${segPromptHtml(sg.prompt)}</p>`:''}
   <div class="pl-zone"><div class="row between"><span class="muted">(关键帧展示片段内容。可选择用作参考，或跳过生成)</span><span class="row"><button title="添加关键帧" onclick="segAddKeyframe(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'image')">生成</button><button ${sg.src?'':'disabled'} onclick="previewSegImage(${si},${gi})">Preview</button><button ${sg.src?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'image')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
+  ${sg.status==='正在生成'&&sg.genKind==='image'?genProgHtml('seg-'+si+'-'+gi+'-image','关键帧生成中'):''}
   <div class="row" style="margin-top:8px">${sg.src?`<img class="seg-thumb zoomable" src="${sg.src}" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb g${((si+gi)%8)+1}"></span>`}${kfHist.map(h=>h.src?`<img class="seg-thumb zoomable" src="${h.src}" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb g${h.grad||1}"></span>`).join('')}<span class="muted">关键帧：${esc(sg.kf||'未生成')}</span></div></div>
   <div class="pl-zone"><div class="row between"><span class="muted">视频</span><span class="row"><button title="添加视频" onclick="segAddVideo(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'video')">生成</button><button ${sg.videoUrl?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'video')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
+  ${sg.status==='正在生成'&&sg.genKind==='video'?genProgHtml('seg-'+si+'-'+gi+'-video','视频生成中'):''}
   <div class="row" style="margin-top:8px">${sg.videoUrl?`<video src="${sg.videoUrl}" controls style="max-width:220px"></video>`:`<span class="player g${((si+gi)%8)+1}" style="width:120px;height:68px;font-size:20px">▶</span>`}${videoHist.map(h=>`<span class="seg-thumb g${h.grad||3}"></span>`).join('')}<span class="muted">视频：${esc(sg.video||'未生成')}</span></div></div>
   </div>`;
 }
@@ -1863,7 +2023,7 @@ function playletEpisodeHtml(p,epN){
   const shots=(ep.shots||[]).map((sh,si)=>{
     const segs=sh.segments||[];
     const waiting=shotStatus(sh)==='未生成'?`<div class="pl-wait"><b>等待生成</b><p class="muted" style="margin:4px 0 0">建议先生成分镜图片，以获得更统一的角色形象和更流畅的故事呈现。</p></div>`:'';
-    return `<div class="pl-shot ${state.playletShot===si?'sel':''}"><div class="row between"><span class="row"><span class="pl-shot-badge">分镜 ${si+1}</span><b>${esc(sh.name)}</b></span><span class="row"><button title="编辑" onclick="openShotPrompt(${si})">✎</button><button title="删除" style="color:#F26D6D" onclick="deleteShot(${si})">🗑</button></span></div>
+    return `<div class="pl-shot ${state.playletShot===si?'sel':''}"><div class="row between"><span class="row">${state.epBatch?`<label class="pl-batchcheck"><input type="checkbox" ${state.epBatchSel.includes(si)?'checked':''} onchange="toggleEpShotSel(${si},this.checked)"> 选择</label>`:''}<span class="pl-shot-badge">分镜 ${si+1}</span><b>${esc(sh.name)}</b></span><span class="row"><button title="编辑" onclick="openShotPrompt(${si})">✎</button><button title="删除" style="color:#F26D6D" onclick="deleteShot(${si})">🗑</button></span></div>
     <p class="muted" style="margin:6px 0">片段时长请限制在4-15s，输入"@"可引用角色、场景</p>
     <div class="muted">根据以下分镜生成视频</div>
     <div class="row" style="margin:6px 0">${(sh.refs||[]).map(r=>`<span class="chip">@${esc(refChipLabel(r))}</span>`).join('')||'<span class="muted">暂无引用资产</span>'}</div>
@@ -1874,7 +2034,9 @@ function playletEpisodeHtml(p,epN){
   }).join('');
   return `<div class="row"><button onclick="playletGoStep(3)">← 返回分集视频</button><h2 style="margin:0">第${ep.n}集 ${esc(ep.title)}</h2></div>
   <p class="muted">${st.chars}角色 ${st.scenes}场景 ${st.shots}镜头 ${st.secs}秒 · ${episodeStatusText(p,ep)}</p>
-  <div class="row"><button onclick="playletPrevToAssets()">上一步</button><button onclick="batchGenEpisode('image')">批量生成图片</button><button onclick="batchGenEpisode('video')">批量生成视频</button><button onclick="downloadStoryboard()">批量下载</button><button ${allGen?'':'disabled'} onclick="previewEpisode()">预览</button><button class="primary" ${allGen?'':'disabled'} onclick="finalizeEpisode()">生成最终视频</button></div>
+  <div class="row"><button onclick="playletPrevToAssets()">上一步</button><button onclick="batchGenEpisode('image')">批量生成图片</button><button onclick="batchGenEpisode('video')">批量生成视频</button><button onclick="downloadStoryboard()">批量下载</button><button class="${state.epBatch?'accent':''}" onclick="toggleEpBatch()">批量选择</button><button ${allGen?'':'disabled'} onclick="previewEpisode()">预览</button><button class="primary" ${allGen?'':'disabled'} onclick="finalizeEpisode()">生成最终视频</button></div>
+  ${state.epBatch?`<div class="pl-batchbar"><span>已选 ${state.epBatchSel.length} 个分镜</span><button onclick="epBatchSelectAll()">全选</button><button onclick="epBatchClear()">取消选择</button><button class="primary" ${state.epBatchSel.length?'':'disabled'} onclick="batchGenSelectedShots('image')">批量生成图片（所选）</button><button class="primary" ${state.epBatchSel.length?'':'disabled'} onclick="batchGenSelectedShots('video')">批量生成视频（所选）</button><button onclick="toggleEpBatch()">退出批量选择</button></div>`:''}
+  ${state.epBatchBusy?`<div class="pl-batch-overall">${genProgHtml('epbatch','批量生成中')}</div>`:''}
   ${allGen?'':'<p class="muted">提示：全部分镜视频生成完成后，「预览」与「生成最终视频」才会启用。</p>'}
   <div class="ep-layout"><div class="ep-thumbs">${thumbs||'<p class="muted">暂无分镜</p>'}</div><div>${shots||'<p class="muted">暂无分镜</p>'}</div></div>`;
 }
@@ -1882,11 +2044,11 @@ function previewSegImage(si,gi){const p=currentPlaylet();if(!p)return;const ep=c
 function downloadSegAsset(si,gi,kind){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(!sg)return;const url=kind==='image'?sg.src:sg.videoUrl;if(!url)return;const a=document.createElement('a');a.href=url;a.download=sg.name+(kind==='image'?'-关键帧.png':'-视频.mp4');a.target='_blank';a.click()}
 function segAddKeyframe(si,gi){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(!sg)return;sg.kfHist=sg.kfHist||[];sg.kfHist.push({src:'',grad:1+Math.floor(Math.random()*8)});sg.log.push(new Date().toLocaleTimeString()+' 手动添加关键帧参考（本地）');persistPlaylet(p);renderPlayletReview()}
 function segAddVideo(si,gi){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sg=ep&&((ep.shots||[])[si]||{}).segments&&((ep.shots||[])[si].segments||[])[gi];if(!sg)return;sg.videoHist=sg.videoHist||[];sg.videoHist.push({url:'',grad:1+Math.floor(Math.random()*8)});sg.log.push(new Date().toLocaleTimeString()+' 手动添加视频参考（本地）');persistPlaylet(p);renderPlayletReview()}
-async function genSegmentCore(ep,sh,sg,kind){
+async function genSegmentCore(ep,sh,sg,kind,ctrl){
   const cap=kind==='image'?'image':'video';
   sg.status='正在生成';sg.log.push(new Date().toLocaleTimeString()+' 开始生成'+(kind==='image'?'关键帧':'视频')+'（'+(isConfigured(cap)?'真实API':'演示模式')+'）');
   try{
-    const r=await genMedia(cap,(sg.prompt||sh.prompt||'')+' '+sg.name);
+    const r=await genMedia(cap,(sg.prompt||sh.prompt||'')+' '+sg.name,{onPoll:()=>ctrl&&ctrl.boost(5)});
     if(kind==='image'){sg.kf='已生成';if(r.url)sg.src=r.url;sg.kfHist=sg.kfHist||[];sg.kfHist.push({src:sg.src||'',grad:1+Math.floor(Math.random()*8)})}
     else{sg.video='已生成';if(r.url)sg.videoUrl=r.url;sg.status='已生成';sg.videoHist=sg.videoHist||[];sg.videoHist.push({url:sg.videoUrl||'',grad:1+Math.floor(Math.random()*8)})}
     if(kind==='image'&&sg.video!=='已生成')sg.status='未生成';
@@ -1900,20 +2062,47 @@ async function genSegmentCore(ep,sh,sg,kind){
 }
 async function genSegmentUI(si,gi,kind){
   const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);if(!ep)return;const sh=(ep.shots||[])[si];const sg=sh&&(sh.segments||[])[gi];if(!sg)return;
+  sg.genKind=kind;
   persistPlaylet(p);renderPlayletReview();
-  await genSegmentCore(ep,sh,sg,kind);
+  const ctrl=startGenProgress('seg-'+si+'-'+gi+'-'+kind);
+  const okFlag=await genSegmentCore(ep,sh,sg,kind,ctrl);
+  ctrl.finish(okFlag);
+  sg.genKind=null;
   persistPlaylet(p);renderPlayletReview();
 }
-async function batchGenEpisode(kind){
+// Shared batch runner for episode detail: per-segment bars + one overall bar.
+// shotIdxs=null means all shots （批量生成图片/视频）; an array limits to selected shots.
+async function runEpisodeBatch(kind,shotIdxs){
   const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);if(!ep)return;
-  for(const sh of (ep.shots||[]))for(const sg of (sh.segments||[])){
-    if(kind==='image'&&sg.kf==='已生成')continue;
-    if(kind==='video'&&sg.video==='已生成')continue;
-    await genSegmentCore(ep,sh,sg,kind);
-  }
+  const tasks=[];
+  (ep.shots||[]).forEach((sh,si)=>{if(shotIdxs&&!shotIdxs.includes(si))return;(sh.segments||[]).forEach((sg,gi)=>{if(kind==='image'&&sg.kf==='已生成')return;if(kind==='video'&&sg.video==='已生成')return;tasks.push({sh,sg,si,gi})})});
+  if(!tasks.length){alert('没有需要生成的片段：所选分镜的'+(kind==='image'?'关键帧':'视频')+'都已生成。');return}
+  tasks.forEach(t=>{t.sg.status='正在生成';t.sg.genKind=kind});
+  state.epBatchBusy=true;
   persistPlaylet(p);renderPlayletReview();
-  alert('批量生成'+(kind==='image'?'图片':'视频')+'完成（'+(isConfigured(kind==='image'?'image':'video')?'真实API':'演示模式')+'）。');
+  const overall=startGenProgress('epbatch',{manual:true});
+  let done=0,okN=0,failN=0;
+  await runPool(tasks,3,async t=>{
+    const ctrl=startGenProgress('seg-'+t.si+'-'+t.gi+'-'+kind);
+    const okFlag=await genSegmentCore(ep,t.sh,t.sg,kind,ctrl);
+    ctrl.finish(okFlag);
+    if(okFlag)okN++;else failN++;
+    done++;overall.set(done/tasks.length*90);
+  });
+  overall.finish(failN===0);
+  tasks.forEach(t=>{t.sg.genKind=null});
+  state.lastBatchSummary={ok:okN,fail:failN,total:tasks.length};
+  state.epBatchBusy=false;
+  persistPlaylet(p);renderPlayletReview();
+  alert('批量生成'+(kind==='image'?'图片':'视频')+'完成：成功 '+okN+'、失败 '+failN+'（'+(isConfigured(kind==='image'?'image':'video')?'真实API':'演示模式')+'）。');
 }
+async function batchGenEpisode(kind){await runEpisodeBatch(kind,null)}
+// ----- episode batch-select (V13) -----
+function toggleEpBatch(){state.epBatch=!state.epBatch;if(!state.epBatch)state.epBatchSel=[];renderPlayletReview()}
+function toggleEpShotSel(si,on){state.epBatchSel=on?Array.from(new Set(state.epBatchSel.concat(si))):state.epBatchSel.filter(x=>x!==si);renderPlayletReview()}
+function epBatchSelectAll(){const p=currentPlaylet();const ep=p&&currentEpisode(p);if(!ep)return;state.epBatchSel=(ep.shots||[]).map((_,i)=>i);renderPlayletReview()}
+function epBatchClear(){state.epBatchSel=[];renderPlayletReview()}
+async function batchGenSelectedShots(kind){await runEpisodeBatch(kind,state.epBatchSel.slice())}
 function segHistory(si,gi){
   const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sh=ep&&(ep.shots||[])[si];const sg=sh&&(sh.segments||[])[gi];if(!sg)return;
   openModal(`<h3>生成历史 · ${esc(sg.name)}</h3>${(sg.log||[]).length?sg.log.map(l=>`<p class="muted">${esc(l)}</p>`).join(''):'<p class="muted">暂无生成记录</p>'}<button onclick="closeModal()">关闭</button>`);

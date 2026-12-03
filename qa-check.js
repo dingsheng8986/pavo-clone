@@ -275,6 +275,18 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(cssSrc.includes('.plad-layout') && cssSrc.includes('.plad-quad3') && cssSrc.includes('.pl-shot-badge'), 'S14f V12 styles present');
 }
 
+// S15: V13 — generation progress bars, batch-select generation, three-view model
+{
+  for (const s of ['function startGenProgress','function genProgHtml','function genProgState','function runPool','function clearBatchState','function toggleAssetBatch','function toggleAssetBatchSel','function assetBatchSelectPage','function assetBatchClear','function batchGenSelectedAssets','function toggleEpBatch','function toggleEpShotSel','function epBatchSelectAll','function epBatchClear','function batchGenSelectedShots','function runEpisodeBatch','function genPlayletThreeView','function downloadPlayletThreeView','function threeViewPrompt','function imgSizeTier','function isRefImage'])
+    ok(js.includes(s), 'S15a V13 function defined: ' + s);
+  for (const s of ['批量选择','批量生成所选资产','批量生成图片（所选）','批量生成视频（所选）','全选本页','退出批量选择','生成三视图','threeViewSrc','参考正面照中的同一角色','由正面照参考生成（图生图）','已自动降级为纯文生图','参考生成需要先用真实 API 生成正面照'])
+    ok(js.includes(s), 'S15b V13 text present: ' + s);
+  const cssSrc = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  ok(cssSrc.includes('.genprog') && cssSrc.includes('.genprog-track') && cssSrc.includes('.pl-batchbar') && cssSrc.includes('.pl-batchcheck'), 'S15c V13 styles present (progress + batch)');
+  ok(js.includes("genProgHtml('epbatch'") && js.includes("genProgHtml('assetbatch'") && js.includes("genProgHtml('plad3v'") && js.includes("genProgHtml('chat-'"), 'S15d overall / three-view / chat progress bars wired');
+  ok(js.includes('b.image=[opts.refImage]') && js.includes("size:imgSizeTier(opts.size)") && js.includes('IMG_RATIOS'), 'S15e image requests follow the official contract (image: string[], size tier, ratio)');
+}
+
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);
 if (fails.length) { console.log('FAILURES:\n- ' + fails.join('\n- ')); }
 process.exit(fail ? 1 : 0);

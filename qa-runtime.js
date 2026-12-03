@@ -1052,6 +1052,77 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(G('episodeAllGenerated')(tplEp) === false && tplHtml.includes('disabled onclick="finalizeEpisode()"'), 'R37j 生成最终视频 stays disabled until all shots have video');
   G('go')('playlet'); G('route')();
 
+  // ---------- R38: V13 progress bars + batch-select generation + three-view model ----------
+  const pc38 = G('startGenProgress')('r38probe');
+  ok(!!G('genProgState')('r38probe'), 'R38a progress controller registers state');
+  pc38.set(95);
+  ok(G('genProgState')('r38probe').pct === 90, 'R38b progress caps at 90% while in flight');
+  pc38.boost(50);
+  ok(G('genProgState')('r38probe').pct === 90, 'R38c boost never passes 90% before completion');
+  pc38.finish(true);
+  ok(G('genProgState')('r38probe').pct === 100 && G('genProgState')('r38probe').done === true, 'R38d finish(true) jumps to 100% only on completion');
+  const pf38 = G('startGenProgress')('r38fail'); pf38.finish(false);
+  ok(G('genProgState')('r38fail').failed === true, 'R38e finish(false) marks the failed state');
+
+  G('setChatMode')('image');
+  $id('chat-prompt').value = '进度条测试图';
+  const chatPromise38 = G('chatGenerate')();
+  const pendingHtml38 = $id('chat-results').innerHTML;
+  ok(pendingHtml38.includes('genprog') && pendingHtml38.includes('gp-chat-') && pendingHtml38.includes('图片生成中'), 'R38f chat pending card renders a live progress bar');
+  await chatPromise38;
+  const doneRec38 = G('chatResults')()[0];
+  ok(doneRec38.status.includes('已完成') && !$id('chat-results').innerHTML.includes('gp-chat-' + doneRec38.id), 'R38g chat progress bar resolves when the result arrives');
+
+  const tpl38 = G('templatePlaylet')();
+  G('openPlayletProject')(tpl38.id); G('route')();
+  G('goPlayletEpisode')(1); G('route')();
+  G('toggleEpBatch')();
+  const epHtml38 = $id('pl-review-content').innerHTML;
+  ok(epHtml38.includes('已选 0 个分镜') && epHtml38.includes('toggleEpShotSel') && epHtml38.includes('批量生成图片（所选）') && epHtml38.includes('批量生成视频（所选）'), 'R38h episode batch-select renders selection bar + shot checkboxes');
+  G('toggleEpShotSel')(0, true); G('toggleEpShotSel')(1, true);
+  ok(JSON.stringify(G('getState')().epBatchSel) === '[0,1]', 'R38i two shots selected');
+  await G('batchGenSelectedShots')('image');
+  let tplNow38 = G('templatePlaylet')();
+  ok(tplNow38.episodes[0].shots[0].segments.every(s => s.kf === '已生成') && tplNow38.episodes[0].shots[1].segments.every(s => s.kf === '已生成'), 'R38j batch keyframes generated for the selected shots');
+  ok(tplNow38.episodes[0].shots[2].segments.every(s => s.kf !== '已生成'), 'R38k unselected shot untouched by the batch');
+  ok(G('getState')().lastBatchSummary.ok === 5 && G('getState')().lastBatchSummary.fail === 0 && G('getState')().lastBatchSummary.total === 5, 'R38l batch summary counts the 5 selected segments', JSON.stringify(G('getState')().lastBatchSummary));
+  await G('batchGenSelectedShots')('video');
+  tplNow38 = G('templatePlaylet')();
+  ok(tplNow38.episodes[0].shots[0].segments.every(s => s.video === '已生成') && tplNow38.episodes[0].shots[1].segments.every(s => s.video === '已生成') && G('getState')().lastBatchSummary.ok === 5, 'R38m batch video （所选） generates the selected shots\' videos with the same flow');
+  G('epBatchSelectAll')();
+  ok(G('getState')().epBatchSel.length === 10, 'R38n 全选 selects all 10 shots');
+  G('epBatchClear')();
+  ok(G('getState')().epBatchSel.length === 0, 'R38o 取消选择 clears the shot selection');
+  G('toggleEpBatch')();
+  ok(G('getState')().epBatch === false && G('getState')().epBatchSel.length === 0, 'R38p exiting batch mode clears the selection');
+
+  G('playletGoStep')(2); G('route')();
+  G('toggleAssetBatch')();
+  const libHtml38 = $id('pl-review-content').innerHTML;
+  ok(libHtml38.includes('已选 0 个资产') && libHtml38.includes('toggleAssetBatchSel') && libHtml38.includes('批量生成所选资产'), 'R38q asset-library batch-select renders bar + card checkboxes');
+  const chars38 = G('currentPlaylet')().assets.characters;
+  G('toggleAssetBatchSel')('characters', chars38[0].id, true);
+  G('toggleAssetBatchSel')('characters', chars38[1].id, true);
+  ok(G('getState')().assetBatchSel.length === 2, 'R38r two assets selected in the library');
+  await G('batchGenSelectedAssets')();
+  ok(G('getState')().lastBatchSummary.ok === 2 && G('getState')().lastBatchSummary.fail === 0, 'R38s asset batch regenerates both selected assets', JSON.stringify(G('getState')().lastBatchSummary));
+  ok((G('currentPlaylet')().assets.characters[0].demoNote || '').includes('演示模式') && (G('currentPlaylet')().assets.characters[1].demoNote || '').includes('演示模式'), 'R38t batch-regenerated assets carry the demo result note');
+  G('assetBatchSelectPage')();
+  ok(G('getState')().assetBatchSel.length === 5, 'R38u 全选本页 selects all 5 characters on the tab');
+  G('assetBatchClear')();
+  ok(G('getState')().assetBatchSel.length === 0, 'R38v asset 取消选择 clears');
+  G('toggleAssetBatch')();
+
+  G('goAssetDetail')('characters', 0); G('route')();
+  ok($id('pl-review-content').innerHTML.includes('生成三视图') && $id('pl-review-content').innerHTML.includes('三视图拼图'), 'R38w character detail exposes the separate three-view entry');
+  await G('genPlayletThreeView')();
+  const look38 = G('currentPlaylet')().assets.characters[0].looks[0];
+  ok('threeViewSrc' in look38 && look38.threeViewSrc === '' && look38.tvGrad >= 1 && look38.src === '', 'R38x demo three-view is stored separately from the front portrait (both placeholders, distinct fields)');
+  ok((look38.tvNote || '').includes('参考生成需要先用真实 API 生成正面照'), 'R38y demo three-view labeled: reference generation needs a real-API portrait');
+  G('goAssetDetail')('scenes', 0); G('route')();
+  ok(!$id('pl-review-content').innerHTML.includes('生成三视图'), 'R38z scene detail has no three-view entry');
+  G('go')('playlet'); G('route')();
+
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));
   process.exit(fail ? 1 : 0);

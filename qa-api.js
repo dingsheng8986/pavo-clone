@@ -166,6 +166,53 @@ async function waitFor(fn, timeoutMs = 8000) {
     const afterImg = (await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json()).images;
     const look0 = G('currentPlaylet')().assets.characters[0].looks[0];
     ok(afterImg > beforeImg && look0.src.startsWith('data:image/png'), 'A25 asset detail generation calls the image API and stores the PNG on the look', look0.src.slice(0, 30));
+
+    // V13 three-view: official-contract reference request (image: string[], size tier, ratio)
+    const stV = G('getState')();
+    stV.playletId = -1; stV.playletAssetDetail = { type: 'characters', idx: 0 }; stV.playletAssetLook = 0;
+    const refUrl = 'http://127.0.0.1:' + PORT + '/ref-main.png';
+    const lk0 = G('currentPlaylet')().assets.characters[0].looks[0];
+    lk0.src = refUrl; lk0.threeViewSrc = ''; lk0.tvNote = '';
+    const refBefore = (await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json()).imageRefAttempts;
+    await G('genPlayletThreeView')();
+    let vstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    const lk0b = G('currentPlaylet')().assets.characters[0].looks[0];
+    ok(vstats.imageRefAttempts > refBefore && Array.isArray(vstats.lastImageBody.image) && vstats.lastImageBody.image.includes(refUrl), 'A26 three-view request carries the front portrait in the top-level image: string[] field', JSON.stringify(vstats.lastImageBody).slice(0, 220));
+    ok(vstats.lastImageBody.size === '1K' && vstats.lastImageBody.ratio === '9:16', 'A27 three-view request uses the official size tier + ratio', JSON.stringify({ size: vstats.lastImageBody.size, ratio: vstats.lastImageBody.ratio }));
+    ok(lk0b.threeViewSrc.startsWith('data:image/png') && lk0b.src === refUrl && lk0b.tvNote.includes('图生图'), 'A28 three-view stored separately from the portrait and labeled reference-generated', lk0b.tvNote);
+
+    // Provider rejects the reference field -> exactly one text-only retry, labeled downgrade
+    lk0b.desc = '__ref_unsupported__ 测试角色描述'; lk0b.threeViewSrc = ''; lk0b.tvNote = '';
+    await G('genPlayletThreeView')();
+    vstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    const lk0c = G('currentPlaylet')().assets.characters[0].looks[0];
+    ok(lk0c.threeViewSrc.startsWith('data:image/png') && lk0c.tvNote.includes('降级'), 'A29 rejected reference field retries text-only and labels the downgrade', lk0c.tvNote);
+    ok(vstats.lastImageBody && !vstats.lastImageBody.image, 'A30 the retry request drops the reference field');
+
+    // No front portrait -> auto-chain: portrait first, then three-view referencing the
+    // fresh Data-URI portrait (official docs allow Data URI references).
+    stV.playletAssetDetail = { type: 'characters', idx: 1 }; stV.playletAssetLook = 0;
+    const lk1 = G('currentPlaylet')().assets.characters[1].looks[0];
+    lk1.src = ''; lk1.threeViewSrc = ''; lk1.tvNote = '';
+    const imgBefore = (await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json()).images;
+    await G('genPlayletThreeView')();
+    const imgAfter = (await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json()).images;
+    vstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    const lk1b = G('currentPlaylet')().assets.characters[1].looks[0];
+    ok(imgAfter - imgBefore === 2 && lk1b.src.startsWith('data:image/png') && lk1b.threeViewSrc.startsWith('data:image/png'), 'A31 missing portrait auto-chains: portrait + three-view in two image calls', 'delta=' + (imgAfter - imgBefore));
+    ok(Array.isArray(vstats.lastImageBody.image) && String(vstats.lastImageBody.image[0]).startsWith('data:image/png') && lk1b.tvNote.includes('图生图'), 'A32 chained three-view references the fresh Data-URI portrait', lk1b.tvNote);
+
+    // Batch failure isolation: one __fail__ asset must not stop the other selected asset
+    const pA = G('currentPlaylet')();
+    const cA = pA.assets.characters[0], cB = pA.assets.characters[1];
+    cA.looks[0].desc = '__fail__ 会失败的角色'; cB.looks[0].desc = '正常角色';
+    G('getState')().assetBatchSel = ['characters:' + cA.id, 'characters:' + cB.id];
+    await G('batchGenSelectedAssets')();
+    const sumA = G('getState')().lastBatchSummary;
+    const pAfter = G('currentPlaylet')();
+    const cAa = pAfter.assets.characters.find(x => x.id === cA.id), cBa = pAfter.assets.characters.find(x => x.id === cB.id);
+    ok(sumA && sumA.ok === 1 && sumA.fail === 1 && sumA.total === 2, 'A33 batch summary: one success + one failure, batch not aborted', JSON.stringify(sumA));
+    ok((cAa.demoNote || '').includes('失败') && cBa.looks[0].src.startsWith('data:image/png'), 'A34 failed asset is labeled, successful asset stored its image');
   } catch (e) {
     fail++; fails.push('HARNESS ' + e.message); console.error('HARNESS ERROR', e);
   } finally {

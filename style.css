@@ -185,6 +185,18 @@ span:has(> .inmenu){position:relative}
 .plad-thumbs{display:flex;gap:8px}
 .plad-thumb.sel{border-color:var(--accent);color:var(--accent);font-weight:700}
 .pl-shot-badge{background:#2FA36B;color:#fff;border-radius:6px;padding:2px 10px;font-size:13px;font-weight:700}
+.genprog{margin:8px 0;min-width:160px}
+.genprog-head{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-bottom:4px}
+.genprog-track{height:8px;background:#232C42;border-radius:99px;overflow:hidden}
+.genprog-track i{display:block;height:100%;width:0;background:var(--accent-grad);transition:width .25s ease}
+.genprog.failed .genprog-track i{background:#F26D6D}
+.genprog.failed .genprog-label{color:#F26D6D}
+.genprog.done .genprog-track i{background:#3ECF8E}
+.pl-batchbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid var(--accent);border-radius:10px;padding:8px 10px;margin:10px 0;background:var(--surface)}
+.pl-batchbar .genprog{flex:1;min-width:200px;margin:0}
+.pl-batch-overall{margin:10px 0}
+.pl-batchcheck{display:inline-flex!important;gap:4px;align-items:center;font-size:13px;margin:0!important;color:var(--text)}
+.pl-batchcheck input{width:auto}
 .pl-segblock{border:1px solid var(--border);border-radius:10px;padding:10px;margin:10px 0;background:var(--surface2,var(--surface))}
 .pl-segprompt{margin:8px 0;line-height:1.9}
 .pl-zone{border-top:1px dashed var(--border);padding:8px 0;margin-top:8px}
