@@ -252,6 +252,7 @@ span:has(> .inmenu){position:relative}
 .pl-seg{display:flex;gap:10px;align-items:center;border-top:1px solid var(--border);padding:8px 0;flex-wrap:wrap}
 .pl-seg .seg-thumb{width:64px;height:40px;border-radius:8px;flex:0 0 64px}
 .pl-style{cursor:pointer;text-align:center}
+.pl-style .cover img{width:100%;height:100%;object-fit:cover;display:block}
 .pl-style:hover .cover{outline:2px solid var(--accent)}
 .pl-stylegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px;max-height:46vh;overflow:auto}
 .ep-layout{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:start;margin-top:12px}
@@ -1904,6 +1905,33 @@ function makeEpisode(n,title,refs){const count=3+((n*7)%3);const shots=[];for(le
 let playletAssetSeq=0;
 function newPlayletAssetId(){return 'pa'+Date.now().toString(36)+(playletAssetSeq++)+Math.random().toString(36).slice(2,5)}
 function assetStyleOf(p){return (p&&(p.assetStyle||p.style))||'现代都市写实风'}
+// ----- style-driven generation wiring (V22) -----
+// The 风格库 selection is stored on the project (p.style; p.assetStyle
+// overrides it for assets). Before V22 it reached generation only
+// indirectly — baked into auto-composed asset 描述 at extraction time —
+// and never reached keyframe/video prompts at all; the asset-detail
+// 风格 select was display-only. Now every SENT prompt carries the style
+// directive, appended at send time only (stored text is never mutated,
+// and a prompt that already names the style is sent unchanged).
+// Built-in (and any named) style -> ，整体视觉风格：{name}; a saved
+// 自定义风格 -> the user's own text appended verbatim.
+const STYLE_LIB_FLAT=STYLE_LIB['2D'].concat(STYLE_LIB['3D'],STYLE_LIB['真人']);
+function projectStyleText(p){return String((p&&(p.assetStyle||p.style))||'').trim()}
+function styleDirective(p){
+  const s=projectStyleText(p);if(!s)return '';
+  if(customStyles().includes(s))return '，'+s;
+  return '，整体视觉风格：'+s;
+}
+function withStyle(prompt,p){
+  const s=projectStyleText(p);if(!s)return prompt;
+  const t=String(prompt||'');if(t.includes(s))return t;
+  return t+styleDirective(p);
+}
+function demoStyleSuffix(p){const s=projectStyleText(p);return s?'；已选风格「'+s+'」（演示模式未真正发送）':''}
+function styleThumb(name){
+  for(const cat of Object.keys(STYLE_LIB)){const i=STYLE_LIB[cat].indexOf(name);if(i>=0)return 'assets/styles/'+({'2D':'2d','3D':'3d','真人':'real'}[cat])+'-'+String(i+1).padStart(2,'0')+'.jpg'}
+  return '';
+}
 function makePlayletLook(name,desc,grad){return{name:name||'基础形象',desc:desc||'',src:'',grad:grad||1,threeViewSrc:'',tvGrad:0,tvNote:''}}
 function assetLooks(a){
   if(!a)return[];
@@ -2104,7 +2132,7 @@ function renderPlayletStyleBtns(){const label=state.playletStyle||'风格库 ▾
 function openStyleLibrary(){state.playletStyleTab='全部';renderStyleLibrary()}
 function setStyleTab(t){state.playletStyleTab=t;renderStyleLibrary()}
 let stylePickList=[];
-function styleCardHtml(name,i){return `<div class="pl-style" onclick="pickStyleByIdx(${i})"><div class="cover g${(i%8)+1}" style="height:64px;border-radius:10px"></div><div style="font-size:12px;margin-top:4px">${esc(name)}</div></div>`}
+function styleCardHtml(name,i){const thumb=styleThumb(name);return `<div class="pl-style" onclick="pickStyleByIdx(${i})"><div class="cover g${(i%8)+1}" style="height:64px;border-radius:10px">${thumb?`<img src="${thumb}" alt="" loading="lazy" onerror="this.style.display='none'">`:''}</div><div style="font-size:12px;margin-top:4px">${esc(name)}</div></div>`}
 function pickStyleByIdx(i){const n=stylePickList[i];if(n!==undefined)pickStyle(n)}
 function renderStyleLibrary(){
   const tab=state.playletStyleTab;
@@ -2664,10 +2692,11 @@ async function regenAssetCore(p,kind,a,ctrl){
 const looks=assetLooks(a);const look=looks[0];
 try{
 const rawPrompt=look.desc||(kind+'形象：'+a.name+'（'+(p.style||'短剧风格')+'）');
-const sendPrompt=ASSET_KIND_KEY[kind]==='characters'?portraitPrompt(rawPrompt):rawPrompt;
+const styledPrompt=withStyle(rawPrompt,p);
+const sendPrompt=ASSET_KIND_KEY[kind]==='characters'?portraitPrompt(styledPrompt):styledPrompt;
 const r=await genMedia('image',sendPrompt,{onPoll:()=>ctrl&&ctrl.boost(5)});
 if(r.real&&r.url){look.src=r.url;a.src=r.url;a.demoNote=''}
-else{a.grad=1+Math.floor(Math.random()*8);look.grad=a.grad;a.src='';a.demoNote='演示模式：未配置图像API，已用占位图刷新'}
+else{a.grad=1+Math.floor(Math.random()*8);look.grad=a.grad;a.src='';a.demoNote='演示模式：未配置图像API，已用占位图刷新'+demoStyleSuffix(p)}
 return true;
 }catch(e){a.demoNote='真实 API 调用失败：'+e.message;return false}
 }
@@ -2806,13 +2835,14 @@ persistPlaylet(p);renderPlayletReview();alert('已保存（本地）。');
 async function genPlayletAssetImage(){
 const c=currentAssetDetail();if(!c)return;const{p,a,look}=c;
 const descEl=$('#plad-desc');const promptText=(descEl?descEl.value:look.desc)||a.name;
-const sendPrompt=c.d.type==='characters'?portraitPrompt(promptText):promptText;
+const styledText=withStyle(promptText,p);
+const sendPrompt=c.d.type==='characters'?portraitPrompt(styledText):styledText;
 state.pladBusy=true;renderPlayletReview();
 const ctrl=startGenProgress('plad');
 try{
 const r=await genMedia('image',sendPrompt,{onPoll:()=>ctrl.boost(5)});
 if(r.real&&r.url){look.src=r.url;a.src=assetMainSrc(a)||r.url;a.demoNote=''}
-else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，已生成占位图'}
+else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，已生成占位图'+demoStyleSuffix(p)}
 ctrl.finish(true);
 }catch(e){ctrl.finish(false);a.demoNote='真实 API 调用失败：'+e.message}
 state.pladBusy=false;
@@ -2835,9 +2865,9 @@ const a=document.createElement('a');a.href=c.look.src;a.download=c.a.name+'-'+c.
 // reference; that is the one case that falls back to text-to-image with a label.
 // The sheet uses a dedicated prompt (never the raw look 描述) and a wide ratio:
 // 21:9 first, with one retry at 16:9 for providers that reject the widest ratio.
-function threeViewPrompt(a,look){
+function threeViewPrompt(a,look,p){
 const desc=((look.desc||'').trim()||a.name);
-return '角色设定三视图：一张横版宽幅图片，纯白色背景，画面从左到右依次排列同一角色的四个视角——面部特写、正面全身站立、侧面全身站立、背面全身站立；四个视角必须是同一个人、同一套服装发型、同一身高比例，全身完整入镜不裁切，形象与参考图中的正面照完全一致。角色描述：'+desc;
+return withStyle('角色设定三视图：一张横版宽幅图片，纯白色背景，画面从左到右依次排列同一角色的四个视角——面部特写、正面全身站立、侧面全身站立、背面全身站立；四个视角必须是同一个人、同一套服装发型、同一身高比例，全身完整入镜不裁切，形象与参考图中的正面照完全一致。角色描述：'+desc,p);
 }
 async function genPlayletThreeView(){
 const c=currentAssetDetail();if(!c||c.d.type!=='characters')return;const{p,a,look}=c;
@@ -2846,10 +2876,10 @@ if(!look.src){
   state.pladBusy=true;renderPlayletReview();
   const ctrlM=startGenProgress('plad');
   try{
-    const descEl=$('#plad-desc');const mainPrompt=portraitPrompt((descEl?descEl.value:look.desc)||a.name);
+    const descEl=$('#plad-desc');const mainPrompt=portraitPrompt(withStyle((descEl?descEl.value:look.desc)||a.name,p));
     const rm=await genMedia('image',mainPrompt,{});
     if(rm.real&&rm.url){look.src=rm.url;a.src=assetMainSrc(a)||rm.url;a.demoNote=''}
-    else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，正面照为占位图'}
+    else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，正面照为占位图'+demoStyleSuffix(p)}
     ctrlM.finish(true);
   }catch(e){ctrlM.finish(false);state.pladBusy=false;a.demoNote='真实 API 调用失败：'+e.message;persistPlaylet(p);renderPlayletReview();return}
   state.pladBusy=false;
@@ -2863,10 +2893,10 @@ const sheetOpts=ratio=>({size:'1K',ratio,...(refSrc?{refImage:refSrc}:{})});
 try{
   let r;
   try{
-    r=await genMedia('image',threeViewPrompt(a,look),sheetOpts('21:9'));
+    r=await genMedia('image',threeViewPrompt(a,look,p),sheetOpts('21:9'));
   }catch(eWide){
     // Provider rejected the widest ratio — one retry at 16:9 (reference kept).
-    r=await genMedia('image',threeViewPrompt(a,look),sheetOpts('16:9'));
+    r=await genMedia('image',threeViewPrompt(a,look,p),sheetOpts('16:9'));
   }
   if(r.real&&r.url){
     look.threeViewSrc=r.url;
@@ -2875,7 +2905,7 @@ try{
     else look.tvNote='无真实正面照可参考，已用角色描述文生图';
   }else{
     look.threeViewSrc='';look.tvGrad=1+Math.floor(Math.random()*8);
-    look.tvNote=isConfigured('image')?'图像接口未返回图片，三视图为占位图':'演示模式：未配置图像API，三视图为占位图；参考生成需要先用真实 API 生成正面照';
+    look.tvNote=isConfigured('image')?'图像接口未返回图片，三视图为占位图':'演示模式：未配置图像API，三视图为占位图；参考生成需要先用真实 API 生成正面照'+demoStyleSuffix(p);
   }
   ctrl.finish(true);
 }catch(e){ctrl.finish(false);look.tvNote='真实 API 调用失败：'+e.message}
@@ -3126,6 +3156,8 @@ async function genSegmentCore(p,ep,sh,sg,kind,ctrl){
   const configured=isConfigured(cap);
   sg.status='正在生成';sg.log.push(new Date().toLocaleTimeString()+' 开始生成'+(kind==='image'?'关键帧':'视频')+'（'+(configured?'真实API':'演示模式')+'）');
   const prompt=(sg.prompt||sh.prompt||'')+' '+sg.name;
+  // V22: the project's style rides on every sent keyframe/video prompt.
+  const styledPrompt=withStyle(prompt,p);
   // V17: resolve the shot's @refs against the project's asset library and
   // feed the referenced looks' generated images into the request.
   const refs=resolveShotRefs(p,sh,sg);
@@ -3137,10 +3169,11 @@ async function genSegmentCore(p,ep,sh,sg,kind,ctrl){
       const ordered=orderRefsByKind(withImg);
       const use=ordered.slice(0,5),dropped=ordered.slice(5);
       const opts={onPoll:()=>ctrl&&ctrl.boost(5)};
-      let sendPrompt=stripAtRefs(prompt);
-      if(use.length&&configured){opts.refImages=use.map(x=>x.src);sendPrompt=anchorImagePrompt(prompt,use);note=cappedRefNote(use,dropped)}
+      let sendPrompt=stripAtRefs(styledPrompt);
+      if(use.length&&configured){opts.refImages=use.map(x=>x.src);sendPrompt=anchorImagePrompt(styledPrompt,use);note=cappedRefNote(use,dropped)}
       else if(use.length){note='演示：参考 '+use.map(x=>x.name).join('、')+(dropped.length?'（'+dropped.map(x=>x.name).join('、')+'因上限未传入）':'')+'（未配置API，未真正发送参考图）'}
       else if(refs.length){note='参考资产尚未生成形象，已按文字生成'+(configured?'':'（演示模式）')}
+      if(!configured&&projectStyleText(p))note=note?note+demoStyleSuffix(p):'已选风格「'+projectStyleText(p)+'」（演示模式未真正发送）';
       r=await genMedia(cap,sendPrompt,opts);
       if(r.real&&use.length&&r.refDropped)note='参考图未被接口接受，已按文字生成';
       // V18: append-only — the new result becomes the current entry; every
@@ -3152,7 +3185,7 @@ async function genSegmentCore(p,ep,sh,sg,kind,ctrl){
       if(sg.video!=='已生成')sg.status='未生成';
     }else{
       const opts={onPoll:()=>ctrl&&ctrl.boost(5)};
-      let sendPrompt=stripAtRefs(prompt),usedRefs=[];
+      let sendPrompt=stripAtRefs(styledPrompt),usedRefs=[];
       const agnesVideo=String(getCfg().video.videoSubmitPath||'/videos')==='/videos';
       if(configured&&agnesVideo&&isHttpUrl(sg.src)){opts.firstFrame=sg.src;note='首帧：本片段关键帧'}
       else if(configured&&agnesVideo){
@@ -3160,7 +3193,7 @@ async function genSegmentCore(p,ep,sh,sg,kind,ctrl){
         // refers to the pictures as <Picture N> (Agnes reference mode).
         const httpOrdered=orderRefsByKind(withImg.filter(x=>isHttpUrl(x.src)));
         const httpRefs=httpOrdered.slice(0,5),httpDropped=httpOrdered.slice(5);
-        if(httpRefs.length){opts.images=httpRefs.map(x=>x.src);usedRefs=httpRefs;sendPrompt=anchorVideoPrompt(prompt,httpRefs);note=cappedRefNote(httpRefs,httpDropped)}
+        if(httpRefs.length){opts.images=httpRefs.map(x=>x.src);usedRefs=httpRefs;sendPrompt=anchorVideoPrompt(styledPrompt,httpRefs);note=cappedRefNote(httpRefs,httpDropped)}
         else if(withImg.length)note='本地图片无法作视频参考，已按文字生成';
         else if(refs.length)note='参考资产尚未生成形象，已按文字生成';
       }
@@ -3169,6 +3202,7 @@ async function genSegmentCore(p,ep,sh,sg,kind,ctrl){
         if(withImg.length)note='演示：参考 '+withImg.map(x=>x.name).join('、')+'（未配置API，未真正发送参考图）';
         else if(refs.length)note='参考资产尚未生成形象，已按文字生成（演示模式）';
       }
+      if(!configured&&projectStyleText(p))note=note?note+demoStyleSuffix(p):'已选风格「'+projectStyleText(p)+'」（演示模式未真正发送）';
       r=await genMedia(cap,sendPrompt,opts);
       const vEntry={url:r.url||'',grad:1+Math.floor(Math.random()*8),note,time:new Date().toLocaleTimeString(),refs:usedRefs.map(x=>({name:x.name,src:x.src}))};
       sg.videoHist=sg.videoHist||[];sg.videoHist.push(vEntry);sg.videoSel=sg.videoHist.length-1;

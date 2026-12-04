@@ -884,3 +884,40 @@ Impeccable 式 audit→polish：**只动视觉层**。布局结构、路由、�
 | standalone.html | 347,460 B | **348,612 B**（函数式 replacer 重建；内联 JS/CSS 与源文件逐字节一致、残差与 index.html 一致、`new Function` 语法通过） |
 | 复拍 | — | home + 资产详情复拍存 `redesign-v21/after-v211/`：新 Logo 单色相标记、faint 提亮、资产瓷砖字色走令牌，渲染确认无破版 |
 | 发布 | 未发布 | **仍未发布**：随 V21 一并等待发布副本 git 确认，本轮未做任何 git 操作 |
+
+## V22 — 风格库缩略图 + 风格驱动生成接线（2026-12-04，用户截图反馈立项）
+
+### 用户问题与审计结论（改前）
+用户问两件事：①风格库 2D/3D/真人 卡片只有渐变色块，能否给每个风格做一张代表图方便辨识；②点选某个风格（或填自定义风格）后，生图/生视频是不是真的按这个风格跑。
+审计（逐行追 `p.style` 的流向）结论：**选风格存到了项目上，但生成时基本没用上**——
+- 存储：创建页点选 → `state.playletStyle` → `buildPlayletProject({style})` → `p.style`（另有 `p.assetStyle` 覆盖位，样本项目用它）；自定义风格文本存在 LS `pavo_playlet_styles`，点选后同样进 `p.style`。
+- 唯一沾边的是资产**描述**：抽取资产时 `derivePlayletAssets(..., assetStyleOf(p))` 把「画面风格为X」写进了自动拼装的描述里，所以资产图间接受益——但仅限未被编辑过的拼装描述；逐字样本提示词自带风格句、用户改过的描述则与所选风格无关。
+- **关键帧和视频生成完全没带风格**：`genSegmentCore` 的发送稿 = 分镜/片段提示词 + 参考图锚定，从头到尾没有 `p.style`。
+- 资产详情页的「风格」下拉是**装饰**：只有一个固定选项（`assetStyleOf(p)`），不可改，`genPlayletAssetImage` 也不读它，发送的就是描述原文。
+- 三视图发送稿只基于描述，同样不另加风格。
+- /chat 与风格库无关（风格在那边是 Skill 模板），不在本次范围。
+
+### Part B — 接线（发送稿加风格指令，存储永不改）
+- 新增 `projectStyleText(p)`（= `assetStyle || style`，无默认兜底——没选风格就不加）、`styleDirective(p)`、`withStyle(prompt,p)`、`demoStyleSuffix(p)`：
+  - 内置/命名风格 → 追加 `，整体视觉风格：{风格名}`；
+  - 已保存的自定义风格（命中 `customStyles()`）→ 用户原文逐字追加 `，{原文}`；
+  - 发送稿已包含风格名时不重复追加（逐字样本、拼装描述天然豁免，A35b/A36b 精确匹配断言保持通过）。
+- 接入点：`regenAssetCore`（资产卡再生成 + 资产批量，同一核心）、`genPlayletAssetImage`（资产详情智能生成）、`genPlayletThreeView` 的正面照链 + `threeViewPrompt(a,look,p)`（三视图）、`genSegmentCore` 的 `styledPrompt`（关键帧 stripAtRefs/anchorImagePrompt 与视频 anchorVideoPrompt 都改吃 styledPrompt；分集批量共用同一核心）。演示模式下 kfNote/videoNote/demoNote/tvNote 都会点名所选风格并注明「演示模式未真正发送」。
+
+### Part C — 风格缩略图（61 张）
+- STYLE_LIB 全量 61 个风格（2D 24 / 3D 11 / 真人 26），每个生成一张代表图：**同一主体**（年轻中国女性、齐肩黑发、三分之二侧面、中性纯色背景）按各自风格渲染，方便横向辨识。统一 ffmpeg 缩裁 480×360、q5 JPEG，单张 9–66KB、合计约 1.3MB，存 `assets/styles/{2d|3d|real}-{NN}.jpg`（编号 = 该风格在 STYLE_LIB 对应分类中的序号，`styleThumb(name)` 按名解析）。
+- 生成过程：首轮 5 路并行触发图片服务 429 限流（48/61 成功），余下 13 张改为单路顺序补齐，最终 **61/61 全部成功**。
+- 渲染：`styleCardHtml` 内嵌 `<img src=assets/styles/… onerror 自隐藏>`，渐变保留为底（图挂了自动回到色块）；自定义风格无图、保持纯渐变。`.pl-style .cover img` 填充规则入 style.css。图片走相对路径不进 standalone 内联（standalone 仍是纯文本单文件，图片在 Pages 上与之同目录）。
+
+### 验证
+| 检查 | 结果 |
+|---|---|
+| qa-check.js 静态 | **1038 / 0**（基线 1028；+S23×10，S17d/S21c 两条断言随发送稿形状更新） |
+| qa-runtime.js 运行时 | **472 / 0**（基线 466；+R46×6，R41d 期望值随演示备注新文案更新） |
+| qa-api.js 真实 API（mock） | **61 / 0**（基线 56；+A52–A56：关键帧/视频请求体实带 `，整体视觉风格：宫崎骏画风`、自定义风格原文逐字上送、已含风格名不重复、三视图带指令、存储提示词逐字未动） |
+| standalone.html | **351,017 B**（函数式 replacer 重建；内联 JS/CSS 逐字节一致、残差一致、`new Function` 语法通过） |
+| 真浏览器截图 | 无头 Chromium 1440px 实拍 `redesign-v22/style-modal-2d.png` / `style-modal-real.png`：弹窗落在正确页签、每张卡都是真图、同主体不同风格可辨、长名两行不破版、网格无溢出 |
+| 已知小瑕 | 像素风（2d-11）原图确为像素画，但卡片尺寸下像素颗粒偏细、第一眼不够「像素」；个别同类风格（现代都市/韩漫等）差异以渲染技法与调色为主，属预期内的近似 |
+
+### V22 总账
+- 改动文件：app.js（接线 + styleThumb/styleCardHtml）、style.css（缩略图填充规则）、qa-check.js / qa-runtime.js / qa-api.js（覆盖）、QA.md、standalone.html（重建）、新增 `assets/styles/*.jpg` ×61（原始大图留 `assets/styles-raw/`，不发布）。

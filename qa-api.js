@@ -362,6 +362,35 @@ async function waitFor(fn, timeoutMs = 8000) {
     const sentVideo49 = s17.lastAgnesBody || {};
     const lastVid49 = sg49.videoHist[sg49.videoHist.length - 1] || {};
     ok(sentVideo49.mode === 'reference' && JSON.stringify(sentVideo49.images) === JSON.stringify(['https://cdn.example.test/zf.png', 'https://cdn.example.test/lz.png']) && String(sentVideo49.prompt).includes('<Picture 1>是角色「张飞」（基础形象）') && String(sentVideo49.prompt).includes('<Picture 2>是场景「隆中」（基础形象）') && String(sentVideo49.prompt).includes('<Picture 1> 在 <Picture 2> 前下马') && !String(sentVideo49.prompt).includes('@') && JSON.stringify((lastVid49.refs || []).map(r => r.name)) === JSON.stringify(['张飞', '隆中']), 'A51 video reference send-draft maps @refs to <Picture N> with the mapping paragraph, and the entry keeps its references', String(sentVideo49.prompt).slice(0, 100));
+
+    // V22: the project's 风格库 selection now rides on every SENT prompt
+    // (before V22 it only leaked in via auto-composed asset descriptions
+    // and never reached keyframe/video requests at all).
+    const segP22 = (over = {}) => Object.assign({ name: '片段1', duration: 5, prompt: '少女走进小镇', status: '未生成', kf: '未生成', video: '未生成', src: '', videoUrl: '', log: [], kfHist: [], videoHist: [] }, over);
+    const proj22 = { id: 987201, title: 'V22风格测试', style: '宫崎骏画风', assets: { characters: [], scenes: [], props: [] }, episodes: [] };
+    const sh22 = { name: '开场', prompt: '少女走进小镇', refs: [], segments: [] };
+    const ep22 = { n: 1, title: '测试集', shots: [sh22] };
+    const sg22a = segP22(); sh22.segments.push(sg22a);
+    await G('genSegmentCore')(proj22, ep22, sh22, sg22a, 'image', null);
+    s17 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(String(s17.lastImageBody.prompt).includes('，整体视觉风格：宫崎骏画风') && sg22a.prompt === '少女走进小镇', 'A52 keyframe request carries the built-in style directive; the STORED segment prompt is unchanged', String(s17.lastImageBody.prompt));
+    const sg22b = segP22(); sh22.segments.push(sg22b);
+    await G('genSegmentCore')(proj22, ep22, sh22, sg22b, 'video', null);
+    s17 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(String((s17.lastAgnesBody || {}).prompt).includes('，整体视觉风格：宫崎骏画风'), 'A53 video request carries the built-in style directive', String((s17.lastAgnesBody || {}).prompt));
+    // A saved 自定义风格 rides verbatim — the user's own text IS the directive.
+    localStorage.setItem('pavo_playlet_styles', JSON.stringify(['低饱和胶片感的县城故事风格']));
+    const proj22c = { id: 987202, title: 'V22自定义风格', style: '低饱和胶片感的县城故事风格', assets: { characters: [{ id: 'v22c1', name: '小满', looks: [{ name: '基础形象', desc: '一位县城少女', src: '', grad: 1 }] }], scenes: [], props: [] }, episodes: [] };
+    await G('regenAssetCore')(proj22c, '角色', proj22c.assets.characters[0], null);
+    s17 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(String(s17.lastImageBody.prompt).includes('，低饱和胶片感的县城故事风格') && !String(s17.lastImageBody.prompt).includes('整体视觉风格：低饱和'), 'A54 custom style text rides the asset request verbatim (no 整体视觉风格 prefix)', String(s17.lastImageBody.prompt));
+    // A description that already names the style gets no duplicate directive.
+    const proj22d = { id: 987203, title: 'V22去重', assetStyle: '90年代写实电影风格', style: '', assets: { characters: [{ id: 'v22d1', name: '林小夏', looks: [{ name: '基础形象', desc: '一位少女。画面风格为90年代写实电影风格。', src: '', grad: 1 }] }], scenes: [], props: [] }, episodes: [] };
+    await G('regenAssetCore')(proj22d, '角色', proj22d.assets.characters[0], null);
+    s17 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(!String(s17.lastImageBody.prompt).includes('整体视觉风格'), 'A55 a description already naming the style is sent without a duplicate directive', String(s17.lastImageBody.prompt));
+    ok(G('threeViewPrompt')({ name: '小满' }, { name: '基础形象', desc: '一位少女' }, proj22).includes('，整体视觉风格：宫崎骏画风'), 'A56 three-view sheet prompt carries the style directive');
+    localStorage.removeItem('pavo_playlet_styles');
   } catch (e) {
     fail++; fails.push('HARNESS ' + e.message); console.error('HARNESS ERROR', e);
   } finally {

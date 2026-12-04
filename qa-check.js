@@ -304,7 +304,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes('背景为纯白色背景，无阴影，单人正面全身站立，全身完整入镜，比例9:16'), 'S17a composer template is portrait-form (plain single front portrait)');
   ok(!js.includes("以三视图与角色设定图的形式呈现'+name") && !js.includes("呈现'+name+'的形象"), 'S17b old three-view composer template removed (concatenated composer form; verbatim full-string originals stay)');
   ok(js.includes('function portraitPrompt') && js.includes('，单人正面全身站立，纯白色背景，全身完整入镜不裁切') && js.includes("t.includes('三视图')"), 'S17c portrait framing guard present (suffix on sent prompt only; verbatim sent as-is)');
-  ok(js.includes('portraitPrompt(promptText)') && js.includes('portraitPrompt(rawPrompt)') && js.includes('portraitPrompt((descEl'), 'S17d guard wired into detail 智能生成 / card 再次生成 / three-view portrait chain');
+  ok(js.includes('portraitPrompt(styledText)') && js.includes('portraitPrompt(styledPrompt)') && js.includes('portraitPrompt(withStyle('), 'S17d guard wired into detail 智能生成 / card 再次生成 / three-view portrait chain (V22: via the styled prompt)');
   ok(js.includes('const PLAYLET_SEED_VERSION=4') && js.includes('const TPL_SEED_VERSION=3'), 'S17e seed versions bumped (samples v4, template v3)');
   ok(js.includes('禁止三视图/多视角表述'), 'S17f LLM extraction prompt instructs portrait-form character descriptions');
 }
@@ -345,7 +345,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
 {
   ok(js.includes('function anchorImagePrompt') && js.includes('function anchorVideoPrompt') && js.includes('【参考图说明】') && js.includes('不得更换人物形象'), 'S21a sent prompts open with a 【参考图说明】 mapping paragraph + consistency instruction');
   ok(js.includes('function orderRefsByKind') && js.includes("'角色':0") && js.includes("'场景':1") && js.includes("'道具':2"), 'S21b references are ordered 角色 → 场景 → 道具 before sending');
-  ok(js.includes('function stripAtRefs') && js.includes('sendPrompt=anchorImagePrompt(prompt,use)') && js.includes('sendPrompt=anchorVideoPrompt(prompt,httpRefs)'), 'S21c @chips are stripped to plain names (images) / mapped to <Picture N> (video reference mode) in the SENT draft only');
+  ok(js.includes('function stripAtRefs') && js.includes('sendPrompt=anchorImagePrompt(styledPrompt,use)') && js.includes('sendPrompt=anchorVideoPrompt(styledPrompt,httpRefs)'), 'S21c @chips are stripped to plain names (images) / mapped to <Picture N> (video reference mode) in the SENT draft only (V22: draft is the styled prompt)');
   ok(js.includes('function cappedRefNote') && js.includes('因上限未传入'), 'S21d assets squeezed out by the 5-image cap are named in the note');
   ok(js.includes('refs:(configured&&use.length&&!r.refDropped)') && js.includes('function segRefsRowHtml') && js.includes('本次参考图'), 'S21e history entries keep the references actually sent and the zone renders their thumbnails');
   ok(js.includes('function isLegacyEntry') && js.includes('早期生成 · 未用参考图'), 'S21f pre-V17 entries (no note on file) are tagged 早期生成 · 未用参考图');
@@ -359,6 +359,18 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes('function expandIdioms') && js.includes("['豹头环眼','头颅宽大、双目圆睁、满脸络腮胡须']") && js.includes("['丹凤眼','细长上挑的眼睛']") && js.includes("['卧蚕眉','粗浓平直的眉毛']") && js.includes("['虎背熊腰','肩背宽厚、腰身粗壮']"), 'S22d idiom-expansion map covers the literal-trap idioms');
   ok(js.includes('stripTrail(expandIdioms(desc))'), 'S22e the map is applied inside composeCharPrompt (composed text only)');
   ok(!js.includes('性情急躁，豹头环眼') && js.includes('满脸浓密络腮胡须') && js.includes('const TPL_SEED_VERSION=3'), 'S22f template 张飞 seed rewritten in concrete features; template seed v3 refreshes browsers');
+}
+
+// S23: V22 — style-library thumbnails + style-driven generation wiring
+{
+  for (const s of ['function projectStyleText','function styleDirective','function withStyle','function demoStyleSuffix','function styleThumb'])
+    ok(js.includes(s), 'S23a V22 function defined: ' + s);
+  ok(js.includes('整体视觉风格：') && js.includes('customStyles().includes(s)'), 'S23b named styles append ，整体视觉风格：{name}; saved custom styles append their text verbatim');
+  ok(js.includes('const styledPrompt=withStyle(prompt,p)') && js.includes('anchorImagePrompt(styledPrompt,use)') && js.includes('anchorVideoPrompt(styledPrompt,httpRefs)'), 'S23c keyframe + video send-drafts are built from the styled prompt');
+  ok(js.includes('portraitPrompt(styledPrompt)') && js.includes('portraitPrompt(withStyle(') && js.includes('threeViewPrompt(a,look,p)'), 'S23d asset regen, asset-detail generation and three-view all pass through withStyle');
+  ok(js.includes('assets/styles/') && js.includes('onerror="this.style.display=\'none\'"'), 'S23e style cards render a thumbnail image with the gradient as fallback');
+  const cssSrc23 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  ok(cssSrc23.includes('.pl-style .cover img'), 'S23f style thumbnail img fills its cover tile');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

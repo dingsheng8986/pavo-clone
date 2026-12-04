@@ -249,6 +249,7 @@ span:has(> .inmenu){position:relative}
 .pl-seg{display:flex;gap:10px;align-items:center;border-top:1px solid var(--border);padding:8px 0;flex-wrap:wrap}
 .pl-seg .seg-thumb{width:64px;height:40px;border-radius:8px;flex:0 0 64px}
 .pl-style{cursor:pointer;text-align:center}
+.pl-style .cover img{width:100%;height:100%;object-fit:cover;display:block}
 .pl-style:hover .cover{outline:2px solid var(--accent)}
 .pl-stylegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px;max-height:46vh;overflow:auto}
 .ep-layout{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:start;margin-top:12px}

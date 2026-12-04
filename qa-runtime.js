@@ -1207,7 +1207,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(sg41.kf === '已生成' && sg41.kfNote.startsWith('演示：参考 张飞、隆中') && (sg41.kfHist[sg41.kfHist.length - 1] || {}).note === sg41.kfNote, 'R41c demo keyframe records the would-be references （张飞+隆中， imageless 关羽 excluded), honestly labeled as demo', sg41.kfNote);
   await G('genSegmentUI')(1, 0, 'image');
   sg41 = G('currentPlaylet')().episodes[0].shots[1].segments[0];
-  ok(sg41.kfNote === '参考资产尚未生成形象，已按文字生成（演示模式）', 'R41d referenced asset without an image gets the honest text-only label', sg41.kfNote);
+  ok(sg41.kfNote === '参考资产尚未生成形象，已按文字生成（演示模式）；已选风格「三国真人古风」（演示模式未真正发送）', 'R41d referenced asset without an image gets the honest text-only label (V22: demo note also names the selected style)', sg41.kfNote);
   await G('genSegmentUI')(0, 0, 'video');
   sg41 = G('currentPlaylet')().episodes[0].shots[0].segments[0];
   ok(sg41.video === '已生成' && sg41.videoNote.startsWith('演示：参考 张飞、隆中') && (sg41.videoHist[sg41.videoHist.length - 1] || {}).note === sg41.videoNote, 'R41e demo video records its would-be references the same way', sg41.videoNote);
@@ -1336,6 +1336,24 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const sp45 = G('samplePlaylets')().find(p => p.id === -1);
   ok(sp45.assets.characters[0].looks[0].desc.startsWith('以三视图与角色设定图的形式呈现林小夏的形象') && sp45.assets.characters[1].looks.every(l => l.desc.includes('面部特写、正面、侧面、背面四个视角')), 'R45d verbatim original prompts remain byte-identical — the idiom map never rewrites them');
   ok(G('expandIdioms')('鹤发童颜') === '鹤发童颜' && G('expandIdioms')('面容和善') === '面容和善', 'R45e non-trap wording （鹤发童颜 etc.) passes through the map untouched');
+
+  // ---------- R46: V22 style wiring (demo mode) + style thumbnails ----------
+  ok(G('styleDirective')({ style: '宫崎骏画风' }) === '，整体视觉风格：宫崎骏画风', 'R46a built-in style directive names the style');
+  localStorage.setItem('pavo_playlet_styles', JSON.stringify(['低饱和胶片感的县城故事风格']));
+  ok(G('styleDirective')({ style: '低饱和胶片感的县城故事风格' }) === '，低饱和胶片感的县城故事风格', 'R46b saved custom style directive is the user text verbatim');
+  ok(G('withStyle')('一个少女', { style: '宫崎骏画风' }) === '一个少女，整体视觉风格：宫崎骏画风' && G('withStyle')('画面风格为宫崎骏画风的少女', { style: '宫崎骏画风' }) === '画面风格为宫崎骏画风的少女' && G('withStyle')('无风格项目', {}) === '无风格项目', 'R46c withStyle appends the directive once and never duplicates a style already named in the prompt');
+  ok(G('styleThumb')('宫崎骏画风') === 'assets/styles/2d-14.jpg' && G('styleThumb')('3D迪士尼动画风格') === 'assets/styles/3d-07.jpg' && G('styleThumb')('真人古风写实风格') === 'assets/styles/real-26.jpg' && G('styleThumb')('不存在的风格') === '', 'R46d style thumbnails resolve to stable per-style files');
+  ok(G('styleCardHtml')('宫崎骏画风', 0).includes('<img src="assets/styles/2d-14.jpg"') && !G('styleCardHtml')('低饱和胶片感的县城故事风格', 0).includes('<img'), 'R46e style cards show the thumbnail for built-in styles and keep the plain gradient for custom styles');
+  localStorage.setItem('pavo_playlets', JSON.stringify([{ id: 777301, title: '风格测试', style: '宫崎骏画风', ratio: '9:16', step: 3, unlocked: 3,
+    assets: { characters: [], scenes: [], props: [] },
+    episodes: [{ n: 1, title: '第一集', shots: [{ name: '开场', prompt: '少女走进小镇', refs: [], segments: [seg41('少女走进小镇')] }] }] }]));
+  G('openPlayletProject')(777301); G('route')();
+  G('goPlayletEpisode')(1); G('route')();
+  await G('genSegmentUI')(0, 0, 'image');
+  const sg46 = G('currentPlaylet')().episodes[0].shots[0].segments[0];
+  ok(sg46.kf === '已生成' && sg46.kfNote === '已选风格「宫崎骏画风」（演示模式未真正发送）' && sg46.prompt === '少女走进小镇', 'R46f demo keyframe note names the selected style as not-sent; the stored segment prompt is untouched', sg46.kfNote);
+  localStorage.removeItem('pavo_playlets');
+  localStorage.removeItem('pavo_playlet_styles');
 
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));
