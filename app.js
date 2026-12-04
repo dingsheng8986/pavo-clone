@@ -314,11 +314,13 @@ function closeActivity(){$('#activity-popup').classList.remove('open');LS.set('p
 // ---------- Home promo bar / banner rotation (V11) ----------
 const PROMOS=['Seedance2.5 flash 模型正式上线 ✨','全能图片 G2.6 重磅上线🔥'];
 let promoIdx=0,promoTimer=null;
-function startPromoLoop(){const el=$('#promo-text');if(!el)return;promoTimer=setInterval(()=>{promoIdx=(promoIdx+1)%PROMOS.length;const t=$('#promo-text');if(t)t.textContent=PROMOS[promoIdx]},4000)}
+function promoTick(){promoIdx=(promoIdx+1)%PROMOS.length;const t=$('#promo-text');if(t)t.textContent=PROMOS[promoIdx]}
+function startPromoLoop(){const el=$('#promo-text');if(!el)return;const bar=$('#promo-bar');const start=()=>{if(!promoTimer)promoTimer=setInterval(promoTick,4000)};const stop=()=>{if(promoTimer){clearInterval(promoTimer);promoTimer=null}};if(bar){bar.addEventListener('mouseenter',stop);bar.addEventListener('mouseleave',start);bar.addEventListener('focusin',stop);bar.addEventListener('focusout',start)}start()}
 function closePromo(){if(promoTimer)clearInterval(promoTimer);const b=$('#promo-bar');if(b)b.remove()}
 const BANNER3_ROTATE=['品牌视觉识别设计','高转化时尚模特图','AI 漫剧高级运镜'];
 let banner3Idx=0,banner3Timer=null;
-function startBannerLoop(){banner3Timer=setInterval(()=>{banner3Idx=(banner3Idx+1)%BANNER3_ROTATE.length;const t=$('#banner-3-title');if(t)t.textContent=BANNER3_ROTATE[banner3Idx]},5000)}
+function banner3Tick(){banner3Idx=(banner3Idx+1)%BANNER3_ROTATE.length;const t=$('#banner-3-title');if(t)t.textContent=BANNER3_ROTATE[banner3Idx]}
+function startBannerLoop(){const t=$('#banner-3-title');const host=(t&&typeof t.closest==='function')?t.closest('.banner'):null;const start=()=>{if(!banner3Timer)banner3Timer=setInterval(banner3Tick,5000)};const stop=()=>{if(banner3Timer){clearInterval(banner3Timer);banner3Timer=null}};if(host){host.addEventListener('mouseenter',stop);host.addEventListener('mouseleave',start);host.addEventListener('focusin',stop);host.addEventListener('focusout',start)}start()}
 function shareText(t){if(navigator.clipboard)navigator.clipboard.writeText(t+' — 来自 Pavo Clone（本地）');alert('已复制分享文本')}
 
 // ---------- User / credits / top bar (logged-in) ----------

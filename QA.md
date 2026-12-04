@@ -846,3 +846,41 @@ Impeccable 式 audit→polish：**只动视觉层**。布局结构、路由、�
 | qa-api.js 真实 API | 56 / 0 | **56 / 0**（无回归） |
 | standalone.html | 334,844 B | **347,460 B**（函数式 replacer 重建；内联 JS/CSS 与源文件逐字节一致、`new Function` 语法通过） |
 | 发布 | V20 已发布 | **未发布**：发布副本 git 操作待用户确认（见主会话状态），V21 停在 ready to publish |
+
+## V21.1 — Hallmark 清单复审（2026-12-04，V21 之上的 polish 复核）
+
+### 方法
+把用户分享帖的三个源头落成常驻技能 `~/workspace/custom-skills/hallmark_design/`（Hallmark gates + Taste forbidden patterns 的产品 UI 适配版，UI/UX Pro Max 仅作参考库），再用该清单逐条复审 V21：全量读 style.css + 12 张 after 截图逐张看（home / chat / skills / canvas / playlet-list / asset-detail / episode-detail / visuals / 3dbox / api / pricing-modal / credits-modal）。本轮仍是 polish 深度：只动视觉层与交互状态，布局/路由/文案/功能不变。
+
+### 复审结果（清单 24 条分组核对）
+- 通过（实证）：无 `transition: all`、无渐变文字、不动画布局属性；表面阶梯 + 染色软阴影 + 内高光齐备；强调色纪律（实心主按钮、软底选中态）截图实证；`:focus-visible` 即时环、输入聚焦环不靠边框、禁用三通道；reduced-motion 兜底；`::selection` + scrollbar 配色；标题单字重单色；hover 只在容器上（无图片缩放）；数字 tabular-nums（kv/进度/步骤元信息）。
+- 修复 8 项（均为 Floor 级或明确 tell）：
+  1. **横向滚动兜底缺失**（gate 34）：`html,body` 补 `overflow-x: clip`。
+  2. **品牌渐变带紫**（gate 2a）：`--accent-grad` 由 #7E8FFF→#6A5CFF（靛蓝→紫罗兰）改单色相靛蓝阶 #8291FF→#6D7CFF，仅余 Logo 标记用途。
+  3. **比赛横幅紫→品红→橙渐变**（gate 2a）：`.contest-banner` 改深靛蓝单色相 + 暖色径向漏光（与 .g1 封面同处理）。
+  4. **字距超标**（gate 67）：侧栏 `.api-btn` letter-spacing .05em → .02em（≤15px 文本上限 .03em）。
+  5. **纯白字面量出令牌块**（gate 7a/48）：6 处 `#fff`（.doc 按钮、feed-contest 封面字、.plad-cap、.plad-imgbtns、.plad-sheet 垫纸、.seg-vthumb、.seg-del）改走 `var(--text)` / 新增令牌 `--paper:#EFF2F9`（染色纸面，非纯白）。
+  6. **第二强调色漏网**（单强调纪律）：灯箱「打开原图」链接仍用遗留青 `--accent2`，改 `var(--accent-soft-text)`。
+  7. **faint 对比不足**（gate 40）：`--faint` #626D85 在 --bg 上约 3.9:1，提亮为 #717D99（约 4.9:1），占位符/弱文本达标。
+  8. **自动轮换无暂停**（gate 18）：首页 promo 条（4s）与第三横幅（5s）轮换补 hover/focus 暂停（app.js `startPromoLoop`/`startBannerLoop` 重构为 tick + 暂停/恢复监听，函数名与计时器变量不变；closest 加防御以兼容 qa-runtime 的 mock DOM）。
+  9. 附带 Finish 项 F16：输入框补 `caret-color: var(--accent)`。
+- 记录在案、polish 深度内不改（附理由）：
+  - **侧栏 emoji 图标**（gate 30a）：🏠🎬📽🗂🎞🧊💬⚙️👤 为镜像原站的图标轨，换 SVG 图标系统属标记层重构，超出 polish 深度 — 列为后续独立事项建议。
+  - **中点分隔的元信息串**（gate 63）：如 3D 卡「日期 · 比例 · 时长」由 app.js 数据/模板渲染且与原站格式一致，改分隔符属文案层，冻结。
+  - **「更多 →」箭头**（gate 63）：index.html 1 处，焊在标签文本里且镜像原站，文案冻结。
+  - **卡中卡读法**（gate 4）：`.pl-segblock`（分镜卡内片段块）与弹窗内计划卡读作表单分组/对话框分节，视觉上只有一层容器，answered。
+  - **双实心主按钮并排**（F4）：资产详情「智能生成/保存」、画布「开始创作/创建新的视频项目」镜像原站动作对，answered。
+  - **Inter 作显示+正文字体**（gate 1, Reflex）：创作工作台的产品字体决定（design read 已声明，Linear/Raycast 流派），层级靠字重拉开，waived on record。
+  - **间距令牌覆盖率**（gate 24）：标尺已声明，存量规则多为同标尺的裸 px 值，全量换令牌是零视觉收益的高回归风险 churn，answered。
+  - **封面多色相渐变**（.g1–.g8 / qcard）：媒体平台的内容美术本身（已叠落光+颗粒+暗角），非 UI 铬件；本轮只收 UI 铬件的两处渐变（Logo、比赛横幅），answered。
+  - **`.view{display:none}`**（gate 62）：SPA 路由的 app-scope 形态，注记豁免。
+
+### V21.1 总账
+| 检查 | V21 | V21.1 |
+|---|---|---|
+| qa-check.js 静态 | 1028 / 0 | **1028 / 0**（无回归） |
+| qa-runtime.js 运行时 | 466 / 0 | **466 / 0**（无回归；轮换暂停逻辑经 mock DOM 防御后通过） |
+| qa-api.js 真实 API | 56 / 0 | **56 / 0**（无回归） |
+| standalone.html | 347,460 B | **348,612 B**（函数式 replacer 重建；内联 JS/CSS 与源文件逐字节一致、残差与 index.html 一致、`new Function` 语法通过） |
+| 复拍 | — | home + 资产详情复拍存 `redesign-v21/after-v211/`：新 Logo 单色相标记、faint 提亮、资产瓷砖字色走令牌，渲染确认无破版 |
+| 发布 | 未发布 | **仍未发布**：随 V21 一并等待发布副本 git 确认，本轮未做任何 git 操作 |
