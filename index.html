@@ -35,7 +35,7 @@
     <textarea id="prompt" placeholder="你只管发出指令或上传参考，Pavo来搞定一切"></textarea>
     <div id="ref-preview"></div>
     <div class="row between">
-      <label style="margin:0"><input type="file" id="ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#1E2637;color:#EDF0F7;border:1px solid #28324A">+ 上传参考</span></label>
+      <label style="margin:0"><input type="file" id="ref-file" accept="image/*" style="display:none"><span class="chip" style="background:var(--surface2);color:var(--text);border:1px solid var(--border)">+ 上传参考</span></label>
       <button id="send-btn" class="primary" disabled onclick="generate()">发送</button>
     </div>
     <div id="free-params" class="row" style="margin-top:10px">
@@ -100,7 +100,7 @@
     <textarea id="skills-prompt" placeholder="输入你的创作想法……" oninput="updateSkillsSend()"></textarea>
     <div class="row between">
       <span class="row" style="gap:6px">
-      <label style="margin:0"><input type="file" id="skills-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#1E2637;color:#EDF0F7;border:1px solid #28324A">+ 上传参考</span></label>
+      <label style="margin:0"><input type="file" id="skills-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:var(--surface2);color:var(--text);border:1px solid var(--border)">+ 上传参考</span></label>
       <button onclick="openSkillBarPicker('agent')">Agent ▾ <span id="skills-agent-name">DeepSeek V4.1 Flash</span></button>
       <button onclick="openSkillBarPicker('model')">模型 ▾ <span id="skills-model-name">DeepSeek V4.1 Flash</span></button>
       <button onclick="openSkillBarPicker('skill')">Skill ▾ <span id="skills-skill-name">未选择</span></button>
@@ -123,7 +123,7 @@
     <div id="pl-upload-pane">
       <div id="pl-dropzone" class="pl-drop" ondragover="event.preventDefault();this.classList.add('over')" ondragleave="this.classList.remove('over')" ondrop="playletDrop(event)">
         <div class="row" style="justify-content:center">
-          <label style="margin:0"><input type="file" id="pl-file" accept=".txt,.docx" style="display:none" onchange="playletFileChosen(event)"><span class="chip" style="background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D;padding:10px 18px;font-size:14px;cursor:pointer">⬆ 上传我的剧本</span></label>
+          <label style="margin:0"><input type="file" id="pl-file" accept=".txt,.docx" style="display:none" onchange="playletFileChosen(event)"><span class="chip" style="background:var(--accent);color:#fff;padding:10px 18px;font-size:14px;cursor:pointer">⬆ 上传我的剧本</span></label>
           <button onclick="openPasteModal()">粘贴剧本</button>
         </div>
         <p class="muted" style="text-align:center;margin-top:14px">支持txt/docx格式，剧本字数不超过10万字，可拖拽至此处上传</p>
@@ -186,7 +186,7 @@
       <div class="row"><span class="logo-badge">P</span><b>全部项目</b></div>
       <button class="accent" style="width:100%;margin:10px 0" onclick="newChatWork()">+ 新作品</button>
       <div id="chat-projects"></div>
-      <div style="margin-top:16px;border-top:1px solid #2a2a2a;padding-top:10px">
+      <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:10px">
         <button style="width:100%;text-align:left" onclick="openInfoModal('使用入门')">使用入门</button>
         <button style="width:100%;text-align:left;margin-top:6px" onclick="openInfoModal('创作建议')">创作建议</button>
       </div>
@@ -197,7 +197,7 @@
         <div id="chat-asset-chip"></div>
         <textarea id="chat-prompt" placeholder="输入想法或剧本，上传参考，和Pavo一起创作" oninput="updateChatSend()"></textarea>
         <div class="row" style="margin-top:8px;gap:6px">
-          <label style="margin:0"><input type="file" id="chat-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#1E2637;color:#EDF0F7;border:1px solid #28324A">＋ 上传参考</span></label>
+          <label style="margin:0"><input type="file" id="chat-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:var(--surface2);color:var(--text);border:1px solid var(--border)">＋ 上传参考</span></label>
           <select id="chat-mode-sel" style="width:auto" onchange="setChatMode(this.value)"><option value="story">剧情短片</option><option value="image">图片生成</option><option value="video" selected>视频生成</option></select>
           <span id="chat-model-wrap"><select id="chat-model" style="width:auto" onchange="state.chatModel=this.value"></select></span>
           <span id="chat-model2-wrap" style="display:none"><select id="chat-model2" style="width:auto" onchange="state.chatModel2=this.value"></select></span>
@@ -282,7 +282,7 @@
       <p class="muted">开始你的创作，或使用“@”和“/”快捷引用</p>
       <textarea id="agent-input" placeholder="输入内容..." style="min-height:56px"></textarea>
       <div class="row" style="margin-top:6px">
-        <label style="margin:0"><input type="file" id="agent-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#1E2637;color:#EDF0F7;border:1px solid #28324A">上传参考</span></label>
+        <label style="margin:0"><input type="file" id="agent-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:var(--surface2);color:var(--text);border:1px solid var(--border)">上传参考</span></label>
         <button onclick="cycleAgentModel()">模型</button>
         <button onclick="openAgentSkillPicker()">技能</button>
         <button class="accent" onclick="agentSend()">发送</button>
@@ -324,7 +324,7 @@
   <div class="promptbox" style="max-width:820px;margin:0">
     <textarea id="d3-prompt" placeholder="3D 预演描述" oninput="update3DSend()"></textarea>
     <div class="row" style="margin-top:8px">
-      <label style="margin:0"><input type="file" id="d3-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:#1E2637;color:#EDF0F7;border:1px solid #28324A">上传参考</span></label>
+      <label style="margin:0"><input type="file" id="d3-ref-file" accept="image/*" style="display:none"><span class="chip" style="background:var(--surface2);color:var(--text);border:1px solid var(--border)">上传参考</span></label>
       <label style="margin:0">选择模型 <select id="d3-model" style="width:auto"><option>DeepSeek V4.1 Flash 1017</option><option>Kimi K3.1 Pro（需会员）</option><option>Agnes 3.0 flash（每日限免）</option></select></label>
       <label style="margin:0">比例 <select id="d3-list-ratio" style="width:auto"><option>16:9</option><option>9:16</option><option>3:4</option><option>1:1</option><option>4:3</option><option>21:9</option></select></label>
       <label style="margin:0">时长 <select id="d3-list-duration" style="width:auto"><option>自动</option><option>4s</option><option>8s</option><option>12s</option></select></label>
@@ -345,7 +345,7 @@
       <button onclick="createNew3DProject();hideMenus()">创建新3D项目</button>
       <span class="muted" style="display:block;padding:6px 10px">已同步到云端</span>
       <button onclick="save3DEditor();hideMenus()">保存当前项目</button>
-      <button style="color:#F26D6D" onclick="deleteCurrent3D();hideMenus()">删除当前3D项目</button>
+      <button style="color:var(--danger)" onclick="deleteCurrent3D();hideMenus()">删除当前3D项目</button>
     </span></span>
     <b>3D 视图</b>
     <span class="row"><button onclick="openCredits()">积分超市</button><button class="chip" onclick="openPricing()">✦ <span class="credits-val">100</span> 升级</button><button onclick="onUserBtn()">👤</button></span>

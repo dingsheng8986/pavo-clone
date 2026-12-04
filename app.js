@@ -339,14 +339,14 @@ function renderAvatarMenu(){
   <button onclick="openAccountModal();hideMenus()">账号</button>
   <button onclick="openWatermarkModal();hideMenus()">AI生成水印设置</button>
   <button onclick="openRedeemModal();hideMenus()">权益兑换</button>
-  <button style="color:#F26D6D" onclick="logout();hideMenus()">退出登录</button>`;
+  <button style="color:var(--danger)" onclick="logout();hideMenus()">退出登录</button>`;
 }
 function onUserBtn(){const u=getUser();if(!u){go('login');return}$('#settings-menu').classList.remove('open');renderAvatarMenu();$('#user-menu').classList.toggle('open')}
 function logout(){localStorage.removeItem('pavo_user');renderUser();alert('已退出登录（本地）');go('home')}
 function copyUserId(){if(navigator.clipboard)navigator.clipboard.writeText(getUserId());alert('用户ID已复制')}
 function deleteAccount(){if(!confirm('确定删除账号？将清除本机用户、积分与对话数据（本地演示，不影响任何服务器）。'))return;['pavo_user','pavo_user_id','pavo_credits','pavo_agent_sessions'].forEach(k=>localStorage.removeItem(k));closeModal();renderUser();alert('账号已删除（本地）');go('home')}
 function openAccountModal(){const u=getUser();if(!u)return alert('请先登录');
-  openModal(`<h3>账户信息</h3><p>用户名：${esc(u.nickname)}</p><p>手机号：${esc(maskPhone(u.phone))}</p><p>微信号：<span class="badge">绑定</span></p><p>用户ID：<span class="kv">${esc(getUserId())}</span></p><div class="row"><button onclick="copyUserId()">复制用户ID</button><button style="color:#F26D6D" onclick="deleteAccount()">删除账号</button><button onclick="closeModal()">关闭</button></div>`)}
+  openModal(`<h3>账户信息</h3><p>用户名：${esc(u.nickname)}</p><p>手机号：${esc(maskPhone(u.phone))}</p><p>微信号：<span class="badge">绑定</span></p><p>用户ID：<span class="kv">${esc(getUserId())}</span></p><div class="row"><button onclick="copyUserId()">复制用户ID</button><button style="color:var(--danger)" onclick="deleteAccount()">删除账号</button><button onclick="closeModal()">关闭</button></div>`)}
 function openWatermarkModal(){const w=LS.get('pavo_watermark',{remove:true});
   openModal(`<h3>AI生成水印设置</h3><p class="muted">开启后，生成内容将去除水印（本地设置，保存到本机）。</p><label><input type="checkbox" id="wm-remove" ${w.remove?'checked':''} style="width:auto"> 去除水印</label><div class="row" style="margin-top:12px"><button class="primary" onclick="saveWatermark()">保存设置</button><button onclick="closeModal()">取消</button></div>`)}
 function saveWatermark(){LS.set('pavo_watermark',{remove:!!$('#wm-remove').checked});closeModal();alert('水印设置已保存（本地）')}
@@ -928,7 +928,7 @@ function delAsset(id,silent){
   else{const h=LS.get('pavo_assets_hidden',[]);if(!h.includes(id))h.push(id);LS.set('pavo_assets_hidden',h)}
   if(!silent)renderVisuals();
 }
-function assetMore(id){openModal('<h3>更多操作</h3><p class="muted">该资产的更多操作（本地）。</p><button style="color:#F26D6D" onclick="delAsset(\''+id+'\');closeModal();renderVisuals()">删除</button> <button onclick="closeModal()">取消</button>')}
+function assetMore(id){openModal('<h3>更多操作</h3><p class="muted">该资产的更多操作（本地）。</p><button style="color:var(--danger)" onclick="delAsset(\''+id+'\');closeModal();renderVisuals()">删除</button> <button onclick="closeModal()">取消</button>')}
 function downloadAsset(id){const a=allVisualItems().find(x=>x.id===id);if(!a)return;if(a.src){const l=document.createElement('a');l.href=a.src;l.download=a.name;l.target='_blank';l.click();return}const blob=new Blob(['Pavo Clone 资产占位\n名称：'+a.name],{type:'text/plain'});const l=document.createElement('a');l.href=URL.createObjectURL(blob);l.download=a.name+'.txt';l.click();URL.revokeObjectURL(l.href)}
 function sendAssetToCanvas(id){const a=allVisualItems().find(x=>x.id===id);let p=currentProject()||LS.get('pavo_projects',[])[0];if(!p)p=createProjectObj('未命名项目','画布项目');editingId=p.id;go('editor',p.id);addNode(a&&(a.kind==='video'||a.kind==='short')?'视频':'图片',a?a.name:'资产',undefined,undefined,(a&&a.kind==='image')?a.src:'')}
 function visualUpload(e){const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const assets=LS.get('pavo_assets',[]);assets.unshift({id:'up'+Date.now(),kind:'image',name:f.name,src:r.result,source:'上传'});LS.set('pavo_assets',assets);renderVisuals()};r.readAsDataURL(f)}
@@ -1101,13 +1101,20 @@ function assetMainSrc(a){if(!a)return'';const ls=assetLooks(a);const w=ls.find(l
 function normalizePlayletAssets(p){if(!p||!p.assets)return p;['characters','scenes','props'].forEach(k=>{(p.assets[k]||[]).forEach(a=>assetLooks(a))});return p}
 // ----- 生成提示词 templates (same shapes the original writes into asset 描述） -----
 function stripTrail(s){return String(s||'').trim().replace(/[。；;]+$/,'')}
+// V20: Agnes renders Chinese idioms literally — 豹头环眼 comes back as an
+// actual leopard head. Expand the worst animal/body-part idioms into concrete
+// features before composing. This runs ONLY on composed text (inside
+// composeCharPrompt): verbatim original prompts are stored directly and
+// never pass through here, so they stay byte-identical.
+const IDIOM_EXPANSIONS=[['豹头环眼','头颅宽大、双目圆睁、满脸络腮胡须'],['丹凤眼','细长上挑的眼睛'],['卧蚕眉','粗浓平直的眉毛'],['虎背熊腰','肩背宽厚、腰身粗壮']];
+function expandIdioms(s){let out=String(s||'');IDIOM_EXPANSIONS.forEach(([k,v])=>{out=out.split(k).join(v)});return out}
 function composeCharPrompt(name,desc,style){
   // V15: a character's BASE description is a plain single-portrait description
   // (like the original's own base descs, e.g. 刘备） — appearance/outfit/
   // temperament on a pure white background, 9:16. It must NOT carry three-view
   // wording: the base image generated from it is the single front portrait,
   // and the three-view sheet has its own dedicated prompt (threeViewPrompt).
-  let d=stripTrail(desc)||'形象鲜明，服装贴合剧情设定';
+  let d=stripTrail(expandIdioms(desc))||'形象鲜明，服装贴合剧情设定';
   if(d.startsWith(name))d=d.slice(name.length).replace(/^[，,：:、\s]+/,'');
   return name+'，'+d+'。背景为纯白色背景，无阴影，单人正面全身站立，全身完整入镜，比例9:16。画面风格为'+(style||'现代都市写实风')+'。';
 }
@@ -1514,7 +1521,7 @@ function samplePlaylets(){
 }
 // ----- template project （样板项目《三顾草庐拉PG》): seeded into 我的项目 under its own storage key -----
 const TPL_PLAYLET_ID=1900000000001;
-const TPL_SEED_VERSION=2;
+const TPL_SEED_VERSION=3;
 function tplAsset(kind,name,prompt,lead,extraLooks){
   const looks=[{name:'基础形象',desc:prompt,src:'',grad:1+Math.floor(Math.random()*8)}].concat(extraLooks||[]);
   const a={id:'tpl-'+kind+'-'+name,name,grad:looks[0].grad,src:'',gen:looks.length,looks};
@@ -1529,7 +1536,7 @@ function buildTemplatePlaylet(){
   const chars=[
     tplAsset('characters','刘备','30岁男性，汉室宗亲后裔的长者气质，身高约175cm，体型匀称，眉清目秀，留有胡须，面容和善。穿着深绿色绣有暗纹的传统汉服长袍，质地厚重，衣摆拖地，头戴黑色软帽，脚穿布鞋。神态温和而坚定，眼神中透着仁义与智慧。手持一把羽扇，细节清晰，羽毛纹理可见。背景为纯白色背景(#f)，无阴影，比例9:16',true),
     tplAsset('characters','关羽',composeCharPrompt('关羽','30岁左右男性，义气忠诚，红脸长髯，面容威严，身高约185cm，体格魁梧。穿着绿色战袍配铠甲，头戴绿色纶巾，手持青龙偃月刀。神态凛然，目光如炬，江湖气十足',STY),true),
-    tplAsset('characters','张飞',composeCharPrompt('张飞','30岁左右男性，性情急躁，豹头环眼，燕颔虎须，嗓门洪亮，身高约180cm，体格壮硕。穿着黑色劲装配布甲，手持丈八蛇矛。神态直爽夸张，喜怒形于色，是全剧的笑点担当',STY),true),
+    tplAsset('characters','张飞',composeCharPrompt('张飞','30岁左右男性，性情急躁，头颅宽大，双目圆睁，下颌方正，满脸浓密络腮胡须，嗓门洪亮，身高约180cm，体格魁梧。身着黑色劲装布甲，手持丈八蛇矛。神态直爽夸张，喜怒形于色，是全剧的笑点担当',STY),true),
     tplAsset('characters','南宫英雄',composeCharPrompt('南宫英雄','风度翩翩的"世外高人"，白衣胜雪，面容俊朗，气质儒雅出尘。说话慢条斯理，牵一匹白马出场，对 PG 的规则了如指掌',STY),false),
     tplAsset('characters','仆人',composeCharPrompt('仆人','草庐的看门人，面无表情，衣着朴素，身形瘦削。负责拦客、收礼、传话，说话冷淡简短，自带冷幽默气场',STY),false)
   ];
@@ -1621,8 +1628,8 @@ function renderPlaylet(){
 function playletCardHtml(p){
   const manage=state.playletManage&&state.playletListTab==='mine'&&!p.seedTpl;
   const checked=state.playletChecked.includes(p.id);
-  return `<div class="card"><div class="cover g${p.grad||1} pl-epcard" style="height:130px;position:relative" onclick="playletCardClick(${p.id})">${p.sample?'<span class="badge" style="position:absolute;top:8px;left:8px;background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D">示例</span>':p.seedTpl?'<span class="badge" style="position:absolute;top:8px;left:8px;background:linear-gradient(135deg,#7C8CFF,#4FD1C5);color:#0C0F1D">样板</span>':''}${manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''}</div>
-  <div class="body"><div class="row between"><b>${esc(p.title)}</b>${(p.sample||p.seedTpl)?'':`<span class="row" style="gap:2px"><button title="重命名" onclick="openRenamePlaylet(${p.id})">✎</button><span style="position:relative"><button onclick="event.stopPropagation();this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button onclick="openRenamePlaylet(${p.id})">重命名</button><button style="color:#F26D6D" onclick="deletePlaylet(${p.id})">删除</button></span></span></span>`}</div>
+  return `<div class="card"><div class="cover g${p.grad||1} pl-epcard" style="height:130px;position:relative" onclick="playletCardClick(${p.id})">${p.sample?'<span class="badge" style="position:absolute;top:8px;left:8px;background:var(--accent);color:#fff">示例</span>':p.seedTpl?'<span class="badge" style="position:absolute;top:8px;left:8px;background:var(--accent);color:#fff">样板</span>':''}${manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''}</div>
+  <div class="body"><div class="row between"><b>${esc(p.title)}</b>${(p.sample||p.seedTpl)?'':`<span class="row" style="gap:2px"><button title="重命名" onclick="openRenamePlaylet(${p.id})">✎</button><span style="position:relative"><button onclick="event.stopPropagation();this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button onclick="openRenamePlaylet(${p.id})">重命名</button><button style="color:var(--danger)" onclick="deletePlaylet(${p.id})">删除</button></span></span></span>`}</div>
   <div class="muted">${(p.episodes||[]).length}集 · ${esc(p.created||'')}</div></div></div>`;
 }
 function renderPlayletGrid(){
@@ -1797,7 +1804,7 @@ function playletStep2Html(p){
 normalizePlayletAssets(p);
 const kind=state.playletAssetTab,key=ASSET_KIND_KEY[kind];
 const list=playletAssetsOf(p,kind);
-const cards=list.map((a,ai)=>{const looks=assetLooks(a);const mainSrc=assetMainSrc(a);return `<div class="card">${mainSrc?`<img class="zoomable" src="${mainSrc}" style="width:100%;height:130px;object-fit:cover" onclick="openImagePreview(this.src)">`:`<div class="cover g${a.grad||1}" style="height:130px;cursor:pointer" onclick="goAssetDetail('${key}',${ai})"></div>`}<div class="body">${state.assetBatch?`<label class="pl-batchcheck"><input type="checkbox" ${state.assetBatchSel.includes(key+':'+a.id)?'checked':''} onchange="toggleAssetBatchSel('${key}','${a.id}',this.checked)"> 选择</label>`:''}<div class="row between"><b style="cursor:pointer" onclick="goAssetDetail('${key}',${ai})">${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#F26D6D" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.lead?`<span class="badge" style="background:linear-gradient(135deg,#F5B84C,#F26D6D);color:#0C0F1D">主角</span>`:''}<div class="muted">已添加形象 ${looks.length}/${looks.length} · ${looks.map(l=>esc(l.name)).join(' / ')}</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}${assetBusy.has(a.id)?genProgHtml('asset-'+a.id,'图片生成中'):''}<span class="row" style="margin-top:8px"><button onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button><button onclick="goAssetDetail('${key}',${ai})">详情</button></span></div></div>`}).join('');
+const cards=list.map((a,ai)=>{const looks=assetLooks(a);const mainSrc=assetMainSrc(a);return `<div class="card">${mainSrc?`<img class="zoomable" src="${mainSrc}" style="width:100%;height:130px;object-fit:cover" onclick="openImagePreview(this.src)">`:`<div class="cover g${a.grad||1}" style="height:130px;cursor:pointer" onclick="goAssetDetail('${key}',${ai})"></div>`}<div class="body">${state.assetBatch?`<label class="pl-batchcheck"><input type="checkbox" ${state.assetBatchSel.includes(key+':'+a.id)?'checked':''} onchange="toggleAssetBatchSel('${key}','${a.id}',this.checked)"> 选择</label>`:''}<div class="row between"><b style="cursor:pointer" onclick="goAssetDetail('${key}',${ai})">${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:var(--danger)" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.lead?`<span class="badge" style="background:var(--warn);color:#241A05">主角</span>`:''}<div class="muted">已添加形象 ${looks.length}/${looks.length} · ${looks.map(l=>esc(l.name)).join(' / ')}</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}${assetBusy.has(a.id)?genProgHtml('asset-'+a.id,'图片生成中'):''}<span class="row" style="margin-top:8px"><button onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button><button onclick="goAssetDetail('${key}',${ai})">详情</button></span></div></div>`}).join('');
 const assetBatchBar=state.assetBatch?`<div class="pl-batchbar"><span>已选 ${state.assetBatchSel.length} 个资产</span><button onclick="assetBatchSelectPage()">全选本页</button><button onclick="assetBatchClear()">取消选择</button><button class="primary" ${state.assetBatchSel.length?'':'disabled'} onclick="batchGenSelectedAssets()">批量生成所选资产</button><button onclick="toggleAssetBatch()">退出批量选择</button>${state.assetBatchBusy?genProgHtml('assetbatch','批量生成中'):''}</div>`:'';
 return `<button onclick="go('playlet')">← 返回短剧</button>
 <h2 style="margin:12px 0 4px">${esc(p.title)} · 资产库</h2>
@@ -2104,7 +2111,7 @@ function episodeStatusText(p,ep){
   return'未生成';
 }
 function playletStep3Html(p){
-  const cards=(p.episodes||[]).map(ep=>{const st=episodeStats(p,ep);return `<div class="card"><div class="body"><div class="row between"><b class="pl-epcard" onclick="goPlayletEpisode(${ep.n})">第${ep.n}集 ${esc(ep.title)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:#F26D6D" onclick="deletePlayletEpisode(${ep.n})">删除剧集</button></span></span></div><div class="muted">${st.chars}角色 ${st.scenes}场景 ${st.shots}镜头 ${st.secs}秒 · ${episodeStatusText(p,ep)}</div><button style="margin-top:8px" onclick="goPlayletEpisode(${ep.n})">打开分集</button></div></div>`}).join('');
+  const cards=(p.episodes||[]).map(ep=>{const st=episodeStats(p,ep);return `<div class="card"><div class="body"><div class="row between"><b class="pl-epcard" onclick="goPlayletEpisode(${ep.n})">第${ep.n}集 ${esc(ep.title)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:var(--danger)" onclick="deletePlayletEpisode(${ep.n})">删除剧集</button></span></span></div><div class="muted">${st.chars}角色 ${st.scenes}场景 ${st.shots}镜头 ${st.secs}秒 · ${episodeStatusText(p,ep)}</div><button style="margin-top:8px" onclick="goPlayletEpisode(${ep.n})">打开分集</button></div></div>`}).join('');
   return `<button onclick="go('playlet')">← 返回短剧</button>
   <h2 style="margin:12px 0 4px">${esc(p.title)} · 分集视频</h2>
   <div class="row"><b>${(p.episodes||[]).length}集</b><button class="accent" onclick="addPlayletEpisode()">新剧集</button><button disabled title="批量选择：原站同款入口，本版暂以逐集管理代替">批量选择</button></div>
@@ -2144,11 +2151,11 @@ function segBlockHtml(si,sg,gi,refInfo){
   return `<div class="pl-segblock">
   <div class="row between"><b>${esc(sg.name)}</b><span class="badge">${sg.duration}s</span></div>
   ${sg.prompt?`<p class="pl-segprompt">${segPromptHtml(sg.prompt,refInfo?refInfo.imgNames:null)}</p>`:''}
-  <div class="pl-zone"><div class="row between"><span class="muted">(关键帧展示片段内容。可选择用作参考，或跳过生成)</span><span class="row"><button title="添加关键帧" onclick="segAddKeyframe(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'image')">${sg.kf==='已生成'?'重新生成':'生成'}</button><button ${sg.src?'':'disabled'} onclick="previewSegImage(${si},${gi})">Preview</button><button ${sg.src?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'image')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
+  <div class="pl-zone"><div class="row between"><span class="muted">(关键帧展示片段内容。可选择用作参考，或跳过生成)</span><span class="row"><button title="添加关键帧" onclick="segAddKeyframe(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'image')"${sg.status==='正在生成'&&sg.genKind==='image'?' disabled':''}>${sg.kf==='已生成'?'重新生成':'生成'}</button><button ${sg.src?'':'disabled'} onclick="previewSegImage(${si},${gi})">Preview</button><button ${sg.src?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'image')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
   ${sg.status==='正在生成'&&sg.genKind==='image'?genProgHtml('seg-'+si+'-'+gi+'-image','关键帧生成中'):''}
   ${kfCur?segRefsRowHtml(kfCur.refs,'本次参考图：'):segRefsRowHtml(orderRefsByKind(((refInfo&&refInfo.refs)||[]).filter(r=>isRealImageSrc(r.src))).slice(0,5).map(r=>({name:r.name,src:r.src})),'将使用参考图：')}
   <div class="row" style="margin-top:8px">${kfCur?`<span class="seg-histitem">${kfCur.src?`<img class="seg-thumb seg-cur zoomable" src="${kfCur.src}" title="当前关键帧${kfCur.time?' · '+esc(kfCur.time):''}" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb seg-cur g${kfCur.grad||1}" title="当前关键帧${kfCur.time?' · '+esc(kfCur.time):''}"></span>`}<button class="seg-del" title="删除当前关键帧" onclick="segDelKf(${si},${gi},${sg.kfSel})">×</button></span><span class="seg-curlabel">当前</span>`:`<span class="seg-thumb g${((si+gi)%8)+1}"></span>`}${kfStrip}${kfStrip?'<span class="muted">← 历史（点击可设为当前）</span>':''}<span class="muted">关键帧：${esc(sg.kf||'未生成')}${kfCur&&kfCur.time?' · '+esc(kfCur.time):''}</span>${isLegacyEntry(kfCur)?'<span class="legacy-tag">早期生成 · 未用参考图</span>':''}${sg.kfNote?`<span class="muted pl-refnote">${esc(sg.kfNote)}</span>`:''}</div></div>
-  <div class="pl-zone"><div class="row between"><span class="muted">视频</span><span class="row"><button title="添加视频" onclick="segAddVideo(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'video')">${sg.video==='已生成'?'重新生成':'生成'}</button><button ${sg.videoUrl?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'video')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
+  <div class="pl-zone"><div class="row between"><span class="muted">视频</span><span class="row"><button title="添加视频" onclick="segAddVideo(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'video')"${sg.status==='正在生成'&&sg.genKind==='video'?' disabled':''}>${sg.video==='已生成'?'重新生成':'生成'}</button><button ${sg.videoUrl?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'video')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
   ${sg.status==='正在生成'&&sg.genKind==='video'?genProgHtml('seg-'+si+'-'+gi+'-video','视频生成中'):''}
   ${segRefsRowHtml(vCur?vCur.refs:null,'本次参考图：')}
   <div class="row" style="margin-top:8px">${vCur?`<span class="seg-histitem">${vCur.url?`<video src="${vCur.url}" controls style="max-width:220px"></video>`:`<span class="player seg-cur g${vCur.grad||3}" style="width:120px;height:68px;font-size:20px" title="当前视频${vCur.time?' · '+esc(vCur.time):''}">▶</span>`}<button class="seg-del" title="删除当前视频" onclick="segDelVideo(${si},${gi},${sg.videoSel})">×</button></span><span class="seg-curlabel">当前</span>`:`<span class="player g${((si+gi)%8)+1}" style="width:120px;height:68px;font-size:20px">▶</span>`}${vStrip}${vStrip?'<span class="muted">← 历史（点击可设为当前）</span>':''}<span class="muted">视频：${esc(sg.video||'未生成')}${vCur&&vCur.time?' · '+esc(vCur.time):''}</span>${isLegacyEntry(vCur)?'<span class="legacy-tag">早期生成 · 未用参考图</span>':''}${sg.videoNote?`<span class="muted pl-refnote">${esc(sg.videoNote)}</span>`:''}</div></div>
@@ -2165,7 +2172,7 @@ function playletEpisodeHtml(p,epN){
     const refInfo={refs:shotRefs,imgNames:refImgNames(shotRefs)};
     const refChips=(sh.refs||[]).map(r=>{const pr=parseRefLabel(r);const ri=shotRefs.find(x=>x.name===pr.name&&(!pr.look||x.lookName===pr.look))||shotRefs.find(x=>x.name===pr.name);const has=!!(ri&&isRealImageSrc(ri.src));return `<span class="chip ${has?'ref-has':'ref-none'}" title="${has?'该资产已有生成图，生成时将作参考图':'该资产尚未生成形象，生成时将按文字处理'}">@${esc(refChipLabel(r))}${has?' <span class="ref-dot">●</span>':''}</span>`}).join('');
     const waiting=shotStatus(sh)==='未生成'?`<div class="pl-wait"><b>等待生成</b><p class="muted" style="margin:4px 0 0">建议先生成分镜图片，以获得更统一的角色形象和更流畅的故事呈现。</p></div>`:'';
-    return `<div class="pl-shot ${state.playletShot===si?'sel':''}"><div class="row between"><span class="row">${state.epBatch?`<label class="pl-batchcheck"><input type="checkbox" ${state.epBatchSel.includes(si)?'checked':''} onchange="toggleEpShotSel(${si},this.checked)"> 选择</label>`:''}<span class="pl-shot-badge">分镜 ${si+1}</span><b>${esc(sh.name)}</b></span><span class="row"><button title="编辑" onclick="openShotPrompt(${si})">✎</button><button title="删除" style="color:#F26D6D" onclick="deleteShot(${si})">🗑</button></span></div>
+    return `<div class="pl-shot ${state.playletShot===si?'sel':''}"><div class="row between"><span class="row">${state.epBatch?`<label class="pl-batchcheck"><input type="checkbox" ${state.epBatchSel.includes(si)?'checked':''} onchange="toggleEpShotSel(${si},this.checked)"> 选择</label>`:''}<span class="pl-shot-badge">分镜 ${si+1}</span><b>${esc(sh.name)}</b></span><span class="row"><button title="编辑" onclick="openShotPrompt(${si})">✎</button><button title="删除" style="color:var(--danger)" onclick="deleteShot(${si})">🗑</button></span></div>
     <p class="muted" style="margin:6px 0">片段时长请限制在4-15s，输入"@"可引用角色、场景</p>
     <div class="muted">根据以下分镜生成视频</div>
     <div class="row" style="margin:6px 0">${refChips||'<span class="muted">暂无引用资产</span>'}</div>
@@ -2357,15 +2364,30 @@ async function genSegmentCore(p,ep,sh,sg,kind,ctrl){
     return false;
   }
 }
+// V20: in-flight guard for single-segment generation. The live test found
+// the segment progress bar never appeared: genSegmentUI rendered BEFORE
+// sg.status became '正在生成' (that only happened inside genSegmentCore),
+// so the bar's DOM node — keyed on that status — never existed, and the
+// button stayed enabled, letting a second click start a duplicate run.
+const segBusy=new Set();
 async function genSegmentUI(si,gi,kind){
   const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);if(!ep)return;const sh=(ep.shots||[])[si];const sg=sh&&(sh.segments||[])[gi];if(!sg)return;
-  sg.genKind=kind;
+  const busyKey=p.id+'|'+ep.n+'|'+si+'|'+gi+'|'+kind;
+  if(segBusy.has(busyKey))return;
+  segBusy.add(busyKey);
+  // Mark busy BEFORE rendering so the zone renders its progress bar and its
+  // disabled 生成/重新生成 button in the same paint.
+  sg.status='正在生成';sg.genKind=kind;
   persistPlaylet(p);renderPlayletReview();
   const ctrl=startGenProgress('seg-'+si+'-'+gi+'-'+kind);
-  const okFlag=await genSegmentCore(p,ep,sh,sg,kind,ctrl);
-  ctrl.finish(okFlag);
-  sg.genKind=null;
-  persistPlaylet(p);renderPlayletReview();
+  try{
+    const okFlag=await genSegmentCore(p,ep,sh,sg,kind,ctrl);
+    ctrl.finish(okFlag);
+  }finally{
+    segBusy.delete(busyKey);
+    sg.genKind=null;
+    persistPlaylet(p);renderPlayletReview();
+  }
 }
 // Shared batch runner for episode detail: per-segment bars + one overall bar.
 // shotIdxs=null means all shots （批量生成图片/视频）; an array limits to selected shots.

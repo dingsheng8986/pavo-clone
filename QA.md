@@ -773,3 +773,76 @@ V13 的三视图是把同一张图塞进 3 个带标签的格子（正面/侧面
 | qa-api.js 真实 API | 52 / 0 | **56 / 0**（新增 A48–A51：6 引用乱序 @序 → 发送按角色→场景→道具且截断 5 张/关键帧发送稿以逐张映射开头且全文无 @/被挤掉的摩托记入 note 且条目 refs 为实际发送集、存储提示词原文未动/视频 reference 发送稿 <Picture N> 映射与正文替换） |
 | standalone.html | 320,369 B（V17） | **333,226 B**（V18+V19 合并重建；内联 JS/CSS 与源文件逐字节一致、`new Function` 语法通过。注：本次重建发现并避开一个坑——`String.replace` 的字符串替换稿会把 JS 里的 `$$` 折叠成 `$`，须用函数式 replacer，已按此重建并逐字节校验） |
 | 发布 | V17 已发布 | **已发布**：V18 与 V19 合并为一个提交推送 GitHub Pages（见仓库提交记录），线上校验标记通过 |
+
+## V20 — 分集生成进度反馈修复 + 角色描述成语字面陷阱（2026-12-03，真实 API 实测后立项）
+
+### 问题
+① 真实 API 实测中，在分集详情点片段的「生成」（关键帧）后，界面**没有任何可见的进度条、也没有任何状态变化**，实测者以为没点上、又点了一次，造成重复生成（历史里两条记录为证）。资产库的生成进度条正常，说明问题出在 V18 重构后的片段区接线。② Agnes 把中文成语按字面渲染（张飞的「豹头环眼」画成了真的虎/豹头）。
+
+### 审计结论（Fix 1 的根因）
+- 资产库路径（正常）：`regenPlayletAsset` 先 `assetBusy.add(id)` 再 `renderPlayletReview()`，卡片 HTML 以 `assetBusy` 为条件输出 `genProgHtml`，渲染后元素已在 DOM 中，`startGenProgress` 的 paint 才能找到它。
+- 片段路径（坏）：`genSegmentUI` 只先设 `sg.genKind` 就渲染，而区内进度条的渲染条件是 `sg.status==='正在生成'&&sg.genKind===kind`——`sg.status` 要到 `genSegmentCore` 内部才被置为「正在生成」，而核心运行期间**不再重渲染**，进度条元素从未进入 DOM，`paint()` 永远找不到节点。同时按钮从不禁用，第二次点击直接再跑一遍 `genSegmentUI` → 重复生成。
+
+### 修复
+- **Fix 1**：`genSegmentUI` 改为先置 `sg.status='正在生成';sg.genKind=kind` 再 persist+渲染（与批量路径 `runEpisodeBatch` 的既有做法一致，批量行为不变），渲染后才 `startGenProgress`；新增模块级 `segBusy` 集合（键 = 项目|集|分镜|片段|kind）做重入守卫，飞行中的重复点击直接 return，`finally` 中释放并统一收尾渲染。`segBlockHtml` 中两个区的生成按钮在该区飞行中渲染 `disabled`（图片/视频各自独立判断，另一区不受影响）。
+- **Fix 2**：(a) 样板项目张飞种子描述改写为具体特征（头颅宽大、双目圆睁、下颌方正、满脸浓密络腮胡须、体格魁梧、黑色劲装布甲、丈八蛇矛；同时去掉同为字面陷阱的「燕颔虎须」），`TPL_SEED_VERSION` 2→3 刷新存量浏览器；逐一检查其余拼装种子角色（关羽「红脸长髯」为字面色彩/胡须、无陷阱；南宫英雄、仆人及精选拼装角色均无此类成语），仅张飞中招。(b) `composeCharPrompt` 内新增小成语展开表 `IDIOM_EXPANSIONS`（豹头环眼→头颅宽大、双目圆睁、满脸络腮胡须；丹凤眼→细长上挑的眼睛；卧蚕眉→粗浓平直的眉毛；虎背熊腰→肩背宽厚、腰身粗壮；鹤发童颜不收录、原样保留），经 `expandIdioms` 在拼装前展开——覆盖 makeAssetV2、精选 fallback、样板种子与启发式提取的全部拼装路径。**原文提示词（裁决少女组、刘备）从不经过 composeCharPrompt，逐字节不受影响**（R45d/R39c 双重断言）。
+
+### V20 总账
+| 检查 | V19 终态 | V20 |
+|---|---|---|
+| qa-check.js 静态 | 1022 / 0 | **1028 / 0**（新增 S22 共 6 项：segBusy 守卫/状态先行于渲染与进度启动/两区按钮 disabled/成语表四项/表只接入拼装入口/张飞种子改写+模板 v3；S17e 模板版本断言同步 v3） |
+| qa-runtime.js 运行时 | 454 / 0 | **466 / 0**（新增 R44 共 7 项：未 await 的飞行中渲染出区内进度条+关键帧按钮禁用+视频按钮不受影响/飞行中重复点击被忽略只出一条历史/完成后按钮恢复且变「重新生成」/视频区同流程；新增 R45 共 5 项：张飞种子无陷阱成语且含络腮胡须+丈八蛇矛/模板版本=3/拼装器四成语全展开/原文逐字节不变/鹤发童颜等非陷阱词原样通过；R37a、R39e 模板版本断言同步 v3） |
+| qa-api.js 真实 API | 56 / 0 | **56 / 0**（无回归） |
+| standalone.html | 333,226 B | **334,844 B**（函数式 replacer 重建，避开 `$$` 折叠坑；内联 JS/CSS 与源文件逐字节一致、`new Function` 语法通过） |
+| 发布 | V18+V19 已发布 | **已发布**：提交「V20 segment progress feedback + idiom-safe character descriptions」推送 GitHub Pages，线上校验标记通过（见仓库提交记录） |
+
+## V21 — 视觉系统重做（去AI味 polish，2026-12-04，用户反馈「太丑」后立项）
+
+### 范围与方法
+Impeccable 式 audit→polish：**只动视觉层**。布局结构、路由、文案、全部功能与 JS 逻辑不变；改动集中在 `style.css` 全量重写 + 少量呈现层标记（index.html 6 处 chip 内联样式、app.js 中示例/样板/主角徽章与删除类文字色的内联色值改为令牌）。方法参考用户分享的反 slop 设计帖（Hallmark / Impeccable / Taste Skill / UI/UX Pro Max 的核心规则）。
+
+### Design read（设计定位）
+- 产品：深色 AI 创作工作台（面向创作者），对标 Linear / Raycast 级深色 UI 质感。
+- Dials：VARIANCE 低-中（产品 UI，结构不动）、MOTION 中（仅过渡、ease-out、无循环动画）、DENSITY 保持现状。
+- 诊断（改前截图实证）：靛蓝→青色渐变糊满所有激活态/主按钮/徽章（典型 AI slop 渐变）；封面是扁平两段式色块，像占位图；全站只有「粗边框 + 平面色」一种表面语言，没有层级阴影；标题靠字号撑层级；药丸按钮一律同权重、无主次。
+
+### 令牌系统（:root 重建，变量名全保留以兼容 JS 内联 var() 引用）
+- 表面：bg #0A0C11（非纯黑）、chrome #10131B、surface #131826、surface2 #1A2133、surface3 #232D47（hover/最强抬升）；页面背景叠两层径向微光（靛蓝 7.5% / 冷灰 4.5%）做纵深。
+- 边框与高光：border #242E47、border-strong #34425F；卡片/面板统一「顶部 1px 内高光（inset 0 1px 0 rgba(255,255,255,.045)）+ 表面纵向微渐变」。
+- 阴影：三级染色软阴影 shadow-sm / shadow / shadow-lg（深蓝黑染色、大模糊、负扩展），替代旧单级硬阴影。
+- 强调色：单一靛蓝 #6D7CFF（hover #8291FF / press #5B6BEF）；**主按钮改纯色**（白字 + 内高光），渐变 `--accent-grad` 只保留给 Logo、logo-badge 与进度填充；青色 `--accent2` 降级为历史遗留点缀。选中/激活态一律改「accent-soft 底 + 靛蓝字 + 内描边」或抬升表面，不再用渐变填充。
+- 排版：字阶令牌（11/12.5/14/15/17/20/27/40），标题负字距、层级靠字重+色彩对比；标签 12.5px/500/text2；数字场景（价格、进度、步骤元信息、kv）tabular-nums；字体栈 Inter 优先 + 系统 + PingFang/YaHei，开启抗锯齿。
+- 圆角阶梯 8/10/14/18/22；间距 4/8 基准令牌；动效令牌 --ease cubic-bezier(.25,.7,.3,1) + .18s，按钮 :active 下沉 1px；prefers-reduced-motion 时全关。
+
+### 组件与表面（逐项落地）
+- 按钮：默认圆角 10px（不再全药丸）、13px/500、min-height 34px，hover 抬升表面+强边框；primary/accent 纯色靛蓝；禁用态去阴影。
+- 输入：内嵌深底（input-bg #0C0F16）、10px 圆角、聚焦靛蓝边 + 3px ring；placeholder 用 faint 色。
+- 侧栏：纵向微渐变 + 大阴影；激活项 accent-soft 底 + 内描边环（替代渐变圆饼）；API 钮改描边小字距样式；Logo 保留品牌渐变圆。
+- 分段控件（.tabs）：改为轨道式（hairline 轨道 + 激活项抬升表面），首页居中、feed 左对齐（修复过一次 specificity 误伤：`#view-home>.tabs` 只命中直属子级）。
+- 封面艺术（.g1–.g8）：全部升级为三段式多站渐变 + 右下暖色径向光晕；`.cover`/`.banner` 叠加 ::before 顶部落光 + ::after SVG 噪点颗粒（opacity .055, overlay 混合）+ 内嵌暗角，不再是扁平色块（仍为纯 CSS 抽象图，无外链图、无原站素材）。横幅改纵向堆叠（标题/副文案不再同排挤压）。
+- 卡片/面板/弹窗：统一表面渐变 + 内高光 + 分级阴影；卡片 hover 上浮 2px + 边框提亮；弹窗加 backdrop blur(6px) + shadow-lg + 强边框；popmenu 改抬升表面 + 大阴影。
+- 画布/3D 舞台：深底 + 细点阵网格；节点改抬升表面 + 强边框 + 小阴影。
+- 进度条：6px 细轨 + 内阴影，填充靛蓝微渐变，完成=success、失败=danger（走令牌）。
+- 滚动条：细化（10px、padding-box 拇指、hover 提亮）+ Firefox thin 配色。
+- 徽章/标签：badge 改半透白底 + hairline；demo-badge 琥珀描边款；tag-ok/run/none 统一描边小标签；分镜徽章改 success 描边款；@引用 chip 改 accent-soft 静蓝标签（替代渐变填充）。
+
+### 逐页审计（真实浏览器截图，1440px，本地 standalone）
+改前/改后对照截图存 `redesign-v21/`（before 5 张、after 12 张）。审计结论：
+- 首页：渐变糊面消除；promptbox 获得焦点环与大阴影；横幅分层落光、文案堆叠修复；feed tabs 经一轮 critique 修复回左对齐。✔
+- /chat：项目侧栏激活态改软靛蓝；参数行控件权重统一；演示徽章描边化。✔
+- Skill 广场：封面呈分层艺术图（落光+暗角+颗粒），分类 chip 安静化，只剩「新建Skill」一个实心强调。✔
+- 画布列表/编辑器：发现卡编号徽章 + 分层封面；编辑器面板/节点/点阵画布按新表面语言（编辑器页经 CSS 令牌统一受益，类名未动）。✔
+- 短剧列表/项目/资产详情/分集详情：步骤条改实心靛蓝激活、完成态软靛蓝；资产瓷砖选中环经 critique 软化（1px 靛蓝 + 3px 14% 光环，不再霓虹）；@chip、等待框、片段块全部安静化。✔
+- 创作资产 / 3D-BOX：令牌统一受益（截图核对无破版）。✔
+- API 页：内嵌字段 + 面层分层清晰。✔
+- 积分超市 / 定价弹窗：毛玻璃背幕 + 高程盒 + 计划卡分层，价格大字层级明确。✔
+- Critique 迭代共 1 轮：修复 ① feed tabs 被 `#view-home .tabs` 规则误伤居中；② 资产瓷砖选中环过艳。修复后复拍确认。
+
+### V21 总账
+| 检查 | V20 终态 | V21 |
+|---|---|---|
+| qa-check.js 静态 | 1028 / 0 | **1028 / 0**（无回归；CSS 类名断言 .zoomable{cursor:zoom-in 等全保留） |
+| qa-runtime.js 运行时 | 466 / 0 | **466 / 0**（无回归） |
+| qa-api.js 真实 API | 56 / 0 | **56 / 0**（无回归） |
+| standalone.html | 334,844 B | **347,460 B**（函数式 replacer 重建；内联 JS/CSS 与源文件逐字节一致、`new Function` 语法通过） |
+| 发布 | V20 已发布 | **未发布**：发布副本 git 操作待用户确认（见主会话状态），V21 停在 ready to publish |

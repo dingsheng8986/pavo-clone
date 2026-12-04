@@ -1041,7 +1041,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
   // ---------- R37: template project 《三顾草庐拉PG》 seed + structure ----------
   const tpl = G('templatePlaylet')();
-  ok(tpl && tpl.title === '三顾草庐拉PG' && tpl.style === '三国真人古风' && tpl.ratio === '9:16' && lsGet('pavo_playlet_tpl_version', 0) === 2, 'R37a template project seeded under its own key + version');
+  ok(tpl && tpl.title === '三顾草庐拉PG' && tpl.style === '三国真人古风' && tpl.ratio === '9:16' && lsGet('pavo_playlet_tpl_version', 0) === 3, 'R37a template project seeded under its own key + version');
   ok(lsGet('pavo_playlets', []).every(p => p.id !== tpl.id), 'R37b template project is not mixed into user projects storage');
   const tplEp = tpl.episodes[0];
   ok(JSON.stringify(G('episodeStats')(tpl, tplEp)) === JSON.stringify({ chars: 5, scenes: 1, shots: 10, secs: 113 }), 'R37c template episode stats computed: 5角色 1场景 10镜头 113秒', JSON.stringify(G('episodeStats')(tpl, tplEp)));
@@ -1142,7 +1142,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok(composedDescs39.every(d => d.includes('单人正面全身站立') && d.includes('比例9:16') && d.includes('纯白色背景')), 'R39b composed seed character descriptions are portrait-form (single front portrait, white bg, 9:16)');
   ok(sp39a.assets.characters[0].looks[0].desc.startsWith('以三视图与角色设定图的形式呈现林小夏的形象') && sp39a.assets.characters[1].looks.length === 2 && sp39a.assets.characters[1].looks.every(l => l.desc.includes('三视图')), 'R39c verbatim 裁决少女 prompts stay byte-identical （林小夏 + 林默 both looks, three-view wording included)');
   ok(tpl.assets.characters[0].looks[0].desc.includes('汉室宗亲后裔的长者气质') && tpl.assets.characters[0].looks[0].desc.endsWith('比例9:16') && !tpl.assets.characters[0].looks[0].desc.includes('单人正面全身站立'), 'R39d 刘备 verbatim description unchanged (no guard wording baked in)');
-  ok(lsGet('pavo_playlet_seed_version', 0) === 4 && lsGet('pavo_playlet_tpl_version', 0) === 2, 'R39e seed versions bumped (samples v4 / template v2) so existing browsers refresh');
+  ok(lsGet('pavo_playlet_seed_version', 0) === 4 && lsGet('pavo_playlet_tpl_version', 0) === 3, 'R39e seed versions bumped (samples v4 / template v3) so existing browsers refresh');
   ok(G('portraitPrompt')('测试角色，外貌描述') === '测试角色，外貌描述，单人正面全身站立，纯白色背景，全身完整入镜不裁切', 'R39f portrait guard appends the framing suffix to a plain prompt');
   ok(G('portraitPrompt')(sp39a.assets.characters[0].looks[0].desc) === sp39a.assets.characters[0].looks[0].desc, 'R39g portrait guard sends verbatim 三视图 prompts exactly as stored');
 
@@ -1294,6 +1294,48 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   G('segHistory')(1, 0);
   ok($id('modal-body').innerHTML.includes('参考：张飞') && !$id('modal-body').innerHTML.includes('早期生成'), 'R43i an anchored entry lists its references in the modal and is NOT tagged legacy');
   localStorage.removeItem('pavo_playlets');
+
+  // ---------- R44: V20 segment generation feedback — in-zone progress bar + per-zone button lock ----------
+  const seg44 = () => ({ name: '片段1', duration: 5, prompt: '张飞走进隆中', status: '未生成', kf: '未生成', video: '未生成', src: '', videoUrl: '', kfNote: '', videoNote: '', log: [], kfHist: [], videoHist: [], kfSel: -1, videoSel: -1 });
+  localStorage.setItem('pavo_playlets', JSON.stringify([{ id: 777401, title: '进度测试', style: '三国真人古风', ratio: '9:16', step: 3, unlocked: 3,
+    assets: { characters: [], scenes: [], props: [] },
+    episodes: [{ n: 1, title: '第一集', shots: [{ name: '拜访', prompt: '张飞走进隆中', refs: [], segments: [seg44()] }] }] }]));
+  G('openPlayletProject')(777401); G('route')();
+  G('goPlayletEpisode')(1); G('route')();
+  const sg44 = () => G('currentPlaylet')().episodes[0].shots[0].segments[0];
+  // Start a keyframe generation WITHOUT awaiting (demo path takes ~1.8s): the
+  // synchronous head of genSegmentUI must already have rendered the bar.
+  const flight44a = G('genSegmentUI')(0, 0, 'image');
+  let epHtml44 = $id('pl-review-content').innerHTML;
+  ok(epHtml44.includes('gp-seg-0-0-image') && epHtml44.includes('关键帧生成中'), 'R44a in-flight keyframe generation renders the progress bar inside the segment zone');
+  ok(epHtml44.includes('genSegmentUI(0,0,\'image\')" disabled'), 'R44b the keyframe 生成 button is disabled while its generation is in flight');
+  ok(!epHtml44.includes('genSegmentUI(0,0,\'video\')" disabled'), 'R44c the video button of the same segment stays enabled (lock is per-zone)');
+  const dup44 = G('genSegmentUI')(0, 0, 'image'); // duplicate click while in flight
+  await dup44;
+  await flight44a;
+  ok(sg44().kfHist.length === 1 && sg44().kf === '已生成', 'R44d duplicate click during flight is ignored — exactly one keyframe history entry', 'kfHist=' + sg44().kfHist.length);
+  epHtml44 = $id('pl-review-content').innerHTML;
+  ok(!epHtml44.includes('genSegmentUI(0,0,\'image\')" disabled') && epHtml44.includes('genSegmentUI(0,0,\'image\')">重新生成</button>'), 'R44e after completion the keyframe button is re-enabled and reads 重新生成');
+  // video zone gets the same in-flight treatment
+  const flight44b = G('genSegmentUI')(0, 0, 'video');
+  epHtml44 = $id('pl-review-content').innerHTML;
+  ok(epHtml44.includes('gp-seg-0-0-video') && epHtml44.includes('视频生成中') && epHtml44.includes('genSegmentUI(0,0,\'video\')" disabled'), 'R44f in-flight video generation renders its in-zone bar and disables the video button');
+  const dup44b = G('genSegmentUI')(0, 0, 'video');
+  await dup44b;
+  await flight44b;
+  ok(sg44().videoHist.length === 1 && sg44().video === '已生成', 'R44g duplicate video click during flight is ignored — exactly one video history entry', 'videoHist=' + sg44().videoHist.length);
+  localStorage.removeItem('pavo_playlets');
+
+  // ---------- R45: V20 idiom-safe character descriptions ----------
+  const tpl45 = G('templatePlaylet')();
+  const zf45 = tpl45.assets.characters.find(a => a.name === '张飞');
+  ok(!!zf45 && !zf45.looks[0].desc.includes('豹头环眼') && !zf45.looks[0].desc.includes('燕颔虎须') && zf45.looks[0].desc.includes('满脸浓密络腮胡须') && zf45.looks[0].desc.includes('丈八蛇矛'), 'R45a template 张飞 description is concrete-feature based (no literal-trap idioms)', zf45 ? zf45.looks[0].desc : 'missing');
+  ok(lsGet('pavo_playlet_tpl_version', 0) === 3, 'R45b template seed version is 3 so existing browsers refresh the 张飞 description');
+  const composed45 = G('composeCharPrompt')('测试角色', '豹头环眼，丹凤眼，卧蚕眉，虎背熊腰', '三国真人古风');
+  ok(composed45.includes('头颅宽大、双目圆睁、满脸络腮胡须') && composed45.includes('细长上挑的眼睛') && composed45.includes('粗浓平直的眉毛') && composed45.includes('肩背宽厚、腰身粗壮') && !composed45.includes('豹头环眼') && !composed45.includes('丹凤眼') && !composed45.includes('卧蚕眉') && !composed45.includes('虎背熊腰'), 'R45c composeCharPrompt expands literal-trap idioms into concrete features', composed45);
+  const sp45 = G('samplePlaylets')().find(p => p.id === -1);
+  ok(sp45.assets.characters[0].looks[0].desc.startsWith('以三视图与角色设定图的形式呈现林小夏的形象') && sp45.assets.characters[1].looks.every(l => l.desc.includes('面部特写、正面、侧面、背面四个视角')), 'R45d verbatim original prompts remain byte-identical — the idiom map never rewrites them');
+  ok(G('expandIdioms')('鹤发童颜') === '鹤发童颜' && G('expandIdioms')('面容和善') === '面容和善', 'R45e non-trap wording （鹤发童颜 etc.) passes through the map untouched');
 
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));

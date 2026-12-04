@@ -305,7 +305,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(!js.includes("以三视图与角色设定图的形式呈现'+name") && !js.includes("呈现'+name+'的形象"), 'S17b old three-view composer template removed (concatenated composer form; verbatim full-string originals stay)');
   ok(js.includes('function portraitPrompt') && js.includes('，单人正面全身站立，纯白色背景，全身完整入镜不裁切') && js.includes("t.includes('三视图')"), 'S17c portrait framing guard present (suffix on sent prompt only; verbatim sent as-is)');
   ok(js.includes('portraitPrompt(promptText)') && js.includes('portraitPrompt(rawPrompt)') && js.includes('portraitPrompt((descEl'), 'S17d guard wired into detail 智能生成 / card 再次生成 / three-view portrait chain');
-  ok(js.includes('const PLAYLET_SEED_VERSION=4') && js.includes('const TPL_SEED_VERSION=2'), 'S17e seed versions bumped (samples v4, template v2)');
+  ok(js.includes('const PLAYLET_SEED_VERSION=4') && js.includes('const TPL_SEED_VERSION=3'), 'S17e seed versions bumped (samples v4, template v3)');
   ok(js.includes('禁止三视图/多视角表述'), 'S17f LLM extraction prompt instructs portrait-form character descriptions');
 }
 
@@ -349,6 +349,16 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes('function cappedRefNote') && js.includes('因上限未传入'), 'S21d assets squeezed out by the 5-image cap are named in the note');
   ok(js.includes('refs:(configured&&use.length&&!r.refDropped)') && js.includes('function segRefsRowHtml') && js.includes('本次参考图'), 'S21e history entries keep the references actually sent and the zone renders their thumbnails');
   ok(js.includes('function isLegacyEntry') && js.includes('早期生成 · 未用参考图'), 'S21f pre-V17 entries (no note on file) are tagged 早期生成 · 未用参考图');
+}
+
+// S22: V20 — segment in-flight feedback (bar in-zone + button lock) and idiom-safe character descriptions
+{
+  ok(js.includes('const segBusy=new Set()') && js.includes('if(segBusy.has(busyKey))return'), 'S22a single-segment generation has an in-flight guard — duplicate clicks return immediately');
+  ok(js.includes("sg.status='正在生成';sg.genKind=kind;") && js.indexOf("sg.status='正在生成';sg.genKind=kind;") < js.indexOf("startGenProgress('seg-'+si+'-'+gi+'-'+kind)"), 'S22b genSegmentUI marks the segment busy BEFORE rendering/starting progress, so the in-zone bar exists when painted');
+  ok(js.includes("sg.genKind==='image'?' disabled':''") && js.includes("sg.genKind==='video'?' disabled':''"), 'S22c the generating zone renders its 生成/重新生成 button disabled (image + video)');
+  ok(js.includes('function expandIdioms') && js.includes("['豹头环眼','头颅宽大、双目圆睁、满脸络腮胡须']") && js.includes("['丹凤眼','细长上挑的眼睛']") && js.includes("['卧蚕眉','粗浓平直的眉毛']") && js.includes("['虎背熊腰','肩背宽厚、腰身粗壮']"), 'S22d idiom-expansion map covers the literal-trap idioms');
+  ok(js.includes('stripTrail(expandIdioms(desc))'), 'S22e the map is applied inside composeCharPrompt (composed text only)');
+  ok(!js.includes('性情急躁，豹头环眼') && js.includes('满脸浓密络腮胡须') && js.includes('const TPL_SEED_VERSION=3'), 'S22f template 张飞 seed rewritten in concrete features; template seed v3 refreshes browsers');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);
