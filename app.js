@@ -2046,14 +2046,54 @@ const a=document.createElement('a');a.href=c.look.src;a.download=c.a.name+'-'+c.
 // provider rejects the field, one text-only retry is made and the look is labeled as
 // downgraded. Only a demo CSS placeholder (not a real image at all) cannot serve as a
 // reference; that is the one case that falls back to text-to-image with a label.
-// The sheet uses a dedicated prompt (never the raw look 描述) and a wide ratio:
-// 21:9 first, with one retry at 16:9 for providers that reject the widest ratio.
-function threeViewPrompt(a,look,p){
+// The sheet uses a wide ratio: 21:9 first, with one retry at 16:9 for providers
+// that reject the widest ratio.
+//
+// ----- fixed template control (V22.2) -----
+// Why sheets drifted before V22.2: the prompt was one free-form sentence whose
+// dominant variable was the raw look 描述 spliced into the middle — every
+// character effectively received a different layout instruction (some stored
+// descriptions even carry their own three-view wording, others are plain
+// portrait text), the style directive landed after the layout sentence, and
+// the ONLY reference sent was the character's own portrait, which anchors
+// identity but says nothing about sheet composition — so the model reinvented
+// the panel arrangement on every call. 刘备's sheet was canonical by luck,
+// not by enforcement.
+// The fix: the layout is a CONSTANT (THREE_VIEW_SPEC), never improvised. The
+// sent prompt is assembled only from the spec's parts, with the character's
+// appearance description confined to the single desc slot (the style
+// directive rides inside that slot via withStyle, so style can steer the
+// look but never the layout). On top of that, a second reference — a LAYOUT
+// ANCHOR, an existing sheet of another character in the same project — is
+// sent after the portrait, and the prompt assigns the two references
+// explicit roles: image 1 = who to draw, image 2 = how to lay it out.
+const THREE_VIEW_SPEC={
+panels:['面部特写','正面全身站立','侧面全身站立','背面全身站立'],
+layout:'角色设定三视图：一张横版宽幅图片，纯白色背景。画面从左到右严格排列恰好四个分格，依次为：面部特写、正面全身站立、侧面全身站立、背面全身站立；四个分格必须是同一个角色、同一套服装与发型，三个全身分格等高、脚底对齐在同一水平线上，全身完整入镜不裁切；分格之间只用干净留白分隔。画面中不得出现任何文字、标签或标注，不得出现道具与背景景物，不得多于或少于四个分格，不得重复出现正面视角。',
+roleSolo:'参考图是该角色的正面照：四个分格中的人物形象与参考图中的正面照完全一致（面部、发型、服装、体型）。',
+roleDual:'第1张参考图是该角色的正面照，是人物身份、面部、发型与服装的唯一依据，四个分格中的人物必须与第1张参考图完全一致；第2张参考图只是版式模板，只复制它的构图版式（四个分格的排列顺序、每格的取景与占比、纯白色背景），绝对不要画成第2张参考图中的人物、服装或发型。',
+descLead:'角色外观描述（只决定长相与服装，不得改变上述版式）：'
+};
+// The project's layout anchor: the earliest OTHER character (project order —
+// the core/lead characters come first) that already has a real sheet. The
+// same look index is preferred within that character. Returns {src,name}|null.
+function threeViewAnchor(p,curAsset,li){
+const chars=(p&&p.assets&&p.assets.characters)||[];
+for(const sib of chars){
+  if(!sib||sib===curAsset)continue;
+  if(curAsset&&sib.id&&curAsset.id&&sib.id===curAsset.id)continue;
+  const looks=assetLooks(sib);if(!looks.length)continue;
+  const order=looks.map((l,i)=>i).sort((x,y)=>(x===li?0:1)-(y===li?0:1));
+  for(const i of order){const s=looks[i]&&looks[i].threeViewSrc;if(isRealImageSrc(s))return{src:s,name:sib.name}}
+}
+return null;
+}
+function threeViewPrompt(a,look,p,dual){
 const desc=((look.desc||'').trim()||a.name);
-return withStyle('角色设定三视图：一张横版宽幅图片，纯白色背景，画面从左到右依次排列同一角色的四个视角——面部特写、正面全身站立、侧面全身站立、背面全身站立；四个视角必须是同一个人、同一套服装发型、同一身高比例，全身完整入镜不裁切，形象与参考图中的正面照完全一致。角色描述：'+desc,p);
+return THREE_VIEW_SPEC.layout+(dual?THREE_VIEW_SPEC.roleDual:THREE_VIEW_SPEC.roleSolo)+THREE_VIEW_SPEC.descLead+withStyle(desc,p);
 }
 async function genPlayletThreeView(){
-const c=currentAssetDetail();if(!c||c.d.type!=='characters')return;const{p,a,look}=c;
+const c=currentAssetDetail();if(!c||c.d.type!=='characters')return;const{p,a,look,li}=c;
 // Step 1 (chained): make sure a front portrait exists.
 if(!look.src){
   state.pladBusy=true;renderPlayletReview();
@@ -2067,24 +2107,32 @@ if(!look.src){
   }catch(e){ctrlM.finish(false);state.pladBusy=false;a.demoNote='真实 API 调用失败：'+e.message;persistPlaylet(p);renderPlayletReview();return}
   state.pladBusy=false;
 }
-// Step 2: the three-view sheet itself (size tier + ratio per the official docs;
-// any real front portrait — http URL or Data URI — is passed as image: [portrait]).
+// Step 2: the three-view sheet itself (size tier + ratio per the official docs).
+// References go in the top-level image: string[] field in a fixed order:
+// [0] the character's own front portrait (identity), [1] the project's layout
+// anchor — an existing sheet of another character (composition only), when
+// one exists and a real portrait is available. The prompt (THREE_VIEW_SPEC)
+// assigns those roles explicitly. The anchor character's sheet is never
+// modified by this; the first sheet generated in a project becomes its anchor.
 state.pladTvBusy=true;renderPlayletReview();
 const ctrl=startGenProgress('plad3v');
 const refSrc=look.src||'';
-const sheetOpts=ratio=>({size:'1K',ratio,...(refSrc?{refImage:refSrc}:{})});
+const anchor=isRealImageSrc(refSrc)?threeViewAnchor(p,a,li):null;
+const sheetRefs=anchor?[refSrc,anchor.src]:(isRealImageSrc(refSrc)?[refSrc]:[]);
+const sheetPrompt=threeViewPrompt(a,look,p,!!anchor);
+const sheetOpts=ratio=>({size:'1K',ratio,...(sheetRefs.length?{refImages:sheetRefs}:{})});
 try{
   let r;
   try{
-    r=await genMedia('image',threeViewPrompt(a,look,p),sheetOpts('21:9'));
+    r=await genMedia('image',sheetPrompt,sheetOpts('21:9'));
   }catch(eWide){
-    // Provider rejected the widest ratio — one retry at 16:9 (reference kept).
-    r=await genMedia('image',threeViewPrompt(a,look,p),sheetOpts('16:9'));
+    // Provider rejected the widest ratio — one retry at 16:9 (references kept).
+    r=await genMedia('image',sheetPrompt,sheetOpts('16:9'));
   }
   if(r.real&&r.url){
     look.threeViewSrc=r.url;
     if(r.refDropped)look.tvNote='参考图字段未被接口接受，已自动降级为纯文生图生成';
-    else if(r.refUsed)look.tvNote='由正面照参考生成（图生图）';
+    else if(r.refUsed)look.tvNote='由正面照参考生成（图生图）'+(anchor?'；版式参考：'+anchor.name:'');
     else look.tvNote='无真实正面照可参考，已用角色描述文生图';
   }else{
     look.threeViewSrc='';look.tvGrad=1+Math.floor(Math.random()*8);

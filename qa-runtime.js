@@ -1355,6 +1355,30 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   localStorage.removeItem('pavo_playlets');
   localStorage.removeItem('pavo_playlet_styles');
 
+  // ---------- R47: V22.2 fixed three-view template control ----------
+  {
+    const slotMark = '角色外观描述（只决定长相与服装，不得改变上述版式）：';
+    const spA = G('threeViewPrompt')({ name: '甲' }, { name: '基础形象', desc: '红衣少女，齐肩黑发' }, {}, false);
+    const spB = G('threeViewPrompt')({ name: '乙' }, { name: '基础形象', desc: '白发老者，山羊胡，拄拐杖，身形佝偻' }, {}, false);
+    ok(spA.split(slotMark)[0] === spB.split(slotMark)[0] && spA.includes('红衣少女') && spB.includes('白发老者'), 'R47a two different characters share the IDENTICAL layout prefix — only the desc slot varies');
+    const i1 = spA.indexOf('面部特写'), i2 = spA.indexOf('正面全身站立'), i3 = spA.indexOf('侧面全身站立'), i4 = spA.indexOf('背面全身站立');
+    ok(i1 >= 0 && i1 < i2 && i2 < i3 && i3 < i4, 'R47b panel order in the sent prompt is 面部特写 → 正面 → 侧面 → 背面');
+    ok(!spA.includes('第2张参考图') && spA.includes('形象与参考图中的正面照完全一致'), 'R47c solo mode: single-reference role text, no image-2 wording');
+    const spD = G('threeViewPrompt')({ name: '甲' }, { name: '基础形象', desc: '红衣少女，齐肩黑发' }, {}, true);
+    ok(spD.includes('第1张参考图是该角色的正面照') && spD.includes('第2张参考图只是版式模板') && spD.includes('绝对不要画成第2张参考图中的人物'), 'R47d dual mode: explicit role assignment for portrait vs layout anchor');
+    const mkChar = (id, name, sheets) => ({ id, name, looks: sheets.map(s => ({ name: '基础形象', desc: '', src: '', threeViewSrc: s })) });
+    const projT = { assets: { characters: [mkChar('t1', '刘备', ['']), mkChar('t2', '关羽', ['https://cdn.example.test/gy-tv.png']), mkChar('t3', '张飞', ['https://cdn.example.test/zf-tv.png'])] } };
+    const anch1 = G('threeViewAnchor')(projT, projT.assets.characters[0], 0);
+    ok(anch1 && anch1.src === 'https://cdn.example.test/gy-tv.png' && anch1.name === '关羽', 'R47e anchor = earliest sibling with a sheet （关羽 before 张飞）');
+    const anch2 = G('threeViewAnchor')(projT, projT.assets.characters[1], 0);
+    ok(anch2 && anch2.name === '张飞', 'R47f the current character is excluded from its own anchor');
+    const projNone = { assets: { characters: [mkChar('n1', '甲', ['']), mkChar('n2', '乙', [''])] } };
+    ok(G('threeViewAnchor')(projNone, projNone.assets.characters[0], 0) === null, 'R47g no sibling sheet -> no anchor (portrait-only path)');
+    const projLi = { assets: { characters: [mkChar('m1', '甲', ['', '']), mkChar('m2', '乙', ['https://cdn.example.test/l0.png', 'https://cdn.example.test/l1.png'])] } };
+    const anch3 = G('threeViewAnchor')(projLi, projLi.assets.characters[0], 1);
+    ok(anch3 && anch3.src === 'https://cdn.example.test/l1.png', 'R47h within the anchor character, the same look index is preferred');
+  }
+
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));
   process.exit(fail ? 1 : 0);

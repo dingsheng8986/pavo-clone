@@ -391,6 +391,38 @@ async function waitFor(fn, timeoutMs = 8000) {
     ok(!String(s17.lastImageBody.prompt).includes('整体视觉风格'), 'A55 a description already naming the style is sent without a duplicate directive', String(s17.lastImageBody.prompt));
     ok(G('threeViewPrompt')({ name: '小满' }, { name: '基础形象', desc: '一位少女' }, proj22).includes('，整体视觉风格：宫崎骏画风'), 'A56 three-view sheet prompt carries the style directive');
     localStorage.removeItem('pavo_playlet_styles');
+
+    // V22.2: fixed three-view template — dual-reference layout anchoring on
+    // the wire. A sibling character's existing sheet rides as image[1] with a
+    // layout-only role; without any sibling sheet the request stays solo.
+    const stT = G('getState')();
+    stT.playletId = -1; stT.playletAssetDetail = { type: 'characters', idx: 0 }; stT.playletAssetLook = 0;
+    const tvChars = G('currentPlaylet')().assets.characters;
+    const PORTRAIT_URL = 'http://127.0.0.1:' + PORT + '/tv-portrait.png';
+    const ANCHOR_URL = 'http://127.0.0.1:' + PORT + '/tv-anchor.png';
+    tvChars.forEach(ch => (ch.looks || []).forEach(l => { l.threeViewSrc = ''; }));
+    tvChars[1].looks[0].threeViewSrc = ANCHOR_URL;
+    tvChars[0].looks[0].src = PORTRAIT_URL; tvChars[0].looks[0].threeViewSrc = ''; tvChars[0].looks[0].tvNote = '';
+    tvChars[0].looks[0].desc = '测试角色，黑色长发，红色外套';
+    await G('genPlayletThreeView')();
+    let tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(JSON.stringify(tstats.lastImageBody.image) === JSON.stringify([PORTRAIT_URL, ANCHOR_URL]), 'A57a sheet request sends image[] = [portrait, layout anchor] in that exact order', JSON.stringify(tstats.lastImageBody.image));
+    ok(String(tstats.lastImageBody.prompt).includes('第2张参考图只是版式模板') && String(tstats.lastImageBody.prompt).includes('绝对不要画成第2张参考图中的人物'), 'A57b sheet prompt assigns image 2 the layout-only role', String(tstats.lastImageBody.prompt).slice(0, 160));
+    ok(G('currentPlaylet')().assets.characters[0].looks[0].tvNote.includes('版式参考：' + tvChars[1].name), 'A57c history note records the anchor character', G('currentPlaylet')().assets.characters[0].looks[0].tvNote);
+    ok(G('currentPlaylet')().assets.characters[0].looks[0].desc === '测试角色，黑色长发，红色外套', 'A57d the stored description is never mutated by sheet generation');
+    // No sibling sheet anywhere -> portrait-only request, solo role wording.
+    tvChars.forEach(ch => (ch.looks || []).forEach(l => { l.threeViewSrc = ''; }));
+    const PORTRAIT2_URL = 'http://127.0.0.1:' + PORT + '/tv-portrait2.png';
+    tvChars[0].looks[0].src = PORTRAIT2_URL;
+    await G('genPlayletThreeView')();
+    tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(JSON.stringify(tstats.lastImageBody.image) === JSON.stringify([PORTRAIT2_URL]) && !String(tstats.lastImageBody.prompt).includes('第2张参考图') && String(tstats.lastImageBody.prompt).includes('形象与参考图中的正面照完全一致'), 'A58 no sibling sheet -> image[] = [portrait] only, solo role wording', JSON.stringify(tstats.lastImageBody.image));
+    // Two siblings have sheets -> the earliest in project order anchors.
+    tvChars[2].looks[0].threeViewSrc = 'http://127.0.0.1:' + PORT + '/tv-anchor-late.png';
+    tvChars[1].looks[0].threeViewSrc = ANCHOR_URL;
+    await G('genPlayletThreeView')();
+    tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(JSON.stringify(tstats.lastImageBody.image) === JSON.stringify([PORTRAIT2_URL, ANCHOR_URL]), 'A59 earliest sibling sheet wins the anchor slot', JSON.stringify(tstats.lastImageBody.image));
   } catch (e) {
     fail++; fails.push('HARNESS ' + e.message); console.error('HARNESS ERROR', e);
   } finally {
