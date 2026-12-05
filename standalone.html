@@ -291,7 +291,7 @@ span:has(> .inmenu){position:relative}
 .plad-images{min-width:0}
 .plad-tile{position:relative;border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;min-height:180px;margin-bottom:12px;background:var(--surface);box-shadow:var(--inner-hi),var(--shadow-sm)}
 .plad-tile.sel{border-color:rgba(109,124,255,.65);box-shadow:0 0 0 3px rgba(109,124,255,.14)}
-.plad-tile>img{width:100%;height:260px;object-fit:cover;display:block}
+.plad-tile>img{width:100%;height:auto;max-height:560px;object-fit:contain;display:block;background:var(--paper)}
 .plad-tile.cover{min-height:260px}
 .plad-cap{position:absolute;left:10px;bottom:8px;background:rgba(8,10,16,.66);backdrop-filter:blur(4px);color:var(--text);padding:2px 10px;border-radius:20px;font-size:11.5px;z-index:2}
 .plad-imgbtns{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:2}
@@ -334,6 +334,7 @@ span:has(> .inmenu){position:relative}
 .pl-wait{border:1px dashed var(--border-strong);border-radius:12px;padding:12px 14px;margin:10px 0;background:rgba(255,255,255,.015);color:var(--text2)}
 @media(max-width:1000px){.plad-layout{grid-template-columns:1fr}.plad-looks{flex-direction:row;flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
 </style></head>
 <body><div class="layout">
 <nav class="side">
@@ -2694,7 +2695,12 @@ try{
 const rawPrompt=look.desc||(kind+'形象：'+a.name+'（'+(p.style||'短剧风格')+'）');
 const styledPrompt=withStyle(rawPrompt,p);
 const sendPrompt=ASSET_KIND_KEY[kind]==='characters'?portraitPrompt(styledPrompt):styledPrompt;
-const r=await genMedia('image',sendPrompt,{onPoll:()=>ctrl&&ctrl.boost(5)});
+// V22.3: character base portraits are requested at an explicit 9:16 ratio —
+// before this, no ratio parameter was sent at all and the provider's
+// default aspect decided the framing (see QA.md V22.3).
+const genOpts={onPoll:()=>ctrl&&ctrl.boost(5)};
+if(ASSET_KIND_KEY[kind]==='characters')genOpts.ratio='9:16';
+const r=await genMedia('image',sendPrompt,genOpts);
 if(r.real&&r.url){look.src=r.url;a.src=r.url;a.demoNote=''}
 else{a.grad=1+Math.floor(Math.random()*8);look.grad=a.grad;a.src='';a.demoNote='演示模式：未配置图像API，已用占位图刷新'+demoStyleSuffix(p)}
 return true;
@@ -2840,7 +2846,7 @@ const sendPrompt=c.d.type==='characters'?portraitPrompt(styledText):styledText;
 state.pladBusy=true;renderPlayletReview();
 const ctrl=startGenProgress('plad');
 try{
-const r=await genMedia('image',sendPrompt,{onPoll:()=>ctrl.boost(5)});
+const r=await genMedia('image',sendPrompt,{onPoll:()=>ctrl.boost(5),...(c.d.type==='characters'?{ratio:'9:16'}:{})});
 if(r.real&&r.url){look.src=r.url;a.src=assetMainSrc(a)||r.url;a.demoNote=''}
 else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，已生成占位图'+demoStyleSuffix(p)}
 ctrl.finish(true);
@@ -2866,7 +2872,7 @@ const a=document.createElement('a');a.href=c.look.src;a.download=c.a.name+'-'+c.
 // The sheet uses a wide ratio: 21:9 first, with one retry at 16:9 for providers
 // that reject the widest ratio.
 //
-// ----- fixed template control (V22.2) -----
+// ----- fixed template control (V22.2; anchoring replaced in V22.3) -----
 // Why sheets drifted before V22.2: the prompt was one free-form sentence whose
 // dominant variable was the raw look 描述 spliced into the middle — every
 // character effectively received a different layout instruction (some stored
@@ -2876,34 +2882,51 @@ const a=document.createElement('a');a.href=c.look.src;a.download=c.a.name+'-'+c.
 // identity but says nothing about sheet composition — so the model reinvented
 // the panel arrangement on every call. 刘备's sheet was canonical by luck,
 // not by enforcement.
-// The fix: the layout is a CONSTANT (THREE_VIEW_SPEC), never improvised. The
-// sent prompt is assembled only from the spec's parts, with the character's
+// The V22.2 fix: the layout is a CONSTANT (THREE_VIEW_SPEC), never improvised.
+// The sent prompt is assembled only from the spec's parts, with the character's
 // appearance description confined to the single desc slot (the style
 // directive rides inside that slot via withStyle, so style can steer the
-// look but never the layout). On top of that, a second reference — a LAYOUT
-// ANCHOR, an existing sheet of another character in the same project — is
-// sent after the portrait, and the prompt assigns the two references
-// explicit roles: image 1 = who to draw, image 2 = how to lay it out.
+// look but never the layout).
+// V22.2 ALSO sent a second reference — an existing sheet of ANOTHER
+// character in the same project — as a "layout anchor", with text
+// instructions to copy only its composition. That backfired in real use
+// (user screenshot, 2026-12-05): 关羽's regenerated sheet came back with
+// 刘备's FACE in the close-up panel. An image model copies reference
+// CONTENT; a text instruction cannot fence a reference image into
+// "layout only". The logic was wrong, not the wording.
+// V22.3: sibling anchoring is removed entirely — no character's sheet is
+// ever sent as a reference for another character. The second reference is
+// now ONE fixed template image shipped with the site
+// (assets/threeview-template.jpg): a featureless gray mannequin sheet
+// (faceless head close-up / front / side / back on white). It carries the
+// layout and NO identity, so there is nothing in it to leak.
 const THREE_VIEW_SPEC={
 panels:['面部特写','正面全身站立','侧面全身站立','背面全身站立'],
 layout:'角色设定三视图：一张横版宽幅图片，纯白色背景。画面从左到右严格排列恰好四个分格，依次为：面部特写、正面全身站立、侧面全身站立、背面全身站立；四个分格必须是同一个角色、同一套服装与发型，三个全身分格等高、脚底对齐在同一水平线上，全身完整入镜不裁切；分格之间只用干净留白分隔。画面中不得出现任何文字、标签或标注，不得出现道具与背景景物，不得多于或少于四个分格，不得重复出现正面视角。',
 roleSolo:'参考图是该角色的正面照：四个分格中的人物形象与参考图中的正面照完全一致（面部、发型、服装、体型）。',
-roleDual:'第1张参考图是该角色的正面照，是人物身份、面部、发型与服装的唯一依据，四个分格中的人物必须与第1张参考图完全一致；第2张参考图只是版式模板，只复制它的构图版式（四个分格的排列顺序、每格的取景与占比、纯白色背景），绝对不要画成第2张参考图中的人物、服装或发型。',
+roleDual:'第1张参考图是该角色的正面照，是人物身份的唯一依据：四个分格中人物的面部、发型、服装与体型必须与第1张参考图完全一致，并符合下方外观描述；第2张参考图只是一个无脸的灰色人体模型版式模板，只复制它的构图版式（四个分格的排列顺序、每格的取景与占比、纯白色背景），人物的面部只能来自第1张参考图，绝对不要画成第2张参考图中的灰色模型、无脸面孔或素体外观。',
 descLead:'角色外观描述（只决定长相与服装，不得改变上述版式）：'
 };
-// The project's layout anchor: the earliest OTHER character (project order —
-// the core/lead characters come first) that already has a real sheet. The
-// same look index is preferred within that character. Returns {src,name}|null.
-function threeViewAnchor(p,curAsset,li){
-const chars=(p&&p.assets&&p.assets.characters)||[];
-for(const sib of chars){
-  if(!sib||sib===curAsset)continue;
-  if(curAsset&&sib.id&&curAsset.id&&sib.id===curAsset.id)continue;
-  const looks=assetLooks(sib);if(!looks.length)continue;
-  const order=looks.map((l,i)=>i).sort((x,y)=>(x===li?0:1)-(y===li?0:1));
-  for(const i of order){const s=looks[i]&&looks[i].threeViewSrc;if(isRealImageSrc(s))return{src:s,name:sib.name}}
+// The fixed neutral layout template (V22.3): ONE mannequin sheet shipped
+// with the site, loaded once and cached as a data URI (the image API
+// accepts Data URI references). Sources, in order: the file next to the
+// page (same origin as the page itself), then the canonical GitHub Pages
+// copy. Any failure resolves to '' — the caller then falls back to the
+// portrait alone and labels the history note honestly （未用版式模板）.
+let tvTemplateCache='';
+async function loadThreeViewTemplate(){
+if(tvTemplateCache)return tvTemplateCache;
+const sources=['assets/threeview-template.jpg','https://dingsheng8986.github.io/pavo-clone/assets/threeview-template.jpg'];
+for(const src of sources){
+  try{
+    const r=await fetch(src);
+    if(!r||!r.ok)continue;
+    const blob=await r.blob();
+    const uri=await new Promise((resolve,reject)=>{const fr=new FileReader();fr.onload=()=>resolve(String(fr.result||''));fr.onerror=()=>reject(new Error('template read failed'));fr.readAsDataURL(blob)});
+    if(uri&&uri.indexOf('data:image/')===0){tvTemplateCache=uri;return uri}
+  }catch(e){/* try the next source */}
 }
-return null;
+return '';
 }
 function threeViewPrompt(a,look,p,dual){
 const desc=((look.desc||'').trim()||a.name);
@@ -2917,7 +2940,7 @@ if(!look.src){
   const ctrlM=startGenProgress('plad');
   try{
     const descEl=$('#plad-desc');const mainPrompt=portraitPrompt(withStyle((descEl?descEl.value:look.desc)||a.name,p));
-    const rm=await genMedia('image',mainPrompt,{});
+    const rm=await genMedia('image',mainPrompt,{ratio:'9:16'});
     if(rm.real&&rm.url){look.src=rm.url;a.src=assetMainSrc(a)||rm.url;a.demoNote=''}
     else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，正面照为占位图'+demoStyleSuffix(p)}
     ctrlM.finish(true);
@@ -2926,17 +2949,22 @@ if(!look.src){
 }
 // Step 2: the three-view sheet itself (size tier + ratio per the official docs).
 // References go in the top-level image: string[] field in a fixed order:
-// [0] the character's own front portrait (identity), [1] the project's layout
-// anchor — an existing sheet of another character (composition only), when
-// one exists and a real portrait is available. The prompt (THREE_VIEW_SPEC)
-// assigns those roles explicitly. The anchor character's sheet is never
-// modified by this; the first sheet generated in a project becomes its anchor.
+// [0] the character's own front portrait (identity), [1] the FIXED neutral
+// template image (layout only — a faceless gray mannequin sheet shipped
+// with the site; see loadThreeViewTemplate). No other character's sheet is
+// ever sent: V22.2's sibling anchoring leaked the anchor's face into the
+// close-up panel and was removed in V22.3. If the template cannot be
+// loaded, the request falls back to the portrait alone and the history
+// note says so （未用版式模板）.
 state.pladTvBusy=true;renderPlayletReview();
 const ctrl=startGenProgress('plad3v');
 const refSrc=look.src||'';
-const anchor=isRealImageSrc(refSrc)?threeViewAnchor(p,a,li):null;
-const sheetRefs=anchor?[refSrc,anchor.src]:(isRealImageSrc(refSrc)?[refSrc]:[]);
-const sheetPrompt=threeViewPrompt(a,look,p,!!anchor);
+const hasPortrait=isRealImageSrc(refSrc);
+let templateUri='';
+if(hasPortrait&&isConfigured('image')){try{templateUri=await loadThreeViewTemplate()}catch(e){templateUri=''}}
+const useTemplate=!!(hasPortrait&&templateUri);
+const sheetRefs=useTemplate?[refSrc,templateUri]:(hasPortrait?[refSrc]:[]);
+const sheetPrompt=threeViewPrompt(a,look,p,useTemplate);
 const sheetOpts=ratio=>({size:'1K',ratio,...(sheetRefs.length?{refImages:sheetRefs}:{})});
 try{
   let r;
@@ -2949,7 +2977,7 @@ try{
   if(r.real&&r.url){
     look.threeViewSrc=r.url;
     if(r.refDropped)look.tvNote='参考图字段未被接口接受，已自动降级为纯文生图生成';
-    else if(r.refUsed)look.tvNote='由正面照参考生成（图生图）'+(anchor?'；版式参考：'+anchor.name:'');
+    else if(r.refUsed)look.tvNote='由正面照参考生成（图生图）'+(useTemplate?'；版式参考：固定模板':'；未用版式模板');
     else look.tvNote='无真实正面照可参考，已用角色描述文生图';
   }else{
     look.threeViewSrc='';look.tvGrad=1+Math.floor(Math.random()*8);
@@ -3395,5 +3423,6 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(d3cv&&d3cv.addEventListener){let drag=null;d3cv.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY}});d3cv.addEventListener('mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};if(d3CanvasDrag(dx,dy))render3DEditor()});d3cv.addEventListener('mouseup',()=>{drag=null});d3cv.addEventListener('click',e=>{const rect=d3cv.getBoundingClientRect?d3cv.getBoundingClientRect():{left:0,top:0};const mx=e.clientX-rect.left,my=e.clientY-rect.top;const items=state.lastScene3D||[];const hit=[...items].reverse().find(it=>Math.hypot(it.sx-mx,it.sy-my)<Math.max(18,it.scalePx/2));if(hit){selectSceneObj(hit.sec,hit.id)}})}
   if(!LS.get('pavo_popup_seen')){$('#activity-popup').classList.add('open')}
 });
+
 </script>
 </body></html>

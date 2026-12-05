@@ -93,6 +93,12 @@ async function waitFor(fn, timeoutMs = 8000) {
     localStorage.setItem('pavo_api_config', JSON.stringify(cfg));
     ok(G('isConfigured')('llm') && G('isConfigured')('image') && G('isConfigured')('video'), 'A1 all three capabilities configured against mock');
 
+    // V22.3: pin the three-view template loader OFF for the legacy suites
+    // below (they predate it and assert portrait-only sheet requests, and
+    // the harness must not depend on the live Pages file); the V22.3
+    // section at the end re-stubs it per case.
+    sandbox.loadThreeViewTemplate = async () => '';
+
     // Test-connection path (GET /models) succeeds for real now.
     const llmPanel = byId('cfg-llm');
     llmPanel.querySelector('[name=baseUrl]').value = BASE;
@@ -392,37 +398,51 @@ async function waitFor(fn, timeoutMs = 8000) {
     ok(G('threeViewPrompt')({ name: '小满' }, { name: '基础形象', desc: '一位少女' }, proj22).includes('，整体视觉风格：宫崎骏画风'), 'A56 three-view sheet prompt carries the style directive');
     localStorage.removeItem('pavo_playlet_styles');
 
-    // V22.2: fixed three-view template — dual-reference layout anchoring on
-    // the wire. A sibling character's existing sheet rides as image[1] with a
-    // layout-only role; without any sibling sheet the request stays solo.
+    // V22.3: fixed NEUTRAL template replaces V22.2 sibling anchoring. The
+    // wire payload is [portrait, template data URI]; a sibling character's
+    // sheet present in the same project must NEVER ride along — the V22.2
+    // design leaked 刘备's face into 关羽's close-up panel, regression-
+    // tested explicitly in A57b/A59 below.
+    const TPL_URI = 'data:image/jpeg;base64,TVTPLATE';
+    sandbox.loadThreeViewTemplate = async () => TPL_URI;
     const stT = G('getState')();
     stT.playletId = -1; stT.playletAssetDetail = { type: 'characters', idx: 0 }; stT.playletAssetLook = 0;
     const tvChars = G('currentPlaylet')().assets.characters;
     const PORTRAIT_URL = 'http://127.0.0.1:' + PORT + '/tv-portrait.png';
-    const ANCHOR_URL = 'http://127.0.0.1:' + PORT + '/tv-anchor.png';
+    const SIBLING_URL = 'http://127.0.0.1:' + PORT + '/tv-anchor.png';
     tvChars.forEach(ch => (ch.looks || []).forEach(l => { l.threeViewSrc = ''; }));
-    tvChars[1].looks[0].threeViewSrc = ANCHOR_URL;
+    tvChars[1].looks[0].threeViewSrc = SIBLING_URL; // a sibling sheet EXISTS in the project…
     tvChars[0].looks[0].src = PORTRAIT_URL; tvChars[0].looks[0].threeViewSrc = ''; tvChars[0].looks[0].tvNote = '';
     tvChars[0].looks[0].desc = '测试角色，黑色长发，红色外套';
     await G('genPlayletThreeView')();
     let tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
-    ok(JSON.stringify(tstats.lastImageBody.image) === JSON.stringify([PORTRAIT_URL, ANCHOR_URL]), 'A57a sheet request sends image[] = [portrait, layout anchor] in that exact order', JSON.stringify(tstats.lastImageBody.image));
-    ok(String(tstats.lastImageBody.prompt).includes('第2张参考图只是版式模板') && String(tstats.lastImageBody.prompt).includes('绝对不要画成第2张参考图中的人物'), 'A57b sheet prompt assigns image 2 the layout-only role', String(tstats.lastImageBody.prompt).slice(0, 160));
-    ok(G('currentPlaylet')().assets.characters[0].looks[0].tvNote.includes('版式参考：' + tvChars[1].name), 'A57c history note records the anchor character', G('currentPlaylet')().assets.characters[0].looks[0].tvNote);
-    ok(G('currentPlaylet')().assets.characters[0].looks[0].desc === '测试角色，黑色长发，红色外套', 'A57d the stored description is never mutated by sheet generation');
-    // No sibling sheet anywhere -> portrait-only request, solo role wording.
-    tvChars.forEach(ch => (ch.looks || []).forEach(l => { l.threeViewSrc = ''; }));
+    ok(JSON.stringify(tstats.lastImageBody.image) === JSON.stringify([PORTRAIT_URL, TPL_URI]), 'A57a sheet request sends image[] = [portrait, fixed template] in that exact order', JSON.stringify(tstats.lastImageBody.image));
+    ok(!JSON.stringify(tstats.lastImageBody.image || []).includes(SIBLING_URL), 'A57b REGRESSION （刘备-face failure): the sibling sheet present in the project is NOT in the payload', JSON.stringify(tstats.lastImageBody.image));
+    ok(String(tstats.lastImageBody.prompt).includes('无脸的灰色人体模型版式模板') && String(tstats.lastImageBody.prompt).includes('人物的面部只能来自第1张参考图'), 'A57c sheet prompt assigns image 2 the faceless-mannequin layout role', String(tstats.lastImageBody.prompt).slice(0, 160));
+    ok(G('currentPlaylet')().assets.characters[0].looks[0].tvNote.includes('版式参考：固定模板'), 'A57d history note records the fixed template', G('currentPlaylet')().assets.characters[0].looks[0].tvNote);
+    ok(G('currentPlaylet')().assets.characters[0].looks[0].desc === '测试角色，黑色长发，红色外套', 'A57e the stored description is never mutated by sheet generation');
+    // Template unavailable -> portrait-only request, solo role wording, honest note.
+    sandbox.loadThreeViewTemplate = async () => '';
     const PORTRAIT2_URL = 'http://127.0.0.1:' + PORT + '/tv-portrait2.png';
-    tvChars[0].looks[0].src = PORTRAIT2_URL;
+    tvChars[0].looks[0].src = PORTRAIT2_URL; tvChars[0].looks[0].tvNote = '';
     await G('genPlayletThreeView')();
     tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
-    ok(JSON.stringify(tstats.lastImageBody.image) === JSON.stringify([PORTRAIT2_URL]) && !String(tstats.lastImageBody.prompt).includes('第2张参考图') && String(tstats.lastImageBody.prompt).includes('形象与参考图中的正面照完全一致'), 'A58 no sibling sheet -> image[] = [portrait] only, solo role wording', JSON.stringify(tstats.lastImageBody.image));
-    // Two siblings have sheets -> the earliest in project order anchors.
+    ok(JSON.stringify(tstats.lastImageBody.image) === JSON.stringify([PORTRAIT2_URL]) && !String(tstats.lastImageBody.prompt).includes('第2张参考图') && String(tstats.lastImageBody.prompt).includes('形象与参考图中的正面照完全一致'), 'A58 template unavailable -> image[] = [portrait] only, solo role wording', JSON.stringify(tstats.lastImageBody.image));
+    ok(G('currentPlaylet')().assets.characters[0].looks[0].tvNote.includes('未用版式模板'), 'A58b history note honestly records the missing template', G('currentPlaylet')().assets.characters[0].looks[0].tvNote);
+    // Even with TWO sibling sheets in the project, the payload stays
+    // [portrait, template] — siblings never enter the request.
+    sandbox.loadThreeViewTemplate = async () => TPL_URI;
     tvChars[2].looks[0].threeViewSrc = 'http://127.0.0.1:' + PORT + '/tv-anchor-late.png';
-    tvChars[1].looks[0].threeViewSrc = ANCHOR_URL;
     await G('genPlayletThreeView')();
     tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
-    ok(JSON.stringify(tstats.lastImageBody.image) === JSON.stringify([PORTRAIT2_URL, ANCHOR_URL]), 'A59 earliest sibling sheet wins the anchor slot', JSON.stringify(tstats.lastImageBody.image));
+    ok(JSON.stringify(tstats.lastImageBody.image) === JSON.stringify([PORTRAIT2_URL, TPL_URI]) && !JSON.stringify(tstats.lastImageBody.image || []).includes('tv-anchor'), 'A59 two sibling sheets in the project -> payload is still [portrait, template]; no sibling sheet is ever sent', JSON.stringify(tstats.lastImageBody.image));
+    // V22.3: character base-portrait requests carry an explicit 9:16 ratio
+    // (before V22.3 no ratio parameter was sent at all — see QA.md V22.3).
+    const stR = G('getState')();
+    stR.playletId = -1; stR.playletAssetDetail = { type: 'characters', idx: 1 }; stR.playletAssetLook = 0;
+    await G('genPlayletAssetImage')();
+    tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(tstats.lastImageBody.ratio === '9:16', 'A60 character base-portrait request sends ratio 9:16 explicitly', JSON.stringify({ ratio: tstats.lastImageBody.ratio }));
   } catch (e) {
     fail++; fails.push('HARNESS ' + e.message); console.error('HARNESS ERROR', e);
   } finally {

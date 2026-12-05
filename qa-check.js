@@ -367,23 +367,29 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
     ok(js.includes(s), 'S23a V22 function defined: ' + s);
   ok(js.includes('整体视觉风格：') && js.includes('customStyles().includes(s)'), 'S23b named styles append ，整体视觉风格：{name}; saved custom styles append their text verbatim');
   ok(js.includes('const styledPrompt=withStyle(prompt,p)') && js.includes('anchorImagePrompt(styledPrompt,use)') && js.includes('anchorVideoPrompt(styledPrompt,httpRefs)'), 'S23c keyframe + video send-drafts are built from the styled prompt');
-  ok(js.includes('portraitPrompt(styledPrompt)') && js.includes('portraitPrompt(withStyle(') && js.includes('threeViewPrompt(a,look,p,dual)'), 'S23d asset regen, asset-detail generation and three-view all pass through withStyle (V22.2: sheet prompt signature extended with the dual-ref flag)');
+  ok(js.includes('portraitPrompt(styledPrompt)') && js.includes('portraitPrompt(withStyle(') && js.includes('threeViewPrompt(a,look,p,dual)'), 'S23d asset regen, asset-detail generation and three-view all pass through withStyle (V22.3: sheet prompt signature carries the template flag)');
   ok(js.includes('assets/styles/') && js.includes('onerror="this.style.display=\'none\'"'), 'S23e style cards render a thumbnail image with the gradient as fallback');
   const cssSrc23 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
   ok(cssSrc23.includes('.pl-style .cover img'), 'S23f style thumbnail img fills its cover tile');
 }
 
-// S24: V22.2 — fixed three-view template control (single spec constant + layout anchor)
+// S24: V22.3 — fixed three-view template control (single spec constant +
+// neutral mannequin template image; V22.2 sibling anchoring removed)
 {
   ok(js.includes('const THREE_VIEW_SPEC={'), 'S24a the sheet layout lives in ONE canonical spec constant');
   ok(js.includes("panels:['面部特写','正面全身站立','侧面全身站立','背面全身站立']"), 'S24b spec fixes the panel order: 面部特写 → 正面 → 侧面 → 背面');
   for (const s of ['恰好四个分格', '三个全身分格等高、脚底对齐在同一水平线上', '不得出现任何文字、标签或标注', '不得出现道具与背景景物', '不得多于或少于四个分格', '不得重复出现正面视角'])
     ok(js.includes(s), 'S24c spec layout/negative marker present: ' + s);
-  ok(js.includes('第2张参考图只是版式模板') && js.includes('绝对不要画成第2张参考图中的人物、服装或发型'), 'S24d dual-reference role assignment: image 2 is layout-only, never the person');
+  ok(js.includes('第2张参考图只是一个无脸的灰色人体模型版式模板') && js.includes('人物的面部只能来自第1张参考图') && js.includes('绝对不要画成第2张参考图中的灰色模型'), 'S24d dual-reference role assignment: image 2 is the faceless mannequin template, layout-only');
   ok(js.includes('只决定长相与服装，不得改变上述版式'), 'S24e the appearance description is confined to a single fenced slot');
-  ok(js.includes('function threeViewAnchor') && js.includes('版式参考：'), 'S24f layout-anchor finder + history-note label present');
-  ok(js.includes('const sheetRefs=anchor?[refSrc,anchor.src]') && js.includes('refImages:sheetRefs'), 'S24g sheet request sends image[] = [portrait, anchor] in that order');
+  ok(js.includes('function loadThreeViewTemplate') && js.includes('版式参考：固定模板') && js.includes('未用版式模板'), 'S24f fixed-template loader + honest success/fallback history notes present');
+  ok(js.includes('const sheetRefs=useTemplate?[refSrc,templateUri]:(hasPortrait?[refSrc]:[])') && js.includes('refImages:sheetRefs'), 'S24g sheet request sends image[] = [portrait, template] in that order (portrait-only fallback)');
   ok(!js.includes('依次排列同一角色的四个视角'), 'S24h the old free-form sheet sentence is gone (no second layout source)');
+  ok(!js.includes('threeViewAnchor'), 'S24i REGRESSION GUARD （刘备-face failure): sibling-sheet anchoring is gone — no character sheet can be sent as another character\'s reference');
+  ok(js.includes("sources=['assets/threeview-template.jpg','https://dingsheng8986.github.io/pavo-clone/assets/threeview-template.jpg']"), 'S24j template loads from the page-relative file first, the GitHub Pages copy second');
+  ok(js.includes("genOpts.ratio='9:16'") && js.includes("{ratio:'9:16'}"), 'S24k character base-portrait requests carry an explicit 9:16 ratio');
+  const cssSrc24 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  ok(cssSrc24.includes('.plad-tile>img{width:100%;height:auto;max-height:560px;object-fit:contain'), 'S24l main portrait tile displays the FULL image (contain, capped height) instead of cover-cropping it');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);
