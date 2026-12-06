@@ -832,7 +832,7 @@ span:has(> .inmenu){position:relative}
 // actually executing before generating (the V22.7 live test verified the
 // SERVED file at ?v=<hash> yet the note proved the EXECUTING tab was a
 // stale build — the stamp closes that gap: read it off the page itself).
-const APP_BUILD='V22.10';
+const APP_BUILD='V22.11';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -2050,8 +2050,22 @@ function composeScenePrompt(name,ctx,style){
   const d=stripTrail(ctx)||('一处「'+name+'」场景，环境布置贴合剧情氛围，陈设真实自然，光线柔和');
   return d+'。画面风格为'+(style||'现代都市写实风')+'，色彩温暖，细节丰富，光影柔和。';
 }
+// V22.11: the ctx fed into a prop description comes from script sentences
+// / LLM output / seed text and routinely drags scene placement and people
+// along ("停在草庐门前", "由南宫英雄牵着出场", "开来的座驾"). Those whole
+// clauses are dropped at composition time so a NEWLY composed prop
+// description is object-only in its BODY too, not just in its headline —
+// the same class of fix V15 applied to character descriptions. Only whole
+// clauses matching person/scene markers are dropped; the prop subject
+// itself (which may be an animal or a vehicle) is never a marker.
+const PROP_CTX_DROP=/牵着|牵一|骑着|骑上|驾驶|开着|开来|驶入|停在|停放|出场|门前|雪地|环境|场景|座驾|拜访|反差|手中|手里|身旁|旁边站着|站着一位|站着一个/;
+function sanitizePropCtx(ctx){
+  const parts=String(ctx||'').split(/[，,；;。]/).map(s=>s.trim()).filter(Boolean);
+  const kept=parts.filter(s=>!PROP_CTX_DROP.test(s));
+  return kept.join('，');
+}
 function composePropPrompt(name,ctx){
-  const d=stripTrail(ctx)||('道具「'+name+'」，完整呈现其材质、颜色与结构细节');
+  const d=stripTrail(sanitizePropCtx(ctx))||('道具「'+name+'」，完整呈现其材质、颜色与结构细节');
   return '独立道具产品摄影，纯白色背景，无人物、无环境。'+d+'。完整展示道具本体，不裁切，不单独展示局部组件。采用干净清晰的产品摄影方式，准确表现材质、纹理、颜色、结构、功能和细节。';
 }
 function makeAssetV2(kind,name,desc,style,gradSeed){
@@ -2112,7 +2126,10 @@ function derivePlayletAssets(text,llmAssets,style){
       // V15: a raw LLM desc is kept as-is only when it is substantial — except
       // character descs carrying three-view wording, which would make the base
       // portrait come out as a sheet; those fall back to the composed portrait.
-      if(raw&&(raw.length>60||raw.includes('三视图')||raw.includes('独立道具产品摄影'))&&!(kind==='characters'&&raw.includes('三视图')))a.looks[0].desc=raw;
+      // V22.11: an LLM prop desc carrying person/scene markers is likewise
+      // rejected — the composed (ctx-sanitized) prop description stays, so
+      // a newly extracted prop description is object-only end to end.
+      if(raw&&(raw.length>60||raw.includes('三视图')||raw.includes('独立道具产品摄影'))&&!(kind==='characters'&&raw.includes('三视图'))&&!(kind==='props'&&PROP_CTX_DROP.test(raw)))a.looks[0].desc=raw;
       if(kind==='characters'&&xi<3)a.lead=true;
       return a;
     });
@@ -2163,7 +2180,7 @@ function buildPlayletEpisodes(scriptText,count,refs,llmEps){
 async function parsePlayletWithLLM(text){
   if(!isConfigured('llm'))return null;
   try{
-    const r=await callReal('llm','请根据下面的短剧剧本/创意，只输出 JSON（不要多余文字）：{"title":"剧名","genre":"故事类型","audience":"目标受众","summary":"剧情概要","episodes":[{"title":"分集标题"}],"assets":{"characters":[{"name":"角色真实姓名（取自剧本，禁止用主角/配角）","desc":"外貌与服装描述（单人正面全身形象，纯白背景；只写本人外貌服装气质，禁止三视图/多视角表述）"}],"scenes":[{"name":"场景真实名称（取自剧本）","desc":"环境描述"}],"props":[{"name":"道具真实名称（取自剧本）","desc":"道具描述"}]}}\n内容：\n'+String(text||'').slice(0,4000),{});
+    const r=await callReal('llm','请根据下面的短剧剧本/创意，只输出 JSON（不要多余文字）：{"title":"剧名","genre":"故事类型","audience":"目标受众","summary":"剧情概要","episodes":[{"title":"分集标题"}],"assets":{"characters":[{"name":"角色真实姓名（取自剧本，禁止用主角/配角）","desc":"外貌与服装描述（单人正面全身形象，纯白背景；只写本人外貌服装气质，禁止三视图/多视角表述）"}],"scenes":[{"name":"场景真实名称（取自剧本）","desc":"环境描述"}],"props":[{"name":"道具真实名称（取自剧本）","desc":"道具本体描述（只写道具本身的材质、颜色、结构与细节；禁止出现人物、骑手、驾驶者，禁止场景与环境描写）"}]}}\n内容：\n'+String(text||'').slice(0,4000),{});
     const m=String(r.text||'').match(/\{[\s\S]*\}/);if(!m)return null;
     const j=JSON.parse(m[0]);return (j&&typeof j==='object')?j:null;
   }catch(e){return null}
@@ -2472,10 +2489,10 @@ function buildTemplatePlaylet(){
     tplAsset('scenes','隆中',composeScenePrompt('隆中','三国隆中，草庐坐落在青山绿水之间，茅檐低小，溪上青青草，环境清幽古朴',STY),false,[{name:'雪景',desc:composeScenePrompt('隆中','雪夜的隆中草庐，大雪纷飞，草庐与山路覆满白雪，灯火在风雪中摇曳',STY),src:'',grad:2}])
   ];
   const props=[
-    tplAsset('props','路虎揽胜',composePropPrompt('路虎揽胜','一辆黑色路虎揽胜越野车，车身高大方正，在雪地中格外醒目，与三国草庐形成强烈的时空反差')),
-    tplAsset('props','旧轿车',composePropPrompt('旧轿车','一辆略显破旧的轿车，车漆斑驳，是三兄弟第二次拜访时开来的座驾')),
-    tplAsset('props','摩托',composePropPrompt('摩托','一辆现代摩托车，停在草庐门前，与古风环境形成强烈的反差萌')),
-    tplAsset('props','白马',composePropPrompt('白马','一匹通体雪白的骏马，毛色光亮，神骏非凡，由南宫英雄牵着出场'))
+    tplAsset('props','路虎揽胜',composePropPrompt('路虎揽胜','一辆黑色路虎揽胜越野车，车身高大方正，线条硬朗，车漆亮泽，做工精致')),
+    tplAsset('props','旧轿车',composePropPrompt('旧轿车','一辆略显破旧的轿车，车漆斑驳，车身带有岁月痕迹')),
+    tplAsset('props','摩托',composePropPrompt('摩托','一辆现代摩托车，车身线条流畅，黑色与金属银配色，质感硬朗')),
+    tplAsset('props','白马',composePropPrompt('白马','一匹通体雪白的骏马，毛色光亮，体态健美，神骏非凡'))
   ];
   const shots=[
     tplShot('首次拜访·摩托',[R('隆中'),R('摩托'),R('刘备'),R('关羽'),R('张飞'),R('仆人')],[
@@ -2793,6 +2810,26 @@ const t=String(text||'');
 if(!t||t.includes('三视图'))return t;
 return t+PORTRAIT_FRAME_SUFFIX;
 }
+// ----- prop object-only guard (V22.11) -----
+// A prop's base image is the OBJECT ALONE on pure white — the original's
+// prop cards never show a scene or a person. Stored prop descriptions are
+// composed from script sentences and seed text, so their BODIES routinely
+// carry scene/person clauses （摩托车 "停在草庐门前，与古风环境形成强烈
+// 的反差萌"; 白马 "由南宫英雄牵着出场") that the composed object-only
+// headline cannot outvote — the live template project shipped exactly
+// those two defects: a 摩托车 WITH a background and a 白马 WITH a person
+// holding it. The guard is appended to the SENT prompt only, as a closing
+// highest-priority clause that explicitly overrides earlier scene/person
+// wording; the stored 描述 is never modified. The ban targets PEOPLE and
+// SCENERY only — a prop may itself be an animal （白马） or a vehicle, and
+// the guard never bans the prop subject itself. A prompt that already
+// carries the guard's marker is sent unchanged (no double-append).
+const PROP_GUARD_SUFFIX='。画面要求（最高优先级）：只呈现道具本体，道具主体单独呈现，纯白色背景，无场景、无环境；画面中不得出现任何人物、人形、骑手或驾驶者；若前文描述涉及场景、环境或人物，一律以本句为准将其忽略；道具主体居中并尽量占满画面，完整呈现不裁切。';
+function propPrompt(text){
+const t=String(text||'');
+if(!t||t.includes('只呈现道具本体'))return t;
+return t+PROP_GUARD_SUFFIX;
+}
 // ----- bounded image storage + compaction (V22.10) -----
 // Live V22.9 verification proved the generation + composition pipeline
 // works end-to-end against real Agnes (resp=b64 for portrait and strip,
@@ -2980,7 +3017,7 @@ const looks=assetLooks(a);const look=looks[0];
 try{
 const rawPrompt=look.desc||(kind+'形象：'+a.name+'（'+(p.style||'短剧风格')+'）');
 const styledPrompt=withStyle(rawPrompt,p);
-const sendPrompt=ASSET_KIND_KEY[kind]==='characters'?portraitPrompt(styledPrompt):styledPrompt;
+const sendPrompt=ASSET_KIND_KEY[kind]==='characters'?portraitPrompt(styledPrompt):ASSET_KIND_KEY[kind]==='props'?propPrompt(styledPrompt):styledPrompt;
 // V22.3: character base portraits are requested at an explicit 9:16 ratio —
 // before this, no ratio parameter was sent at all and the provider's
 // default aspect decided the framing (see QA.md V22.3).
@@ -3141,7 +3178,7 @@ async function genPlayletAssetImage(){
 const c=currentAssetDetail();if(!c)return;const{p,a,look}=c;
 const descEl=$('#plad-desc');const promptText=(descEl?descEl.value:look.desc)||a.name;
 const styledText=withStyle(promptText,p);
-const sendPrompt=c.d.type==='characters'?portraitPrompt(styledText):styledText;
+const sendPrompt=c.d.type==='characters'?portraitPrompt(styledText):c.d.type==='props'?propPrompt(styledText):styledText;
 state.pladBusy=true;renderPlayletReview();
 const ctrl=startGenProgress('plad');
 try{
@@ -3226,9 +3263,15 @@ const a=document.createElement('a');a.href=c.look.src;a.download=c.a.name+'-'+c.
 // also bans animals/mounts outright: 南宫英雄's old sheet had the white
 // horse from his portrait standing in panel 2, because nothing told the
 // model that background content of the portrait stays out of the sheet.
+// V22.11: the spec now also fixes FRAMING — each panel's figure must fill
+// ≥90% of the panel height, head near the top edge, feet at the bottom
+// edge, narrow side margins, with far-shot / small-figure / large-blank
+// negatives. Before this the spec fixed panel ORDER and content but said
+// nothing about scale, and live sheets came back as far shots: correct
+// panels, tiny figures, wide empty margins.
 const THREE_VIEW_SPEC={
 panels:['正面全身站立','侧面全身站立','背面全身站立'],
-layout:'角色设定三视图：一张横版图片，纯白色背景。画面从左到右严格排列恰好三个全身分格，依次为：正面全身站立、侧面全身站立、背面全身站立；三个分格必须是同一个角色、同一套服装与发型，三个分格等高、脚底对齐在同一水平线上，全身完整入镜不裁切；分格之间只用干净留白分隔。画面中不得出现任何文字、标签或标注；不得出现面部特写或半身像分格；不得多于或少于三个分格；不得出现动物、坐骑或场景景物，角色手中的物品与正面照保持一致。',
+layout:'角色设定三视图：一张横版图片，纯白色背景。画面从左到右严格排列恰好三个全身分格，依次为：正面全身站立、侧面全身站立、背面全身站立；三个分格必须是同一个角色、同一套服装与发型，三个分格等高、脚底对齐在同一水平线上，全身完整入镜不裁切；每个分格中的人物必须撑满分格：人物高度不低于分格高度的90%，头顶接近分格上边缘、脚底落在分格下边缘，左右两侧只留很窄的边距；不得使用远景构图，不得让人物在分格中显得过小，不得出现大面积空白留白；分格之间只用干净留白分隔。画面中不得出现任何文字、标签或标注；不得出现面部特写或半身像分格；不得多于或少于三个分格；不得出现动物、坐骑或场景景物，角色手中的物品与正面照保持一致。',
 roleSolo:'参考图是该角色的正面照：三个分格中的人物形象与参考图中的正面照完全一致（面部、发型、服装、体型）；只画正面照中的人物本人与其服装，正面照背景中出现的动物、坐骑、道具或景物一律不得画入画面。',
 roleDual:'第1张参考图是该角色的正面照，是人物身份的唯一依据：三个分格中人物的面部、发型、服装与体型必须与第1张参考图完全一致，并符合下方外观描述；只画第1张参考图中的人物本人与其服装，第1张参考图背景中出现的动物、坐骑、道具或景物一律不得画入画面；第2张参考图只是一个无脸的灰色人体模型版式模板，只复制它的构图版式（三个分格的排列顺序、每格的取景与占比、纯白色背景），人物的面部只能来自第1张参考图，绝对不要画成第2张参考图中的灰色模型、无脸面孔或素体外观。',
 descLead:'角色外观描述（只决定长相与服装，不得改变上述版式）：'

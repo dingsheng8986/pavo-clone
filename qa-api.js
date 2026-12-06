@@ -600,6 +600,51 @@ async function waitFor(fn, timeoutMs = 8000) {
     const html74 = G('playletAssetDetailHtml')(G('currentPlaylet')());
     ok(html74.includes('拼合失败：portrait-url') && html74.includes('拼合诊断：') && html74.includes('失败环节=portrait-url') && html74.includes('正面照=url') && html74.includes('生成时间 ') && !!lk65.tvTime, 'A74 V22.9 render-level: the asset-detail caption area shows the current generation note (reason clause) + diag line (kinds + failing leg) + generation time', String(lk65.tvTime));
     lk65.desc = origDesc68; byId('plad-desc').value = origDesc68;
+
+    // V22.11: per-type generation guards on the wire. A prop whose STORED
+    // description carries scene/person clauses in its body (the live
+    // defects: 摩托车 with a background, 白马 with a person) must still
+    // produce an object-only request — the closing guard clause outvotes
+    // the body — while the stored description stays byte-identical.
+    const propDescScene = '独立道具产品摄影，纯白色背景，无人物、无环境。一辆现代摩托车，停在草庐门前，与古风环境形成强烈的反差萌。完整展示道具本体，不裁切，不单独展示局部组件。采用干净清晰的产品摄影方式，准确表现材质、纹理、颜色、结构、功能和细节。';
+    const proj75 = { id: 987301, title: 'V22.11道具守卫', style: '', assets: { characters: [], scenes: [], props: [{ id: 'v211mt', name: '摩托', looks: [{ name: '基础形象', desc: propDescScene, src: '', grad: 3 }] }] }, episodes: [] };
+    await G('regenAssetCore')(proj75, '道具', proj75.assets.props[0], null);
+    let s75 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    const sentProp75 = String(s75.lastImageBody.prompt || '');
+    ok(sentProp75.includes('只呈现道具本体') && sentProp75.includes('不得出现任何人物、人形、骑手或驾驶者') && sentProp75.includes('道具主体居中并尽量占满画面') && sentProp75.includes('一律以本句为准将其忽略'), 'A75 prop regen (library/batch core): the payload carries the object-only guard as a closing override, even though the stored desc body names a scene', sentProp75.slice(-140));
+    ok(proj75.assets.props[0].looks[0].desc === propDescScene, 'A75b the STORED prop description is byte-identical after generation (guard is send-time only)');
+    // A prop that IS an animal: the guard bans the person, never the horse.
+    const proj76 = { id: 987302, title: 'V22.11白马', style: '', assets: { characters: [], scenes: [], props: [{ id: 'v211bm', name: '白马', looks: [{ name: '基础形象', desc: '一匹通体雪白的骏马，毛色光亮，神骏非凡，由南宫英雄牵着出场', src: '', grad: 2 }] }] }, episodes: [] };
+    await G('regenAssetCore')(proj76, '道具', proj76.assets.props[0], null);
+    s75 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    const sentProp76 = String(s75.lastImageBody.prompt || '');
+    ok(sentProp76.includes('一匹通体雪白的骏马') && sentProp76.includes('不得出现任何人物、人形、骑手或驾驶者') && sentProp76.includes('只呈现道具本体'), 'A76 白马 prop: the horse (the prop subject itself) rides in the payload while the guard bans the person leading it', sentProp76.slice(-140));
+    ok(proj76.assets.props[0].looks[0].desc === '一匹通体雪白的骏马，毛色光亮，神骏非凡，由南宫英雄牵着出场', 'A76b the STORED 白马 description is byte-identical after generation');
+    // Asset-detail 智能生成 path for a prop: a user-edited scene-laden
+    // desc text is guarded on the wire too.
+    const stT77 = G('getState')();
+    stT77.playletId = -1; stT77.playletAssetDetail = { type: 'props', idx: 0 }; stT77.playletAssetLook = 0;
+    const prop77 = G('currentPlaylet')().assets.props[0];
+    const origDesc77 = prop77.looks[0].desc;
+    byId('plad-desc').value = '一辆现代摩托车，停在草庐门前，旁边站着一位骑手';
+    await G('genPlayletAssetImage')();
+    s75 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    const sentProp77 = String(s75.lastImageBody.prompt || '');
+    ok(sentProp77.includes('只呈现道具本体') && sentProp77.includes('不得出现任何人物、人形、骑手或驾驶者'), 'A77 asset-detail 智能生成 for a prop carries the object-only guard on the wire', sentProp77.slice(-140));
+    ok(prop77.looks[0].desc === origDesc77, 'A77b the stored prop description is unchanged by detail-page generation');
+    byId('plad-desc').value = origDesc77;
+    // Three-view strip payload: the fill-frame requirement rides along.
+    const stT78 = G('getState')();
+    stT78.playletId = -1; stT78.playletAssetDetail = { type: 'characters', idx: 0 }; stT78.playletAssetLook = 0;
+    sandbox.loadThreeViewTemplate = async () => TPL_URI;
+    const lk78 = G('currentPlaylet')().assets.characters[0].looks[0];
+    const origDesc78 = lk78.desc;
+    lk78.src = PORTRAIT2_URL; lk78.threeViewSrc = ''; lk78.tvStripSrc = ''; lk78.tvNote = ''; lk78.tvFallback = false;
+    await G('genPlayletThreeView')();
+    s75 = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    const sentTv78 = String(s75.lastImageBody.prompt || '');
+    ok(sentTv78.includes('人物高度不低于分格高度的90%') && sentTv78.includes('头顶接近分格上边缘') && sentTv78.includes('不得使用远景构图') && sentTv78.includes('不得出现大面积空白留白'), 'A78 three-view strip payload carries the fill-frame requirement + far-shot negatives', sentTv78.slice(0, 200));
+    ok(lk78.desc === origDesc78, 'A78b the stored character description is unchanged by sheet generation');
   } catch (e) {
     fail++; fails.push('HARNESS ' + e.message); console.error('HARNESS ERROR', e);
   } finally {

@@ -1687,6 +1687,40 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ['pavo_playlets', 'pavo_playlet_template', 'pavo_playlet_samples'].forEach(k => localStorage.removeItem(k));
   }
 
+  // R51: V22.11 — per-type generation guards. propPrompt is the prop
+  // analogue of portraitPrompt: a send-time-only closing clause that
+  // outvotes scene/person wording inside a stored description's body.
+  // composePropPrompt now sanitizes its ctx so newly composed prop
+  // descriptions are object-only in the body too, and derivePlayletAssets
+  // rejects marker-carrying LLM prop descs.
+  {
+    const plain = '一辆现代摩托车，停在草庐门前';
+    const guarded = G('propPrompt')(plain);
+    ok(guarded.startsWith(plain) && guarded.includes('只呈现道具本体') && guarded.includes('纯白色背景，无场景、无环境') && guarded.includes('不得出现任何人物、人形、骑手或驾驶者') && guarded.includes('道具主体居中并尽量占满画面'), 'R51a prop guard appends the object-only closing clause (subject alone, pure white, no scene, no people/rider/driver, subject fills frame)', guarded);
+    ok(G('propPrompt')(guarded) === guarded && G('propPrompt')('') === '', 'R51b prop guard is idempotent (marker-carrying prompt sent unchanged) and leaves empty text alone');
+    const horse = G('composePropPrompt')('白马', '一匹通体雪白的骏马，毛色光亮，神骏非凡，由南宫英雄牵着出场');
+    ok(horse.startsWith('独立道具产品摄影') && horse.includes('一匹通体雪白的骏马') && horse.includes('神骏非凡') && !horse.includes('牵着') && !horse.includes('出场') && !horse.includes('南宫英雄'), 'R51c prop composition keeps the SUBJECT (the horse itself) and drops the person clause （牵着出场）', horse);
+    const moto = G('composePropPrompt')('摩托', '一辆现代摩托车，停在草庐门前，与古风环境形成强烈的反差萌');
+    ok(moto.includes('一辆现代摩托车') && !moto.includes('草庐') && !moto.includes('反差') && moto.indexOf('环境') === moto.lastIndexOf('环境'), 'R51d prop composition drops scene-placement clauses （停在草庐门前 / 环境反差）, keeping the object clause (the only 环境 left is the headline 无环境）', moto);
+    const car = G('composePropPrompt')('旧轿车', '一辆略显破旧的轿车，车漆斑驳，是三兄弟第二次拜访时开来的座驾');
+    ok(car.includes('车漆斑驳') && !car.includes('座驾') && !car.includes('拜访'), 'R51e prop composition drops driver clauses （开来的座驾）', car);
+    // LLM branch: a marker-carrying prop desc is NOT stored raw; a clean
+    // substantial one is.
+    const rawBad = '一辆黑色摩托车，车身线条硬朗，金属质感强，细节做工精致，轮胎纹路清晰，排气管锃亮，仪表盘完整，车把与后视镜齐全，骑手穿着皮衣驾驶着它停在草庐门前亮相，格外醒目耀眼';
+    const derivedBad = G('derivePlayletAssets')('剧本', { characters: [], scenes: [], props: [{ name: '摩托', desc: rawBad }] }, '三国真人古风');
+    const storedBad = derivedBad.props[0].looks[0].desc;
+    ok(storedBad !== rawBad && storedBad.startsWith('独立道具产品摄影') && !storedBad.includes('骑手') && !storedBad.includes('驾驶') && storedBad.includes('车身线条硬朗'), 'R51f LLM prop desc with person/scene markers is rejected; the composed (sanitized) description is stored instead', storedBad);
+    const rawGood = '一柄青铜宝剑，剑身修长，剑刃锋利，剑柄缠绕黑色丝绳，剑格雕刻云纹，整体做工精细，寒光凛冽，保存完好无损，剑鞘为黑漆木鞘，配有铜制吞口与剑穗，重量适中，握感沉稳';
+    const derivedGood = G('derivePlayletAssets')('剧本', { characters: [], scenes: [], props: [{ name: '宝剑', desc: rawGood }] }, '三国真人古风');
+    ok(derivedGood.props[0].looks[0].desc === rawGood, 'R51g a clean substantial LLM prop desc is still stored verbatim');
+    // Three-view spec: framing is part of the canonical layout constant
+    // (asserted on the assembled prompt — a top-level const is not
+    // reachable through the sandbox global, its output is).
+    const tvp = G('threeViewPrompt')({ name: '测试' }, { name: '基础形象', desc: '测试角色' }, { style: '' }, false);
+    ok(tvp.includes('人物高度不低于分格高度的90%') && tvp.includes('头顶接近分格上边缘') && tvp.includes('脚底落在分格下边缘') && tvp.includes('不得使用远景构图') && tvp.includes('不得出现大面积空白留白'), 'R51h the assembled three-view prompt carries the fill-frame requirement + far-shot negatives from THREE_VIEW_SPEC');
+    ok(tvp.indexOf('人物高度不低于分格高度的90%') < tvp.indexOf('角色外观描述'), 'R51i the fill-frame wording sits inside the layout head, before the appearance slot (style/desc cannot dilute it)');
+  }
+
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));
   process.exit(fail ? 1 : 0);

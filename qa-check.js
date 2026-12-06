@@ -486,6 +486,22 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes("if(look.threeViewSrc){setF(look,'tvStripSrc','')}") && js.includes("setF(look,'threeViewSrc',cs)"), 'S30h compaction drops data-URI strip duplicates but MOVES a lone strip into the sheet slot (a current image is never deleted)');
 }
 
+// S31: V22.11 — per-type generation LOGIC. Three live defects, one class:
+// the send-time prompt did not enforce the asset type's framing rules.
+// (1) Three-view strips came back as FAR SHOTS (spec fixed panel order
+// and content but never scale). (2) A 摩托车 prop image carried a scene
+// background. (3) A 白马 prop image included a PERSON — stored prop
+// descriptions carry scene/person clauses in their bodies that the
+// composed object-only headline could not outvote, and props had no
+// send-time guard at all (characters have portraitPrompt since V15).
+{
+  ok(js.includes('人物高度不低于分格高度的90%') && js.includes('头顶接近分格上边缘') && js.includes('脚底落在分格下边缘') && js.includes('不得使用远景构图') && js.includes('不得出现大面积空白留白'), 'S31a THREE_VIEW_SPEC fixes framing: figure fills >=90% of panel height, head at top edge, feet at bottom edge, far-shot / large-blank negatives');
+  ok(js.includes('function propPrompt') && js.includes('只呈现道具本体') && js.includes('不得出现任何人物、人形、骑手或驾驶者') && js.includes('道具主体居中并尽量占满画面') && js.includes("t.includes('只呈现道具本体')"), 'S31b prop object-only guard exists (closing highest-priority clause; no people/rider/driver; subject centered and filling the frame; marker prevents double-append)');
+  ok(js.includes("ASSET_KIND_KEY[kind]==='props'?propPrompt(styledPrompt)") && js.includes("c.d.type==='props'?propPrompt(styledText)"), 'S31c prop guard wired into BOTH send paths: regenAssetCore (library regen + batch) and genPlayletAssetImage (asset-detail 智能生成）');
+  ok(js.includes('function sanitizePropCtx') && js.includes('const PROP_CTX_DROP=') && js.includes('道具本体描述（只写道具本身的材质、颜色、结构与细节；禁止出现人物、骑手、驾驶者，禁止场景与环境描写）') && js.includes("kind==='props'&&PROP_CTX_DROP.test(raw)"), 'S31d composition is object-only too: prop ctx clauses with person/scene markers are dropped, the LLM extraction prompt asks for object-only prop descs, and a marker-carrying LLM prop desc is rejected in favour of the composed one');
+  ok(js.includes("composePropPrompt('白马','一匹通体雪白的骏马，毛色光亮，体态健美，神骏非凡')") && js.includes("composePropPrompt('摩托','一辆现代摩托车，车身线条流畅，黑色与金属银配色，质感硬朗')") && !js.includes('神骏非凡，由南宫英雄牵着出场') && !js.includes('停在草庐门前，与古风环境形成强烈的反差萌'), 'S31e template seed prop ctxs are object-only (the two live defects\' source text is gone; TPL_SEED_VERSION deliberately NOT bumped — stored user data is covered by the send-time guard instead)');
+}
+
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);
 if (fails.length) { console.log('FAILURES:\n- ' + fails.join('\n- ')); }
 process.exit(fail ? 1 : 0);
