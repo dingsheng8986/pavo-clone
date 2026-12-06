@@ -1471,6 +1471,37 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const tileNp47 = G('threeViewTileHtml')({ src: '', threeViewSrc: 'http://x/strip.png', tvStripSrc: 'http://x/strip.png', tvFallback: true });
     ok(!tileNp47.includes('plad-sheetfb') && tileNp47.includes('http://x/strip.png'), 'R47s3 fallback without a real portrait keeps the plain strip image');
     ok(G('makePlayletLook')('基础形象', '', 1).tvFallback === false, 'R47t fresh looks carry tvFallback=false');
+
+    // ---------- R48: V22.6 base64 portrait storage + quota guard ----------
+    // The harness localStorage is a Map-backed stub; estimateStoredChars
+    // reads the three playlet keys, so tests pre-fill them deterministically.
+    const store48 = G('storePortraitSrc');
+    ['pavo_playlets', 'pavo_playlet_template', 'pavo_playlet_samples'].forEach(k => localStorage.removeItem(k));
+    const lk48a = { src: '', portraitB64: false };
+    ok(store48(lk48a, 'data:image/png;base64,AAA', 'http://x/p.png') === true && lk48a.src === 'data:image/png;base64,AAA' && lk48a.portraitB64 === true, 'R48a empty storage: Data URI portrait is stored with portraitB64=true', lk48a.src.slice(0, 30));
+    // Near-full storage: the projected total passes the budget -> URL fallback.
+    localStorage.setItem('pavo_playlets', 'x'.repeat(1999990));
+    const lk48b = { src: '', portraitB64: false };
+    ok(store48(lk48b, 'data:image/png;base64,AAA', 'http://x/p.png') === false && lk48b.src === 'http://x/p.png' && lk48b.portraitB64 === false, 'R48b quota guard: a Data URI that would pass the budget falls back to the HTTP URL with portraitB64=false', lk48b.src);
+    // Same full storage, but no URL to fall back to: the image is kept anyway.
+    const lk48c = { src: '', portraitB64: false };
+    ok(store48(lk48c, 'data:image/png;base64,AAA', '') === true && lk48c.src === 'data:image/png;base64,AAA' && lk48c.portraitB64 === true, 'R48c quota guard with no fallback URL keeps the Data URI (losing the image is worse)');
+    // A plain URL result stores as-is with the flag off.
+    const lk48d = { src: '', portraitB64: false };
+    ok(store48(lk48d, 'http://x/p.png', 'http://x/p.png') === false && lk48d.src === 'http://x/p.png' && lk48d.portraitB64 === false, 'R48d plain URL portrait stores as-is with portraitB64=false');
+    localStorage.removeItem('pavo_playlets');
+    // Fresh looks carry the flag; legacy looks backfill it on load.
+    ok(G('makePlayletLook')('基础形象', '', 1).portraitB64 === false, 'R48e fresh looks carry portraitB64=false');
+    const p48 = { id: 4801, title: 't', assets: { characters: [{ id: 'c48', name: '甲', looks: [{ name: '基础形象', desc: '', src: 'http://x/p.png' }] }], scenes: [], props: [] }, episodes: [] };
+    G('normalizePlayletAssets')(p48);
+    ok(p48.assets.characters[0].looks[0].portraitB64 === false, 'R48f legacy look without the field backfills portraitB64=false on load');
+    // LS.set swallows quota errors instead of throwing out of a save.
+    const origSet48 = localStorage.setItem;
+    localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+    let persistThrew48 = false;
+    try { G('persistPlaylet')(p48); } catch (e) { persistThrew48 = true; }
+    localStorage.setItem = origSet48;
+    ok(persistThrew48 === false, 'R48g persistPlaylet does not throw when localStorage is full (LS.set swallows the quota error)');
   }
 
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);

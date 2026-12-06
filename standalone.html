@@ -828,7 +828,7 @@ span:has(> .inmenu){position:relative}
 <script>
 // Pavo Clone - original implementation, no copied assets/code from original site
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){localStorage.setItem(k,JSON.stringify(v))}};
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 
 // ---------- Models: home panel lists (verified) ----------
@@ -992,7 +992,7 @@ const postImg=body=>fetch(base+'/images/generations',{method:'POST',headers,body
 let r=await postImg(mkBody(useRef,wantB64));let refDropped=false,b64Dropped=false;
 if(!r.ok&&useRef){refDropped=true;r=await postImg(mkBody(false,wantB64))}
 if(!r.ok&&wantB64){b64Dropped=true;r=await postImg(mkBody(false,false))}
-if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();const d=j.data?.[0]||{};const b64Url=d.b64_json?('data:image/png;base64,'+d.b64_json):'';const imgUrl=(wantB64&&!b64Dropped&&b64Url)?b64Url:(d.url||b64Url);return{type:'image',url:imgUrl,refUsed:useRef&&!refDropped,refDropped,refCount:refList.length,b64:wantB64&&!b64Dropped&&!!b64Url}}
+if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();const d=j.data?.[0]||{};const b64Url=d.b64_json?('data:image/png;base64,'+d.b64_json):'';const imgUrl=(wantB64&&!b64Dropped&&b64Url)?b64Url:(d.url||b64Url);return{type:'image',url:imgUrl,refUsed:useRef&&!refDropped,refDropped,refCount:refList.length,b64:wantB64&&!b64Dropped&&!!b64Url,httpUrl:d.url||''}}
 const submitBody=buildVideoSubmitBody(model,prompt,opts,c);
 const r=await fetch(buildVideoSubmitUrl(base,c),{method:'POST',headers,body:JSON.stringify(submitBody)});const j=await readJsonResponse(r);
 if(!r.ok)throw new Error(videoResponseError(j)||('HTTP '+r.status));
@@ -1962,11 +1962,11 @@ function styleThumb(name){
   for(const cat of Object.keys(STYLE_LIB)){const i=STYLE_LIB[cat].indexOf(name);if(i>=0)return 'assets/styles/'+({'2D':'2d','3D':'3d','真人':'real'}[cat])+'-'+String(i+1).padStart(2,'0')+'.jpg'}
   return '';
 }
-function makePlayletLook(name,desc,grad){return{name:name||'基础形象',desc:desc||'',src:'',grad:grad||1,threeViewSrc:'',tvStripSrc:'',tvGrad:0,tvNote:'',tvFallback:false}}
+function makePlayletLook(name,desc,grad){return{name:name||'基础形象',desc:desc||'',src:'',grad:grad||1,threeViewSrc:'',tvStripSrc:'',tvGrad:0,tvNote:'',tvFallback:false,portraitB64:false}}
 function assetLooks(a){
   if(!a)return[];
   if(!Array.isArray(a.looks)||!a.looks.length)a.looks=[makePlayletLook('基础形象',a.desc||'',a.grad||1)];
-  a.looks.forEach(l=>{if(l.desc===undefined)l.desc='';if(l.src===undefined)l.src='';if(!l.grad)l.grad=a.grad||1;if(l.threeViewSrc===undefined)l.threeViewSrc='';if(l.tvStripSrc===undefined)l.tvStripSrc='';if(l.tvGrad===undefined)l.tvGrad=0;if(l.tvNote===undefined)l.tvNote='';if(l.tvFallback===undefined)l.tvFallback=false});
+  a.looks.forEach(l=>{if(l.desc===undefined)l.desc='';if(l.src===undefined)l.src='';if(!l.grad)l.grad=a.grad||1;if(l.threeViewSrc===undefined)l.threeViewSrc='';if(l.tvStripSrc===undefined)l.tvStripSrc='';if(l.tvGrad===undefined)l.tvGrad=0;if(l.tvNote===undefined)l.tvNote='';if(l.tvFallback===undefined)l.tvFallback=false;if(l.portraitB64===undefined)l.portraitB64=false});
   if(a.src&&!a.looks.some(l=>l.src))a.looks[0].src=a.src;
   a.gen=a.looks.length;
   const w=a.looks.find(l=>l.src);
@@ -2718,6 +2718,47 @@ const t=String(text||'');
 if(!t||t.includes('三视图'))return t;
 return t+PORTRAIT_FRAME_SUFFIX;
 }
+// ----- base64 portrait storage + localStorage quota guard (V22.6) -----
+// V22.5 made the three-view STRIP a Data URI, but the character PORTRAIT
+// was still stored as an Agnes CDN http URL — and that CDN sends no CORS
+// headers, so composeThreeViewSheet still fell back at file level (the
+// display guarantee covered what the user sees, but the downloaded/stored
+// sheet was the 3-panel strip). Portraits are now requested as base64 on
+// Agnes-shaped configs too (callReal wantB64), so a freshly generated
+// portrait is itself a Data URI and composition can always draw it.
+// A Data URI portrait is large and localStorage is ~5MB per origin
+// (measured in UTF-16 code units, so ~2.5M chars), so the store is
+// guarded: if the projected total would pass the budget, the HTTP URL is
+// stored instead and the look is flagged honestly (portraitB64=false).
+// Generation NEVER fails on storage: LS.set also swallows quota errors.
+const PORTRAIT_STORE_BUDGET_CHARS=2000000;
+function estimateStoredChars(){
+let n=0;
+try{
+  ['pavo_playlets','pavo_playlet_template','pavo_playlet_samples'].forEach(k=>{
+    const v=localStorage.getItem(k);if(typeof v==='string')n+=v.length;
+  });
+}catch(e){}
+return n;
+}
+function portraitStoreFits(dataUri,oldSrc){
+return estimateStoredChars()-String(oldSrc||'').length+String(dataUri||'').length<=PORTRAIT_STORE_BUDGET_CHARS;
+}
+// Stores a generated portrait on the look. Returns true when the stored
+// value is a Data URI (portraitB64=true — canvas-safe for three-view
+// composition); false when a URL is stored (quota fallback or a plain URL
+// result). A Data URI that does not fit and has no URL to fall back to is
+// kept anyway — losing the image is worse than the (last-resort-guarded)
+// quota risk at persist time.
+function storePortraitSrc(look,dataUri,httpUrl){
+look.portraitB64=false;
+if(typeof dataUri==='string'&&dataUri.indexOf('data:')===0){
+  if(portraitStoreFits(dataUri,look.src||'')){look.src=dataUri;look.portraitB64=true;return true}
+  if(typeof httpUrl==='string'&&httpUrl){look.src=httpUrl;look.portraitB64=false;return false}
+  look.src=dataUri;look.portraitB64=true;return true;
+}
+look.src=dataUri||'';look.portraitB64=false;return false;
+}
 async function regenAssetCore(p,kind,a,ctrl){
 const looks=assetLooks(a);const look=looks[0];
 try{
@@ -2727,10 +2768,17 @@ const sendPrompt=ASSET_KIND_KEY[kind]==='characters'?portraitPrompt(styledPrompt
 // V22.3: character base portraits are requested at an explicit 9:16 ratio —
 // before this, no ratio parameter was sent at all and the provider's
 // default aspect decided the framing (see QA.md V22.3).
+// V22.6: character portraits are also requested as base64 (wantB64) on
+// Agnes-shaped configs, so the stored portrait is a Data URI and the
+// three-view sheet can compose end-to-end; scenes/props keep the URL flow.
 const genOpts={onPoll:()=>ctrl&&ctrl.boost(5)};
-if(ASSET_KIND_KEY[kind]==='characters')genOpts.ratio='9:16';
+if(ASSET_KIND_KEY[kind]==='characters'){genOpts.ratio='9:16';genOpts.wantB64=true}
 const r=await genMedia('image',sendPrompt,genOpts);
-if(r.real&&r.url){look.src=r.url;a.src=r.url;a.demoNote=''}
+if(r.real&&r.url){
+  if(ASSET_KIND_KEY[kind]==='characters'){storePortraitSrc(look,r.url,r.httpUrl);a.src=assetMainSrc(a)||r.url}
+  else{look.src=r.url;a.src=r.url}
+  a.demoNote=''
+}
 else{a.grad=1+Math.floor(Math.random()*8);look.grad=a.grad;a.src='';a.demoNote='演示模式：未配置图像API，已用占位图刷新'+demoStyleSuffix(p)}
 return true;
 }catch(e){a.demoNote='真实 API 调用失败：'+e.message;return false}
@@ -2776,7 +2824,7 @@ alert('批量生成资产完成：成功 '+okN+'、失败 '+failN+'（'+(isConfi
 
 // ----- step 3: 分集视频 + episode detail -----
 async function genMedia(cap,prompt,opts={}){
-  if(isConfigured(cap)){const r=await callReal(cap,prompt,opts);return{url:r.url||'',real:true,refUsed:!!r.refUsed,refDropped:!!r.refDropped}}
+  if(isConfigured(cap)){const r=await callReal(cap,prompt,opts);return{url:r.url||'',real:true,refUsed:!!r.refUsed,refDropped:!!r.refDropped,b64:!!r.b64,httpUrl:r.httpUrl||''}}
   await new Promise(r=>setTimeout(r,1200));
   return{url:'',real:false};
 }
@@ -2875,8 +2923,12 @@ const sendPrompt=c.d.type==='characters'?portraitPrompt(styledText):styledText;
 state.pladBusy=true;renderPlayletReview();
 const ctrl=startGenProgress('plad');
 try{
-const r=await genMedia('image',sendPrompt,{onPoll:()=>ctrl.boost(5),...(c.d.type==='characters'?{ratio:'9:16'}:{})});
-if(r.real&&r.url){look.src=r.url;a.src=assetMainSrc(a)||r.url;a.demoNote=''}
+const r=await genMedia('image',sendPrompt,{onPoll:()=>ctrl.boost(5),...(c.d.type==='characters'?{ratio:'9:16',wantB64:true}:{})});
+if(r.real&&r.url){
+  if(c.d.type==='characters'){storePortraitSrc(look,r.url,r.httpUrl);a.src=assetMainSrc(a)||r.url}
+  else{look.src=r.url;a.src=assetMainSrc(a)||r.url}
+  a.demoNote=''
+}
 else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，已生成占位图'+demoStyleSuffix(p)}
 ctrl.finish(true);
 }catch(e){ctrl.finish(false);a.demoNote='真实 API 调用失败：'+e.message}
@@ -3093,8 +3145,8 @@ if(!look.src){
   const ctrlM=startGenProgress('plad');
   try{
     const descEl=$('#plad-desc');const mainPrompt=portraitPrompt(withStyle((descEl?descEl.value:look.desc)||a.name,p));
-    const rm=await genMedia('image',mainPrompt,{ratio:'9:16'});
-    if(rm.real&&rm.url){look.src=rm.url;a.src=assetMainSrc(a)||rm.url;a.demoNote=''}
+    const rm=await genMedia('image',mainPrompt,{ratio:'9:16',wantB64:true});
+    if(rm.real&&rm.url){storePortraitSrc(look,rm.url,rm.httpUrl);a.src=assetMainSrc(a)||rm.url;a.demoNote=''}
     else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，正面照为占位图'+demoStyleSuffix(p)}
     ctrlM.finish(true);
   }catch(e){ctrlM.finish(false);state.pladBusy=false;a.demoNote='真实 API 调用失败：'+e.message;persistPlaylet(p);renderPlayletReview();return}
@@ -3119,8 +3171,11 @@ const useTemplate=!!(hasPortrait&&templateUri);
 const sheetRefs=useTemplate?[refSrc,templateUri]:(hasPortrait?[refSrc]:[]);
 const sheetPrompt=threeViewPrompt(a,look,p,useTemplate);
 // V22.5: wantB64 makes the strip itself a data URI on Agnes-shaped configs
-// (see callReal) so canvas composition can always draw it; the portrait is
-// hardened separately in the composition loader chain.
+// (see callReal) so canvas composition can always draw it. V22.6: the
+// portrait is requested as base64 the same way (see the three portrait
+// paths), so a freshly generated portrait is a Data URI too and the
+// composition now succeeds end-to-end; the loader chain below remains as
+// the fallback for older URL portraits.
 const sheetOpts=ratio=>({size:'1K',ratio,wantB64:true,...(sheetRefs.length?{refImages:sheetRefs}:{})});
 try{
   let r;

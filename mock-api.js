@@ -16,7 +16,7 @@ const MP4_BYTES = Buffer.concat([
   Buffer.from('pavo-clone-mock-video'),
 ]);
 
-const stats = { models: 0, chat: 0, images: 0, videoSubmit: 0, videoPolls: 0, agnesSubmit: 0, agnesPolls: 0, lastAgnesBody: null, lastAgnesPoll: null, lastImageBody: null, lastImageRef: null, imageRefAttempts: 0 };
+const stats = { models: 0, chat: 0, images: 0, videoSubmit: 0, videoPolls: 0, agnesSubmit: 0, agnesPolls: 0, lastAgnesBody: null, lastAgnesPoll: null, lastImageBody: null, lastImageRef: null, imageBodies: [], imageRefAttempts: 0 };
 const tasks = new Map();
 let taskSeq = 0;
 
@@ -64,6 +64,7 @@ const server = http.createServer(async (req, res) => {
     stats.images++;
     const ibody = await readBody(req);
     stats.lastImageBody = ibody;
+    stats.imageBodies.push(ibody);
     // Image-to-image (official Agnes shape): top-level image: string[] reference.
     const refList = Array.isArray(ibody.image) ? ibody.image : (Array.isArray(ibody.images) ? ibody.images : (ibody.image ? [ibody.image] : []));
     const hasRef = refList.length > 0;

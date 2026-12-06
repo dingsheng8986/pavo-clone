@@ -388,7 +388,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(!js.includes('依次排列同一角色的四个视角'), 'S24h the old free-form sheet sentence is gone (no second layout source)');
   ok(!js.includes('threeViewAnchor'), 'S24i REGRESSION GUARD （刘备-face failure): sibling-sheet anchoring is gone — no character sheet can be sent as another character\'s reference');
   ok(js.includes("sources=['assets/threeview-template.jpg','https://dingsheng8986.github.io/pavo-clone/assets/threeview-template.jpg']"), 'S24j template loads from the page-relative file first, the GitHub Pages copy second');
-  ok(js.includes("genOpts.ratio='9:16'") && js.includes("{ratio:'9:16'}"), 'S24k character base-portrait requests carry an explicit 9:16 ratio');
+  ok(js.includes("{genOpts.ratio='9:16';genOpts.wantB64=true}") && js.includes("{ratio:'9:16',wantB64:true}"), 'S24k character base-portrait requests carry an explicit 9:16 ratio (V22.6: the ratio lines now share their character branches with wantB64)');
   const cssSrc24 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
   ok(cssSrc24.includes('.plad-tile>img{width:100%;height:auto;max-height:560px;object-fit:contain'), 'S24l main portrait tile displays the FULL image (contain, capped height) instead of cover-cropping it');
   // V22.4: deterministic close-up composition
@@ -411,6 +411,18 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes('function threeViewTileHtml') && js.includes('tvSrc?threeViewTileHtml(look):') && js.includes('plad-sheetfb') && js.includes('tv-p1'), 'S25e asset-detail sheet tile routes through the display-guarantee renderer');
   const cssSrc25 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
   ok(cssSrc25.includes('.plad-sheetfb') && cssSrc25.includes('.plad-sheetfb .tv-p1>img') && cssSrc25.includes('width:178.6%') && cssSrc25.includes('aspect-ratio:.926'), 'S25f composite CSS: portrait crop frame reproduces the composed bust crop (1/0.56 scale, panel aspect .926)');
+}
+
+// S26: V22.6 — character portraits stored as base64 so three-view sheets
+// compose fully (the V22.5 gap: the strip was a Data URI but the portrait
+// was still a no-CORS CDN URL, so composition still fell back at file level)
+{
+  ok(js.includes("genOpts.wantB64=true") && js.includes("{ratio:'9:16',wantB64:true}") && js.includes("genMedia('image',mainPrompt,{ratio:'9:16',wantB64:true})"), 'S26a all three character-portrait paths request base64 (asset-library regen, asset-detail 智能生成， three-view auto-chain)');
+  ok(js.includes('httpUrl:d.url||') && js.includes("b64:!!r.b64,httpUrl:r.httpUrl||''"), 'S26b callReal returns the HTTP URL alongside the result and genMedia passes b64 + httpUrl through (quota fallback needs the URL)');
+  ok(js.includes('function storePortraitSrc') && js.includes('PORTRAIT_STORE_BUDGET_CHARS=2000000') && js.includes('function portraitStoreFits') && js.includes("if(typeof httpUrl==='string'&&httpUrl){look.src=httpUrl;look.portraitB64=false;return false}"), 'S26c portrait store helper: budget-guarded, falls back to the HTTP URL with portraitB64=false when a Data URI does not fit');
+  ok(js.includes("catch(e){return false}") && js.includes('localStorage.setItem(k,JSON.stringify(v))'), 'S26d LS.set swallows quota errors (a generation never fails on storage)');
+  ok(js.includes('portraitB64:false') && js.includes('if(l.portraitB64===undefined)l.portraitB64=false'), 'S26e fresh looks carry portraitB64=false; legacy looks backfill it on load');
+  ok(js.includes("if(ASSET_KIND_KEY[kind]==='characters'){genOpts.ratio='9:16';genOpts.wantB64=true}") && js.includes("...(c.d.type==='characters'?{ratio:'9:16',wantB64:true}:{})"), 'S26f base64 portrait requests stay character-scoped (scenes/props keep the plain URL flow)');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

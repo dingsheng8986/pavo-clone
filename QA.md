@@ -1090,3 +1090,33 @@ Impeccable 式 audit→polish：**只动视觉层**。布局结构、路由、�
 ### 用户修复指引（发布后）
 - **已生成的三张（关羽、仆人、南宫英雄）不用重生成**：强刷后打开资产详情，三视图区会直接按四格版式显示（特写格 = 正面照裁出的头肩像）；备注仍写「特写拼合失败，仅三格」——那是存量文件的实情，下载下来的也仍是原始三格条。
 - **今后重生成三视图**：条本身会以 base64 形式返回（Agnes 配置下），拼合在数据层真正完成，存的就是四格成品图；正面照若托管在带 CORS 头的地址也会被加载链救回。
+
+## V22.6 — 角色正面照存为 base64，三视图拼合彻底打通（2026-12-06，V22.5 遗留缺口立项）
+
+### 触发：V22.5 只修了一半——条是 Data URI，正面照仍是无 CORS 的 CDN URL
+V22.5 让三格条以 base64 返回，但角色正面照仍以 Agnes CDN 的 http URL 存着，而该 CDN 不发 `Access-Control-Allow-Origin`——V22.5 复现装置的探针②④早已证明，这类 URL 在画布拼合里根本加载不进来。结果：用户真机重生成后，页面显示靠显示层兜底是对的四格，但**存下来的/下载到的三视图文件仍是原始三格条**，备注仍写「特写拼合失败，仅三格」。缺口的根子不在拼合逻辑，在拼合的**输入**——正面照本身不是 canvas-safe 的。
+
+### 改动
+1. **正面照也在源头变 Data URI**：三条角色正面照生成路径（资产库重生成 `regenAssetCore`、资产详情「智能生成」`genPlayletAssetImage`、三视图串联补正面照）对角色一律传 `wantB64:true`——仅当图像配置是 Agnes 形（`isAgnesImageCfg`）时，请求体才加 `return_base64:true` + `extra_body.response_format:'b64_json'`（与 V22.5 的条同一机制）；解析优先取 `b64_json`。场景/道具不走此路径，URL 流程原样。非 Agnes 配置不加任何字段。
+2. **存入看门人 `storePortraitSrc(look, dataUri, httpUrl)`**：Data URI 正面照体积大（1K 图约 100–300KB 字符），而 localStorage 每源约 5MB、按 UTF-16 代码单元计——存入前按三张短剧键的现存总量 + 新旧差值做预算（`PORTRAIT_STORE_BUDGET_CHARS = 2,000,000`，约 4MB，留 1MB 余量给配置/积分等其他键）。超预算时改存 HTTP URL 并置 `portraitB64=false`；无 URL 可退时宁可保留 Data URI（丢图比配额风险更糟）。`portraitB64` 的语义钉死：**存下来的正面照是不是 Data URI**（即拼合能不能画它），与请求是否走 b64 路径无关——非 Agnes 下 URL 存入即 false。`LS.set` 同步加 try/catch 返回成败，配额爆了也不会把异常抛回生成流程——**生成永远不因存储失败**。
+3. **字段与回填**：`makePlayletLook` 新增 `portraitB64:false`；`normalizePlayletAssets` 对旧数据回填 `false`（旧正面照仍是 URL，显示层兜底继续覆盖它们）。
+4. **不碰存量**：已存的 URL 正面照原样不动、不重生成；本版只改变**今后新生成**的正面照。`callReal` 图片返回新增 `httpUrl` 字段（供配额回退用），`genMedia` 透传 `b64` + `httpUrl`。
+
+### 测试证据
+| 检查 | 结果 |
+|---|---|
+| qa-check.js 静态 | **1073 / 0**（基线 1067；S24k 同步为 wantB64 合并后的新代码形；新增 S26a–f：三条正面照路径均传 wantB64、httpUrl 透传、存入看门人 + 预算 + URL 回退、LS.set 吞配额错、新字段与回填、角色限定） |
+| qa-runtime.js 运行时 | **504 / 0**（基线 497；新增 R48a–g：空存储存 Data URI 且 flag 真、近满存储退回 URL 且 flag 假、无 URL 可退时保留 Data URI、纯 URL 存入 flag 假、新形象自带 flag、旧数据回填、存储满时 persistPlaylet 不抛错） |
+| qa-api.js 真实 API（mock） | **82 / 0**（基线 77；新增 A65/A65b：Agnes 形下正面照请求带 b64 字段且存为 Data URI、portraitB64=true；A66：非 Agnes 请求无 b64 字段；A67/A67b：串联补正面照一步同样走 b64，两次图片调用皆带 b64 字段，串联后的正面照与条均为 Data URI。mock 固定返回 b64_json，故非 Agnes 的存量形态只在请求层断言，URL 存入形态由 R48d 覆盖） |
+| 真实浏览器实测（Playwright Chromium，重建后的 standalone + mock API，Agnes 形配置） | **11/11 PASS**：新生成正面照为 Data URI 且 portraitB64=true；条为 Data URI；存下的三视图是拼合后的 JPEG Data URI（≠ 原始条）、tvFallback=false、备注无「特写拼合失败」且含「版式参考：固定模板」；详情 tile 渲染单张拼合图（无显示层兜底）；另以 900×1600 正面照 + 1500×900 条直接拼合，输出尺寸与 `threeViewComposeGeom` 逐项一致 |
+| standalone | 已重建 370,247 B；内联 JS/CSS 与源文件逐字节一致、残差与 index.html 一致、`new Function` 语法通过 |
+
+### 适用范围（诚实口径）
+- **本版之后新生成的角色正面照**（Agnes 配置下）：存为 Data URI；此后重生成三视图时，拼合在数据层真正完成，存下的就是四格成品图，下载亦然。
+- **已存的 URL 正面照**（关羽、仆人、南宫英雄等全部旧图）：文件本身不变——页面显示仍是正确的四格（V22.5 显示层兜底），但下载到的三视图文件仍是原始三格条。想让**文件本身**也变成四格拼合图，需把该角色的正面照重新生成一次（新正面照存为 Data URI 后，再重生成三视图）。
+- **配额满时**：新正面照自动退回 URL 存储（flag 如实记 false），三视图回退到 V22.5 的行为——显示正确、文件为三格条，生成过程本身不受影响。
+- **非 Agnes 配置**：正面照请求不加 b64 字段，URL 流程原样；拼合能否成功取决于该端点的图片 URL 是否带 CORS 头（带则加载链救回，不带则显示层兜底）。
+
+### 用户修复指引（发布后）
+- 什么都不用做：关羽、仆人、南宫英雄的页面显示已经是正确四格。
+- 想让下载文件也是四格：到该角色详情页点「智能生成」重生成正面照（新版会存为 Data URI），再点「生成三视图」重生成一次——备注不再出现「特写拼合失败」，下载即为四格成品图。

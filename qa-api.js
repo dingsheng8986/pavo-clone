@@ -477,6 +477,49 @@ async function waitFor(fn, timeoutMs = 8000) {
     lk61.threeViewSrc = 'data:image/jpeg;base64,COMPOSED'; lk61.tvFallback = false;
     const html64b = G('playletAssetDetailHtml')(G('currentPlaylet')());
     ok(!html64b.includes('plad-sheetfb') && html64b.includes('data:image/jpeg;base64,COMPOSED'), 'A64b composed sheet renders as the single stored image');
+
+    // V22.6: character portraits are requested as base64 on Agnes-shaped
+    // configs, so a freshly generated portrait is itself a Data URI and the
+    // three-view sheet can compose end-to-end (the V22.5 gap: the strip was
+    // a Data URI but the portrait was still a no-CORS CDN URL, so the file
+    // still fell back). Agnes config: the portrait request carries the b64
+    // fields and the look stores a Data URI with portraitB64=true.
+    const cfg65 = JSON.parse(localStorage.getItem('pavo_api_config'));
+    cfg65.image.model = 'agnes-image-2.5-flash';
+    localStorage.setItem('pavo_api_config', JSON.stringify(cfg65));
+    const stT65 = G('getState')();
+    stT65.playletId = -1; stT65.playletAssetDetail = { type: 'characters', idx: 0 }; stT65.playletAssetLook = 0;
+    const lk65 = tvChars[0].looks[0];
+    lk65.src = ''; lk65.portraitB64 = false;
+    await G('genPlayletAssetImage')();
+    tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(tstats.lastImageBody.return_base64 === true && tstats.lastImageBody.extra_body && tstats.lastImageBody.extra_body.response_format === 'b64_json' && tstats.lastImageBody.ratio === '9:16', 'A65 Agnes-shaped config: the character-portrait request asks for base64 output (return_base64 + extra_body.response_format=b64_json) at ratio 9:16', JSON.stringify({ rb: tstats.lastImageBody.return_base64, ratio: tstats.lastImageBody.ratio }));
+    ok(lk65.src.startsWith('data:image/png') && lk65.portraitB64 === true, 'A65b Agnes portrait is stored as a Data URI with portraitB64=true', lk65.src.slice(0, 30));
+    // Non-Agnes config: no b64 fields on the portrait request (plain URL flow).
+    // (The mock always answers b64_json, so the stored form is only proven
+    // at the request level here; URL storage with portraitB64=false is
+    // covered by R48d in the runtime harness.)
+    cfg65.image.model = 'mock-image';
+    localStorage.setItem('pavo_api_config', JSON.stringify(cfg65));
+    lk65.src = ''; lk65.portraitB64 = false;
+    await G('genPlayletAssetImage')();
+    tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(!('return_base64' in tstats.lastImageBody) && !('extra_body' in tstats.lastImageBody), 'A66 non-Agnes config: the portrait request carries no base64 fields', JSON.stringify(Object.keys(tstats.lastImageBody)));
+    // Auto-chain: the portrait step of a three-view generation also asks
+    // for base64 (Agnes), so the chained strip request references a Data
+    // URI portrait and the look keeps portraitB64=true.
+    cfg65.image.model = 'agnes-image-2.5-flash';
+    localStorage.setItem('pavo_api_config', JSON.stringify(cfg65));
+    sandbox.loadThreeViewTemplate = async () => TPL_URI;
+    // Clear BOTH the look src and the asset-level src: assetLooks restores
+    // looks[0].src from a.src when no look has one, which would skip the chain.
+    lk65.src = ''; tvChars[0].src = ''; lk65.portraitB64 = false; lk65.threeViewSrc = ''; lk65.tvStripSrc = ''; lk65.tvNote = ''; lk65.tvFallback = false;
+    const bodiesBefore67 = (await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json()).imageBodies.length;
+    await G('genPlayletThreeView')();
+    tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    const newBodies67 = tstats.imageBodies.slice(bodiesBefore67);
+    ok(newBodies67.length === 2 && newBodies67[0].return_base64 === true && newBodies67[0].extra_body && newBodies67[0].extra_body.response_format === 'b64_json' && newBodies67[1].return_base64 === true, 'A67 auto-chain portrait step requests base64 (and the strip does too) — two image calls, both b64', JSON.stringify(newBodies67.map(b => ({ rb: b.return_base64, ratio: b.ratio }))));
+    ok(lk65.src.startsWith('data:image/png') && lk65.portraitB64 === true && lk65.tvStripSrc.startsWith('data:image/png'), 'A67b chained portrait stored as Data URI with portraitB64=true; strip also a Data URI', lk65.tvNote);
   } catch (e) {
     fail++; fails.push('HARNESS ' + e.message); console.error('HARNESS ERROR', e);
   } finally {
