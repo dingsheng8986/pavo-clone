@@ -394,7 +394,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   // V22.4: deterministic close-up composition
   ok(js.includes('function threeViewComposeGeom') && js.includes('function composeThreeViewSheet') && js.includes('function loadSheetImage'), 'S24m V22.4 composition helpers exist (pure geometry + canvas composer + image loader)');
   ok(js.includes('pw*0.56') && js.includes('ph*0.34'), 'S24n bust crop proportions are fixed in the geometry helper (centered 56% width, top 34% height)');
-  ok(js.includes('look.tvStripSrc=r.url') && js.includes('composed=await composeThreeViewSheet(refSrc,r.url)') && js.includes('if(composed){look.threeViewSrc=composed;look.tvFallback=false}') && js.includes('look.tvFallback=true'), 'S24o the raw strip is kept on tvStripSrc and composition is invoked before the sheet is stored (V22.5: outcome recorded on tvFallback)');
+  ok(js.includes('look.tvStripSrc=r.url') && js.includes('comp=await composeThreeViewSheet(refSrc,r.url)') && js.includes('if(composed){look.threeViewSrc=composed;look.tvFallback=false}') && js.includes('look.tvFallback=true'), 'S24o the raw strip is kept on tvStripSrc and composition is invoked before the sheet is stored (V22.5: outcome recorded on tvFallback; V22.7: structured compose result)');
   ok(js.includes('三视图（特写拼合失败，仅三格）'), 'S24p composition-failure fallback note present (raw strip stored, honestly labeled)');
   ok(js.includes('正面照背景中出现的动物、坐骑、道具或景物一律不得画入画面') && js.includes('第1张参考图背景中出现的动物、坐骑、道具或景物一律不得画入画面'), 'S24q horse-class negative in BOTH role texts: portrait-background animals/mounts/props never enter the sheet');
   ok(!js.includes('恰好四个分格'), 'S24r the 4-panel model request is gone — the model is never asked for a close-up panel again');
@@ -419,10 +419,25 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
 {
   ok(js.includes("genOpts.wantB64=true") && js.includes("{ratio:'9:16',wantB64:true}") && js.includes("genMedia('image',mainPrompt,{ratio:'9:16',wantB64:true})"), 'S26a all three character-portrait paths request base64 (asset-library regen, asset-detail 智能生成， three-view auto-chain)');
   ok(js.includes('httpUrl:d.url||') && js.includes("b64:!!r.b64,httpUrl:r.httpUrl||''"), 'S26b callReal returns the HTTP URL alongside the result and genMedia passes b64 + httpUrl through (quota fallback needs the URL)');
-  ok(js.includes('function storePortraitSrc') && js.includes('PORTRAIT_STORE_BUDGET_CHARS=2000000') && js.includes('function portraitStoreFits') && js.includes("if(typeof httpUrl==='string'&&httpUrl){look.src=httpUrl;look.portraitB64=false;return false}"), 'S26c portrait store helper: budget-guarded, falls back to the HTTP URL with portraitB64=false when a Data URI does not fit');
+  ok(js.includes('function storePortraitSrc') && js.includes('PORTRAIT_STORE_BUDGET_CHARS=2000000') && js.includes('function portraitStoreFits') && js.includes("store='url-budget'"), 'S26c portrait store helper: budget-guarded, falls back to the HTTP URL with portraitB64=false when a Data URI does not fit (V22.7: the decision is recorded as portraitStore=url-budget)');
   ok(js.includes("catch(e){return false}") && js.includes('localStorage.setItem(k,JSON.stringify(v))'), 'S26d LS.set swallows quota errors (a generation never fails on storage)');
   ok(js.includes('portraitB64:false') && js.includes('if(l.portraitB64===undefined)l.portraitB64=false'), 'S26e fresh looks carry portraitB64=false; legacy looks backfill it on load');
   ok(js.includes("if(ASSET_KIND_KEY[kind]==='characters'){genOpts.ratio='9:16';genOpts.wantB64=true}") && js.includes("...(c.d.type==='characters'?{ratio:'9:16',wantB64:true}:{})"), 'S26f base64 portrait requests stay character-scoped (scenes/props keep the plain URL flow)');
+}
+
+// S27: V22.7 — three-view composition diagnostics (the live V22.6 failure
+// was unattributable: provider response shape, retry-ladder b64 drop,
+// portrait store decision and the failing composition leg are now all
+// recorded, and the note names the leg)
+{
+  ok(js.includes("b.response_format='b64_json'") && js.includes('respShape') && js.includes('diag={b64Req:wantB64,b64Dropped,respShape'), 'S27a the b64 request also carries the OpenAI-standard top-level response_format, and callReal returns a diag {b64Req, b64Dropped, respShape}');
+  ok(js.includes('diag:r.diag||null'), 'S27b genMedia passes the provider diag through to generation callers');
+  ok(js.includes('function sheetSrcKind') && js.includes("return{sheet:out,reason:'',portraitKind,stripKind}") && js.includes("'portrait-url'") && js.includes("'strip-url'") && js.includes("'canvas-export'"), 'S27c composeThreeViewSheet returns a structured {sheet, reason, portraitKind, stripKind} with per-leg failure tokens');
+  ok(js.includes('look.tvDiag={portrait:comp.portraitKind,strip:comp.stripKind,reason:failReason'), 'S27d the three-view generation records look.tvDiag (input kinds, failing leg, response shapes, store decision)');
+  ok(js.includes('拼合失败：') && js.includes('function tvFailClause') && js.includes('接口返回的是图片链接，浏览器无法合并外站图片'), 'S27e the fallback note names the failing leg and, for provider-link legs, states plainly that the download is the 3-panel strip because the links cannot be merged in-browser');
+  ok(js.includes("failReason==='portrait-url'&&look.portraitStore==='url-budget'") && js.includes("failReason='storage-quota'"), 'S27f a portrait that arrived as data but was stored as a URL by the storage budget is reported as storage-quota, not portrait-url');
+  ok(js.includes('look.portraitDiag={req:') && js.includes("store='url-response'") && js.includes('portraitDiag:null,tvDiag:null'), 'S27g storePortraitSrc records look.portraitDiag {req, dropped, resp, store}; fresh looks carry null diag slots');
+  ok(js.includes('storePortraitSrc(look,r.url,r.httpUrl,r.diag)') && js.includes('storePortraitSrc(look,rm.url,rm.httpUrl,rm.diag)'), 'S27h all portrait store call sites pass the generation diag');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

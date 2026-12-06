@@ -1402,14 +1402,48 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       return origCreateEl47(tag);
     };
     const composed47 = await G('composeThreeViewSheet')('portrait', 'strip');
-    ok(composed47 === 'data:image/jpeg;base64,COMPOSED' && drawCalls47.length === 2, 'R47k composition succeeds with loadable images and draws exactly 2 panels', composed47 + ' draws=' + drawCalls47.length);
+    ok(composed47.sheet === 'data:image/jpeg;base64,COMPOSED' && composed47.reason === '' && drawCalls47.length === 2, 'R47k composition succeeds with loadable images and draws exactly 2 panels (V22.7: structured result)', composed47.sheet + ' draws=' + drawCalls47.length);
     ok(drawCalls47.length === 2 && drawCalls47[0].length === 9 && drawCalls47[0][1] === 198 && drawCalls47[0][2] === 0 && drawCalls47[0][3] === 504 && drawCalls47[0][4] === 544 && drawCalls47[0][5] === 0 && drawCalls47[0][7] === g47.panel1.w && drawCalls47[1].length === 5 && drawCalls47[1][1] === g47.panel1.w && drawCalls47[1][3] === 1500 && drawCalls47[1][4] === 1000, 'R47l draw calls follow the geometry helper exactly (crop rect -> panel 1, strip -> right)');
-    // Fallback paths: image error -> ''; no Image global -> ''.
+    // Fallback paths: image error -> empty sheet + the failing leg named;
+    // no Image global -> same attribution for non-data inputs.
     class FailImg47 { set src(v) { setTimeout(() => { if (this.onerror) this.onerror(new Error('x')); }, 0); } }
     sandbox.Image = FailImg47;
-    ok(await G('composeThreeViewSheet')('portrait', 'strip') === '', 'R47m composition resolves to empty when an image fails to load (caller falls back to the raw strip)');
+    const fail47m = await G('composeThreeViewSheet')('portrait', 'strip');
+    ok(fail47m.sheet === '' && fail47m.reason === 'portrait-url' && fail47m.portraitKind === 'url', 'R47m V22.7: an unloadable non-data portrait resolves to an empty sheet with reason portrait-url (caller falls back to the raw strip)', JSON.stringify(fail47m));
     delete sandbox.Image;
-    ok(await G('composeThreeViewSheet')('portrait', 'strip') === '', 'R47n composition resolves to empty with no Image global (headless harness case)');
+    const fail47n = await G('composeThreeViewSheet')('portrait', 'strip');
+    ok(fail47n.sheet === '' && fail47n.reason === 'portrait-url', 'R47n V22.7: with no Image global a URL portrait is still named as the blocking leg', JSON.stringify(fail47n));
+    sandbox.document.createElement = origCreateEl47;
+    // ---------- R47u+: V22.7 per-leg composition diagnostics ----------
+    // canvas-export: both inputs are data URIs and load, but toDataURL throws.
+    class DataImg47u {
+      constructor() { this.naturalWidth = 900; this.naturalHeight = 1600; }
+      set src(v) { this._src = v; if (!String(v).startsWith('data:')) this.naturalWidth = 1500, this.naturalHeight = 1000; setTimeout(() => { if (this.onload) this.onload(); }, 0); }
+      get src() { return this._src; }
+    }
+    sandbox.Image = DataImg47u;
+    sandbox.document.createElement = tag => {
+      if (tag === 'canvas') return { width: 0, height: 0, getContext: () => ({ fillStyle: '', fillRect: () => {}, drawImage: () => {} }), toDataURL: () => { throw new Error('tainted'); } };
+      return origCreateEl47(tag);
+    };
+    const fail47u = await G('composeThreeViewSheet')('data:image/png;base64,P', 'data:image/png;base64,S');
+    ok(fail47u.sheet === '' && fail47u.reason === 'canvas-export' && fail47u.portraitKind === 'data' && fail47u.stripKind === 'data', 'R47u V22.7: drawn-but-unexportable composition reports canvas-export', JSON.stringify(fail47u));
+    // strip-url: data portrait loads, the http strip cannot (fetch blocked, img error).
+    const origFetch47v = sandbox.fetch;
+    sandbox.fetch = async () => { throw new Error('cors blocked'); };
+    class MixedImg47v {
+      constructor() { this.naturalWidth = 900; this.naturalHeight = 1600; }
+      set src(v) { this._src = v; setTimeout(() => { if (String(v).startsWith('data:')) { if (this.onload) this.onload(); } else if (this.onerror) this.onerror(new Error('cdn refused')); }, 0); }
+      get src() { return this._src; }
+    }
+    sandbox.Image = MixedImg47v;
+    const fail47v = await G('composeThreeViewSheet')('data:image/png;base64,P', 'http://cdn.example/strip.png');
+    ok(fail47v.sheet === '' && fail47v.reason === 'strip-url' && fail47v.stripKind === 'url', 'R47v V22.7: an unloadable URL strip reports strip-url (the portrait leg passed first)', JSON.stringify(fail47v));
+    sandbox.fetch = origFetch47v;
+    // no-canvas: both inputs data, no Image global at all.
+    delete sandbox.Image;
+    const fail47w = await G('composeThreeViewSheet')('data:image/png;base64,P', 'data:image/png;base64,S');
+    ok(fail47w.sheet === '' && fail47w.reason === 'no-canvas', 'R47w V22.7: data inputs with no Image/canvas report no-canvas', JSON.stringify(fail47w));
     sandbox.document.createElement = origCreateEl47;
     ok(G('makePlayletLook')('基础形象', '', 1).tvStripSrc === '', 'R47o fresh looks carry an empty tvStripSrc (raw-strip traceability slot)');
     // ---------- R47p+: V22.5 cross-origin composition fix ----------
@@ -1437,7 +1471,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
       return origCreateEl47(tag);
     };
     const composed47p = await G('composeThreeViewSheet')('http://cdn.example/portrait.jpg', 'data:image/png;base64,STRIP');
-    ok(composed47p === 'data:image/jpeg;base64,COMPOSED25' && fetchCalls47p.length === 1 && fetchCalls47p[0][0] === 'http://cdn.example/portrait.jpg' && fetchCalls47p[0][1] && fetchCalls47p[0][1].mode === 'cors' && drawCalls47p.length === 2, 'R47p V22.5: compose succeeds with a data-URI strip + an http portrait rescued by the fetch->blob leg', composed47p + ' fetches=' + JSON.stringify(fetchCalls47p));
+    ok(composed47p.sheet === 'data:image/jpeg;base64,COMPOSED25' && composed47p.reason === '' && fetchCalls47p.length === 1 && fetchCalls47p[0][0] === 'http://cdn.example/portrait.jpg' && fetchCalls47p[0][1] && fetchCalls47p[0][1].mode === 'cors' && drawCalls47p.length === 2, 'R47p V22.5: compose succeeds with a data-URI strip + an http portrait rescued by the fetch->blob leg', composed47p.sheet + ' fetches=' + JSON.stringify(fetchCalls47p));
     // Loader leg 3: fetch blocked -> crossOrigin='anonymous' img load.
     sandbox.fetch = async () => { throw new Error('cors blocked'); };
     let anon47q = 'unset';
@@ -1452,7 +1486,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     }
     sandbox.Image = AnonImg47;
     const composed47q = await G('composeThreeViewSheet')('http://cdn.example/portrait.jpg', 'data:image/png;base64,STRIP');
-    ok(composed47q === 'data:image/jpeg;base64,COMPOSED25' && anon47q === 'anonymous', 'R47q V22.5: when fetch is blocked the loader falls to the crossOrigin=anonymous img leg', 'anon=' + anon47q + ' composed=' + composed47q);
+    ok(composed47q.sheet === 'data:image/jpeg;base64,COMPOSED25' && composed47q.reason === '' && anon47q === 'anonymous', 'R47q V22.5: when fetch is blocked the loader falls to the crossOrigin=anonymous img leg', 'anon=' + anon47q + ' composed=' + composed47q.sheet);
     sandbox.fetch = origFetch47p;
     sandbox.URL.createObjectURL = origCreateObjUrl47;
     sandbox.document.createElement = origCreateEl47;
@@ -1502,6 +1536,22 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     try { G('persistPlaylet')(p48); } catch (e) { persistThrew48 = true; }
     localStorage.setItem = origSet48;
     ok(persistThrew48 === false, 'R48g persistPlaylet does not throw when localStorage is full (LS.set swallows the quota error)');
+    // V22.7: the store decision + provider diag are recorded on the look.
+    ['pavo_playlets', 'pavo_playlet_template', 'pavo_playlet_samples'].forEach(k => localStorage.removeItem(k));
+    const lk48h = { src: '', portraitB64: false };
+    store48(lk48h, 'http://x/p.png', 'http://x/p.png', { b64Req: true, b64Dropped: false, respShape: 'url' });
+    ok(lk48h.portraitStore === 'url-response' && lk48h.portraitDiag && lk48h.portraitDiag.resp === 'url' && lk48h.portraitDiag.req === true && lk48h.portraitDiag.dropped === false && lk48h.portraitDiag.store === 'url-response', 'R48h V22.7: a URL-only provider response is recorded (portraitDiag resp=url, store=url-response) — the live-failure shape is now attributable', JSON.stringify(lk48h.portraitDiag));
+    const lk48i = { src: '', portraitB64: false };
+    store48(lk48i, 'data:image/png;base64,AAA', '', { b64Req: true, b64Dropped: false, respShape: 'b64' });
+    ok(lk48i.portraitStore === 'data' && lk48i.portraitDiag.resp === 'b64' && lk48i.portraitDiag.store === 'data', 'R48i V22.7: a b64-honored response is recorded (resp=b64, store=data)', JSON.stringify(lk48i.portraitDiag));
+    localStorage.setItem('pavo_playlets', 'x'.repeat(1999990));
+    const lk48j = { src: '', portraitB64: false };
+    store48(lk48j, 'data:image/png;base64,AAA', 'http://x/p.png', { b64Req: true, b64Dropped: false, respShape: 'both' });
+    ok(lk48j.portraitStore === 'url-budget' && lk48j.portraitDiag.resp === 'both' && lk48j.src === 'http://x/p.png', 'R48j V22.7: a both-shape response whose data URI busts the budget is recorded as store=url-budget (the quota leg is distinguishable from the provider legs)', JSON.stringify(lk48j.portraitDiag));
+    localStorage.removeItem('pavo_playlets');
+    const lk48k = { src: '', portraitB64: false };
+    store48(lk48k, 'http://x/p.png', 'http://x/p.png', { b64Req: true, b64Dropped: true, respShape: 'url' });
+    ok(lk48k.portraitDiag.dropped === true && lk48k.portraitDiag.resp === 'url', 'R48k V22.7: a retry-ladder b64 drop is recorded (dropped=true) — provider-rejects-fields is distinguishable from provider-ignores-fields', JSON.stringify(lk48k.portraitDiag));
   }
 
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);

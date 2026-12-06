@@ -987,12 +987,26 @@ if(cap==='image'){const refList=[...new Set([...(Array.isArray(opts.refImages)?o
 // for the reproduction). Only Agnes-shaped configs get the extra fields;
 // other OpenAI-shaped endpoints keep the plain URL flow untouched.
 const wantB64=!!opts.wantB64&&isAgnesImageCfg(c,model);
-const mkBody=(withRef,withB64)=>{const b={model,prompt,n:1,size:imgSizeTier(opts.size)};if(IMG_RATIOS.includes(opts.ratio))b.ratio=opts.ratio;if(withB64){b.return_base64=true;b.extra_body={response_format:'b64_json'}}if(withRef)b.image=refList.slice();return b};
+const mkBody=(withRef,withB64)=>{const b={model,prompt,n:1,size:imgSizeTier(opts.size)};if(IMG_RATIOS.includes(opts.ratio))b.ratio=opts.ratio;if(withB64){b.return_base64=true;b.response_format='b64_json';b.extra_body={response_format:'b64_json'}}if(withRef)b.image=refList.slice();return b};
 const postImg=body=>fetch(base+'/images/generations',{method:'POST',headers,body:JSON.stringify(body)});
 let r=await postImg(mkBody(useRef,wantB64));let refDropped=false,b64Dropped=false;
 if(!r.ok&&useRef){refDropped=true;r=await postImg(mkBody(false,wantB64))}
 if(!r.ok&&wantB64){b64Dropped=true;r=await postImg(mkBody(false,false))}
-if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();const d=j.data?.[0]||{};const b64Url=d.b64_json?('data:image/png;base64,'+d.b64_json):'';const imgUrl=(wantB64&&!b64Dropped&&b64Url)?b64Url:(d.url||b64Url);return{type:'image',url:imgUrl,refUsed:useRef&&!refDropped,refDropped,refCount:refList.length,b64:wantB64&&!b64Dropped&&!!b64Url,httpUrl:d.url||''}}
+if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();const d=j.data?.[0]||{};const b64Url=d.b64_json?('data:image/png;base64,'+d.b64_json):'';const imgUrl=(wantB64&&!b64Dropped&&b64Url)?b64Url:(d.url||b64Url);
+// V22.7 diagnostics: WHAT the provider actually did with the base64
+// request was unobservable before this — every V22.5/V22.6 "b64 works"
+// proof ran against our own mock, which returns b64_json unconditionally.
+// diag records the request/response facts so ONE real generation can pin
+// the failing leg: b64Req (we asked), b64Dropped (the provider rejected
+// the b64 fields and the retry ladder fell back to a plain request),
+// respShape ('b64' | 'url' | 'both' | 'none' — what the successful
+// response actually carried). The b64 body variant now ALSO sends the
+// OpenAI-standard top-level response_format alongside the Agnes-docs
+// return_base64 / extra_body fields: an OpenAI-compatible gateway that
+// ignores extra_body may still honor the standard field, and if it
+// rejects unknown fields instead, the ladder drops b64 and diag says so.
+const diag={b64Req:wantB64,b64Dropped,respShape:b64Url?(d.url?'both':'b64'):(d.url?'url':'none')};
+return{type:'image',url:imgUrl,refUsed:useRef&&!refDropped,refDropped,refCount:refList.length,b64:wantB64&&!b64Dropped&&!!b64Url,httpUrl:d.url||'',diag}}
 const submitBody=buildVideoSubmitBody(model,prompt,opts,c);
 const r=await fetch(buildVideoSubmitUrl(base,c),{method:'POST',headers,body:JSON.stringify(submitBody)});const j=await readJsonResponse(r);
 if(!r.ok)throw new Error(videoResponseError(j)||('HTTP '+r.status));
@@ -1962,7 +1976,7 @@ function styleThumb(name){
   for(const cat of Object.keys(STYLE_LIB)){const i=STYLE_LIB[cat].indexOf(name);if(i>=0)return 'assets/styles/'+({'2D':'2d','3D':'3d','真人':'real'}[cat])+'-'+String(i+1).padStart(2,'0')+'.jpg'}
   return '';
 }
-function makePlayletLook(name,desc,grad){return{name:name||'基础形象',desc:desc||'',src:'',grad:grad||1,threeViewSrc:'',tvStripSrc:'',tvGrad:0,tvNote:'',tvFallback:false,portraitB64:false}}
+function makePlayletLook(name,desc,grad){return{name:name||'基础形象',desc:desc||'',src:'',grad:grad||1,threeViewSrc:'',tvStripSrc:'',tvGrad:0,tvNote:'',tvFallback:false,portraitB64:false,portraitStore:'',portraitDiag:null,tvDiag:null}}
 function assetLooks(a){
   if(!a)return[];
   if(!Array.isArray(a.looks)||!a.looks.length)a.looks=[makePlayletLook('基础形象',a.desc||'',a.grad||1)];
@@ -2724,8 +2738,11 @@ return t+PORTRAIT_FRAME_SUFFIX;
 // headers, so composeThreeViewSheet still fell back at file level (the
 // display guarantee covered what the user sees, but the downloaded/stored
 // sheet was the 3-panel strip). Portraits are now requested as base64 on
-// Agnes-shaped configs too (callReal wantB64), so a freshly generated
-// portrait is itself a Data URI and composition can always draw it.
+// Agnes-shaped configs too (callReal wantB64). V22.7 NOTE: the V22.6
+// claim that this makes a fresh portrait "itself a Data URI" did NOT
+// hold live — it holds only when the provider actually returns b64_json,
+// which was verified solely against our own mock. storePortraitSrc now
+// records what really arrived and what was stored (see below).
 // A Data URI portrait is large and localStorage is ~5MB per origin
 // (measured in UTF-16 code units, so ~2.5M chars), so the store is
 // guarded: if the projected total would pass the budget, the HTTP URL is
@@ -2750,14 +2767,25 @@ return estimateStoredChars()-String(oldSrc||'').length+String(dataUri||'').lengt
 // result). A Data URI that does not fit and has no URL to fall back to is
 // kept anyway — losing the image is worse than the (last-resort-guarded)
 // quota risk at persist time.
-function storePortraitSrc(look,dataUri,httpUrl){
+// V22.7: the store DECISION is recorded on look.portraitStore ('data' |
+// 'data-oversize' | 'url-budget' | 'url-response') together with the
+// provider diag from the generation (look.portraitDiag = {req, dropped,
+// resp, store}). Before this, a URL store was silent — the live V22.6
+// failure could not be attributed to the provider's response shape, the
+// retry ladder, or this budget from anything the app recorded.
+function storePortraitSrc(look,dataUri,httpUrl,diag){
 look.portraitB64=false;
+let store;
 if(typeof dataUri==='string'&&dataUri.indexOf('data:')===0){
-  if(portraitStoreFits(dataUri,look.src||'')){look.src=dataUri;look.portraitB64=true;return true}
-  if(typeof httpUrl==='string'&&httpUrl){look.src=httpUrl;look.portraitB64=false;return false}
-  look.src=dataUri;look.portraitB64=true;return true;
+  if(portraitStoreFits(dataUri,look.src||'')){look.src=dataUri;look.portraitB64=true;store='data'}
+  else if(typeof httpUrl==='string'&&httpUrl){look.src=httpUrl;look.portraitB64=false;store='url-budget'}
+  else{look.src=dataUri;look.portraitB64=true;store='data-oversize'}
+}else{
+  look.src=dataUri||'';look.portraitB64=false;store='url-response';
 }
-look.src=dataUri||'';look.portraitB64=false;return false;
+look.portraitStore=store;
+look.portraitDiag={req:!!(diag&&diag.b64Req),dropped:!!(diag&&diag.b64Dropped),resp:(diag&&diag.respShape)||'',store};
+return look.portraitB64;
 }
 async function regenAssetCore(p,kind,a,ctrl){
 const looks=assetLooks(a);const look=looks[0];
@@ -2775,7 +2803,7 @@ const genOpts={onPoll:()=>ctrl&&ctrl.boost(5)};
 if(ASSET_KIND_KEY[kind]==='characters'){genOpts.ratio='9:16';genOpts.wantB64=true}
 const r=await genMedia('image',sendPrompt,genOpts);
 if(r.real&&r.url){
-  if(ASSET_KIND_KEY[kind]==='characters'){storePortraitSrc(look,r.url,r.httpUrl);a.src=assetMainSrc(a)||r.url}
+  if(ASSET_KIND_KEY[kind]==='characters'){storePortraitSrc(look,r.url,r.httpUrl,r.diag);a.src=assetMainSrc(a)||r.url}
   else{look.src=r.url;a.src=r.url}
   a.demoNote=''
 }
@@ -2824,7 +2852,7 @@ alert('批量生成资产完成：成功 '+okN+'、失败 '+failN+'（'+(isConfi
 
 // ----- step 3: 分集视频 + episode detail -----
 async function genMedia(cap,prompt,opts={}){
-  if(isConfigured(cap)){const r=await callReal(cap,prompt,opts);return{url:r.url||'',real:true,refUsed:!!r.refUsed,refDropped:!!r.refDropped,b64:!!r.b64,httpUrl:r.httpUrl||''}}
+  if(isConfigured(cap)){const r=await callReal(cap,prompt,opts);return{url:r.url||'',real:true,refUsed:!!r.refUsed,refDropped:!!r.refDropped,b64:!!r.b64,httpUrl:r.httpUrl||'',diag:r.diag||null}}
   await new Promise(r=>setTimeout(r,1200));
   return{url:'',real:false};
 }
@@ -2925,7 +2953,7 @@ const ctrl=startGenProgress('plad');
 try{
 const r=await genMedia('image',sendPrompt,{onPoll:()=>ctrl.boost(5),...(c.d.type==='characters'?{ratio:'9:16',wantB64:true}:{})});
 if(r.real&&r.url){
-  if(c.d.type==='characters'){storePortraitSrc(look,r.url,r.httpUrl);a.src=assetMainSrc(a)||r.url}
+  if(c.d.type==='characters'){storePortraitSrc(look,r.url,r.httpUrl,r.diag);a.src=assetMainSrc(a)||r.url}
   else{look.src=r.url;a.src=assetMainSrc(a)||r.url}
   a.demoNote=''
 }
@@ -3083,31 +3111,54 @@ try{
 }catch(e){/* fall through to the anonymous-img leg */}
 return loadSheetImageOnce(src,true);
 }
-// Compose the final 4-panel sheet: [portrait bust crop | strip]. Resolves
-// to a JPEG data URI, or '' when anything cannot be drawn (no Image/canvas
-// in this environment, a remote image without CORS access, a load error) —
-// composition NEVER blocks the generation; the caller falls back to the
-// raw strip and labels it honestly.
+// Compose the final 4-panel sheet: [portrait bust crop | strip].
+// V22.7: resolves to a STRUCTURED result {sheet, reason, portraitKind,
+// stripKind} — before this it resolved to a bare '' on any failure, so
+// the live V22.6 failure (every real sheet still a fallback strip) could
+// not be attributed to a leg from anything the app recorded. reason is a
+// compact token naming the failing leg: 'portrait-url' / 'strip-url'
+// (that input is a remote URL and could not be loaded for drawing — the
+// header-less-CDN case proven in the V22.5 reproduction), 'portrait-load'
+// / 'strip-load' (a data/blob input that failed to load), 'canvas-export'
+// (drawn but toDataURL threw or returned a non-data value), 'no-canvas'
+// (no Image/canvas in this environment), 'bad-dims', 'no-portrait',
+// 'no-strip'. Composition NEVER blocks the generation; the caller falls
+// back to the raw strip and labels it with this reason.
+function sheetSrcKind(s){return typeof s!=='string'||!s?'none':(s.indexOf('data:')===0||s.indexOf('blob:')===0)?'data':'url'}
 async function composeThreeViewSheet(portraitSrc,stripSrc){
-try{
-  if(typeof Image==='undefined'||typeof document==='undefined'||!portraitSrc||!stripSrc)return '';
-  const imgs=await Promise.all([loadSheetImage(portraitSrc),loadSheetImage(stripSrc)]);
-  const pImg=imgs[0],sImg=imgs[1];
-  const pw=pImg.naturalWidth||pImg.width||0, ph=pImg.naturalHeight||pImg.height||0;
-  const sw=sImg.naturalWidth||sImg.width||0, sh=sImg.naturalHeight||sImg.height||0;
-  if(!pw||!ph||!sw||!sh)return '';
-  const g=threeViewComposeGeom(pw,ph,sw,sh);
-  const cv=document.createElement('canvas');
-  if(!cv||typeof cv.getContext!=='function'||typeof cv.toDataURL!=='function')return '';
-  cv.width=g.canvasW;cv.height=g.canvasH;
-  const ctx=cv.getContext('2d');
-  if(!ctx||typeof ctx.drawImage!=='function')return '';
-  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,g.canvasW,g.canvasH);
-  ctx.drawImage(pImg,g.crop.x,g.crop.y,g.crop.w,g.crop.h,g.panel1.x,g.panel1.y,g.panel1.w,g.panel1.h);
-  ctx.drawImage(sImg,g.strip.x,g.strip.y,g.strip.w,g.strip.h);
-  const out=cv.toDataURL('image/jpeg',0.92);
-  return (typeof out==='string'&&out.indexOf('data:image/')===0)?out:'';
-}catch(e){return ''}
+const portraitKind=sheetSrcKind(portraitSrc),stripKind=sheetSrcKind(stripSrc);
+const fail=reason=>({sheet:'',reason,portraitKind,stripKind});
+if(!portraitSrc)return fail('no-portrait');
+if(!stripSrc)return fail('no-strip');
+if(typeof Image==='undefined'||typeof document==='undefined'){
+  // No loader exists at all: a remote-URL input is still reported as the
+  // blocking leg (it is the leg that blocks composition in every real
+  // browser probed in V22.5); with both inputs as data the missing
+  // canvas is the blocker.
+  if(portraitKind==='url')return fail('portrait-url');
+  if(stripKind==='url')return fail('strip-url');
+  return fail('no-canvas');
+}
+let pImg,sImg;
+try{pImg=await loadSheetImage(portraitSrc)}catch(e){return fail(portraitKind==='url'?'portrait-url':'portrait-load')}
+try{sImg=await loadSheetImage(stripSrc)}catch(e){return fail(stripKind==='url'?'strip-url':'strip-load')}
+const pw=pImg.naturalWidth||pImg.width||0, ph=pImg.naturalHeight||pImg.height||0;
+const sw=sImg.naturalWidth||sImg.width||0, sh=sImg.naturalHeight||sImg.height||0;
+if(!pw||!ph||!sw||!sh)return fail('bad-dims');
+const g=threeViewComposeGeom(pw,ph,sw,sh);
+let cv;
+try{cv=document.createElement('canvas')}catch(e){return fail('no-canvas')}
+if(!cv||typeof cv.getContext!=='function'||typeof cv.toDataURL!=='function')return fail('no-canvas');
+cv.width=g.canvasW;cv.height=g.canvasH;
+const ctx=cv.getContext('2d');
+if(!ctx||typeof ctx.drawImage!=='function')return fail('no-canvas');
+ctx.fillStyle='#ffffff';ctx.fillRect(0,0,g.canvasW,g.canvasH);
+ctx.drawImage(pImg,g.crop.x,g.crop.y,g.crop.w,g.crop.h,g.panel1.x,g.panel1.y,g.panel1.w,g.panel1.h);
+ctx.drawImage(sImg,g.strip.x,g.strip.y,g.strip.w,g.strip.h);
+let out='';
+try{out=cv.toDataURL('image/jpeg',0.92)}catch(e){return fail('canvas-export')}
+if(typeof out!=='string'||out.indexOf('data:image/')!==0)return fail('canvas-export');
+return{sheet:out,reason:'',portraitKind,stripKind};
 }
 // V22.5: is the stored sheet a raw fallback strip rather than the composed
 // 4-panel sheet? The generation-time flag (look.tvFallback) is authoritative
@@ -3137,6 +3188,18 @@ if(sheetIsFallback(look)&&isRealImageSrc(look.src||'')){
 }
 return `<img class="zoomable" src="${tvSrc}" onclick="openImagePreview(this.src)">`;
 }
+// V22.7 honest end-state clause for the three-view note: when a
+// composition input is a provider-returned LINK, no in-browser route can
+// merge it (the V22.5 reproduction proved a header-less CDN image cannot
+// be drawn to canvas at all), so the note says plainly that the download
+// is the raw 3-panel strip and why. The storage-quota leg gets its own
+// accurate wording (the link exists because the data URI did not fit
+// the local store, not because the provider withheld data).
+function tvFailClause(reason){
+if(reason==='portrait-url'||reason==='strip-url')return '；下载文件为三格原条：接口返回的是图片链接，浏览器无法合并外站图片';
+if(reason==='storage-quota')return '；下载文件为三格原条：正面照数据因本地存储空间不足改存为链接，无法合并';
+return '';
+}
 async function genPlayletThreeView(){
 const c=currentAssetDetail();if(!c||c.d.type!=='characters')return;const{p,a,look,li}=c;
 // Step 1 (chained): make sure a front portrait exists.
@@ -3146,7 +3209,7 @@ if(!look.src){
   try{
     const descEl=$('#plad-desc');const mainPrompt=portraitPrompt(withStyle((descEl?descEl.value:look.desc)||a.name,p));
     const rm=await genMedia('image',mainPrompt,{ratio:'9:16',wantB64:true});
-    if(rm.real&&rm.url){storePortraitSrc(look,rm.url,rm.httpUrl);a.src=assetMainSrc(a)||rm.url;a.demoNote=''}
+    if(rm.real&&rm.url){storePortraitSrc(look,rm.url,rm.httpUrl,rm.diag);a.src=assetMainSrc(a)||rm.url;a.demoNote=''}
     else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，正面照为占位图'+demoStyleSuffix(p)}
     ctrlM.finish(true);
   }catch(e){ctrlM.finish(false);state.pladBusy=false;a.demoNote='真实 API 调用失败：'+e.message;persistPlaylet(p);renderPlayletReview();return}
@@ -3173,9 +3236,14 @@ const sheetPrompt=threeViewPrompt(a,look,p,useTemplate);
 // V22.5: wantB64 makes the strip itself a data URI on Agnes-shaped configs
 // (see callReal) so canvas composition can always draw it. V22.6: the
 // portrait is requested as base64 the same way (see the three portrait
-// paths), so a freshly generated portrait is a Data URI too and the
-// composition now succeeds end-to-end; the loader chain below remains as
-// the fallback for older URL portraits.
+// paths). V22.7: the live V22.6 test DISPROVED the assumption that this
+// makes composition succeed end-to-end — real sheets still fell back,
+// and whether the real provider honors the base64 request at all was
+// never verified (all earlier proofs ran against our own mock, which
+// returns b64_json unconditionally). The flow now records the provider
+// diag + composition leg (look.tvDiag / look.portraitDiag) so the next
+// real generation identifies the blocker; the loader chain below
+// remains as the fallback for URL inputs.
 const sheetOpts=ratio=>({size:'1K',ratio,wantB64:true,...(sheetRefs.length?{refImages:sheetRefs}:{})});
 try{
   let r;
@@ -3196,10 +3264,23 @@ try{
     if(r.refDropped)note='参考图字段未被接口接受，已自动降级为纯文生图生成';
     else if(r.refUsed)note='由正面照参考生成（图生图）'+(useTemplate?'；版式参考：固定模板':'；未用版式模板');
     else note='无真实正面照可参考，已用角色描述文生图';
-    let composed='';
-    if(hasPortrait){try{composed=await composeThreeViewSheet(refSrc,r.url)}catch(e){composed=''}}
+    // V22.7: composition reports WHICH leg failed (composeThreeViewSheet
+    // returns a structured result); the look keeps the full diagnostic
+    // record (look.tvDiag: both inputs' data/url kinds, the strip's and
+    // portrait's provider response shapes, the portrait store decision)
+    // and the note names the leg compactly — one real generation now
+    // identifies the blocker instead of another round of guessing.
+    let comp={sheet:'',reason:'no-portrait',portraitKind:'none',stripKind:sheetSrcKind(r.url)};
+    if(hasPortrait){try{comp=await composeThreeViewSheet(refSrc,r.url)}catch(e){comp={sheet:'',reason:'canvas-export',portraitKind:sheetSrcKind(refSrc),stripKind:sheetSrcKind(r.url)}}}
+    const composed=comp.sheet||'';
+    let failReason=composed?'':(comp.reason||'canvas-export');
+    // A portrait that ARRIVED as data but was stored as a URL by the
+    // local-storage budget is a quota failure, not a provider-link one —
+    // report it precisely.
+    if(failReason==='portrait-url'&&look.portraitStore==='url-budget')failReason='storage-quota';
+    look.tvDiag={portrait:comp.portraitKind,strip:comp.stripKind,reason:failReason,stripResp:(r.diag&&r.diag.respShape)||'',portraitResp:(look.portraitDiag&&look.portraitDiag.resp)||'',portraitStore:look.portraitStore||''};
     if(composed){look.threeViewSrc=composed;look.tvFallback=false}
-    else{look.threeViewSrc=r.url;look.tvFallback=true;note+='；三视图（特写拼合失败，仅三格）'}
+    else{look.threeViewSrc=r.url;look.tvFallback=true;note+='；三视图（特写拼合失败，仅三格）；拼合失败：'+failReason+tvFailClause(failReason)}
     look.tvNote=note;
   }else{
     look.threeViewSrc='';look.tvStripSrc='';look.tvFallback=false;look.tvGrad=1+Math.floor(Math.random()*8);

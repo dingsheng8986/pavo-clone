@@ -78,6 +78,25 @@ const server = http.createServer(async (req, res) => {
     if (hasRef && String(ibody.prompt || '').includes('__ref_unsupported__')) {
       return json(res, 400, { error: { message: 'mock: reference image field not supported (__ref_unsupported__ fixture)' } });
     }
+    // V22.7 REAL-SHAPE fixtures. The default branch below returns b64_json
+    // UNCONDITIONALLY — which is exactly why the V22.5/V22.6 "base64 works"
+    // proofs were circular (the mock honors whatever we coded it to honor).
+    // These two fixtures model the real provider behaviors the live V22.6
+    // failure is consistent with, so the client's diagnostics can be tested
+    // against them:
+    // - __b64_reject__: the provider REJECTS requests carrying base64
+    //   fields (HTTP 400); a plain request succeeds with a URL result.
+    //   The client retry ladder drops b64 -> diag.b64Dropped=true.
+    // - __url_only__: the provider IGNORES the base64 fields and returns
+    //   only a URL -> diag.respShape='url', results stored as URLs.
+    const asksB64 = ibody.return_base64 === true || !!ibody.response_format || !!(ibody.extra_body && ibody.extra_body.response_format);
+    if (asksB64 && String(ibody.prompt || '').includes('__b64_reject__')) {
+      return json(res, 400, { error: { message: 'mock: base64 request fields rejected (__b64_reject__ fixture)' } });
+    }
+    if (String(ibody.prompt || '').includes('__url_only__') || String(ibody.prompt || '').includes('__b64_reject__')) {
+      const origin = 'http://' + req.headers.host;
+      return json(res, 200, { created: 1, data: [{ url: origin + '/sample.png' }] });
+    }
     return json(res, 200, { created: 1, data: [{ b64_json: PNG_B64 }] });
   }
 
@@ -130,6 +149,14 @@ const server = http.createServer(async (req, res) => {
     if (!videoId) return json(res, 404, { error: { code: 'missing_video_id', message: 'video_id is required' } });
     const origin = 'http://' + req.headers.host;
     return json(res, 200, { video_id: videoId, status: 'completed', url: origin + '/sample.mp4' });
+  }
+
+  if (req.method === 'GET' && p === '/sample.png') {
+    // Deliberately NO CORS headers — this mimics the real provider's image
+    // CDN (the V22.5 reproduction: such an image cannot be drawn to a
+    // browser canvas through any loader leg).
+    res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': Buffer.from(PNG_B64, 'base64').length });
+    return res.end(Buffer.from(PNG_B64, 'base64'));
   }
 
   if (req.method === 'GET' && p === '/sample.mp4') {

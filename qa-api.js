@@ -461,7 +461,7 @@ async function waitFor(fn, timeoutMs = 8000) {
     lk61.src = PORTRAIT2_URL; lk61.threeViewSrc = ''; lk61.tvStripSrc = ''; lk61.tvNote = ''; lk61.tvFallback = false;
     await G('genPlayletThreeView')();
     tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
-    ok(tstats.lastImageBody.return_base64 === true && tstats.lastImageBody.extra_body && tstats.lastImageBody.extra_body.response_format === 'b64_json', 'A61 Agnes-shaped config: the strip request asks for base64 output (return_base64 + extra_body.response_format=b64_json)', JSON.stringify({ rb: tstats.lastImageBody.return_base64, eb: tstats.lastImageBody.extra_body }));
+    ok(tstats.lastImageBody.return_base64 === true && tstats.lastImageBody.response_format === 'b64_json' && tstats.lastImageBody.extra_body && tstats.lastImageBody.extra_body.response_format === 'b64_json', 'A61 Agnes-shaped config: the strip request asks for base64 output (return_base64 + top-level response_format + extra_body.response_format=b64_json; V22.7 added the OpenAI-standard top-level field)', JSON.stringify({ rb: tstats.lastImageBody.return_base64, rf: tstats.lastImageBody.response_format, eb: tstats.lastImageBody.extra_body }));
     ok(lk61.tvStripSrc.startsWith('data:image/png') && lk61.tvFallback === true && lk61.threeViewSrc === lk61.tvStripSrc && lk61.tvNote.includes('特写拼合失败'), 'A62 the returned strip is a data URI; the no-canvas harness takes the fallback and the look is FLAGGED tvFallback with the honest note', lk61.tvNote);
     // Non-Agnes config: the plain URL flow is untouched (no b64 fields).
     cfg61.image.model = 'mock-image';
@@ -493,7 +493,7 @@ async function waitFor(fn, timeoutMs = 8000) {
     lk65.src = ''; lk65.portraitB64 = false;
     await G('genPlayletAssetImage')();
     tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
-    ok(tstats.lastImageBody.return_base64 === true && tstats.lastImageBody.extra_body && tstats.lastImageBody.extra_body.response_format === 'b64_json' && tstats.lastImageBody.ratio === '9:16', 'A65 Agnes-shaped config: the character-portrait request asks for base64 output (return_base64 + extra_body.response_format=b64_json) at ratio 9:16', JSON.stringify({ rb: tstats.lastImageBody.return_base64, ratio: tstats.lastImageBody.ratio }));
+    ok(tstats.lastImageBody.return_base64 === true && tstats.lastImageBody.response_format === 'b64_json' && tstats.lastImageBody.extra_body && tstats.lastImageBody.extra_body.response_format === 'b64_json' && tstats.lastImageBody.ratio === '9:16', 'A65 Agnes-shaped config: the character-portrait request asks for base64 output (return_base64 + response_format + extra_body.response_format=b64_json) at ratio 9:16', JSON.stringify({ rb: tstats.lastImageBody.return_base64, ratio: tstats.lastImageBody.ratio }));
     ok(lk65.src.startsWith('data:image/png') && lk65.portraitB64 === true, 'A65b Agnes portrait is stored as a Data URI with portraitB64=true', lk65.src.slice(0, 30));
     // Non-Agnes config: no b64 fields on the portrait request (plain URL flow).
     // (The mock always answers b64_json, so the stored form is only proven
@@ -520,6 +520,47 @@ async function waitFor(fn, timeoutMs = 8000) {
     const newBodies67 = tstats.imageBodies.slice(bodiesBefore67);
     ok(newBodies67.length === 2 && newBodies67[0].return_base64 === true && newBodies67[0].extra_body && newBodies67[0].extra_body.response_format === 'b64_json' && newBodies67[1].return_base64 === true, 'A67 auto-chain portrait step requests base64 (and the strip does too) — two image calls, both b64', JSON.stringify(newBodies67.map(b => ({ rb: b.return_base64, ratio: b.ratio }))));
     ok(lk65.src.startsWith('data:image/png') && lk65.portraitB64 === true && lk65.tvStripSrc.startsWith('data:image/png'), 'A67b chained portrait stored as Data URI with portraitB64=true; strip also a Data URI', lk65.tvNote);
+
+    // V22.7: the REAL provider shapes. Every b64 proof above ran against
+    // the mock's default branch, which returns b64_json UNCONDITIONALLY —
+    // circular evidence (the live V22.6 failure disproved the assumption
+    // for the real provider). The mock now has fixtures for the shapes a
+    // real provider can actually answer with; the client's diagnostics
+    // must attribute each one correctly.
+    const stT68 = G('getState')();
+    stT68.playletId = -1; stT68.playletAssetDetail = { type: 'characters', idx: 0 }; stT68.playletAssetLook = 0;
+    sandbox.loadThreeViewTemplate = async () => TPL_URI;
+    const origDesc68 = lk65.desc;
+    // Shape 1: provider IGNORES the base64 fields and returns only a URL.
+    byId('plad-desc').value = '测试角色 __url_only__，黑色长发';
+    lk65.desc = '测试角色 __url_only__，黑色长发';
+    lk65.src = ''; lk65.portraitB64 = false; lk65.portraitDiag = null;
+    await G('genPlayletAssetImage')();
+    tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(tstats.lastImageBody.return_base64 === true && tstats.lastImageBody.response_format === 'b64_json', 'A68 the portrait request DID ask for base64 (the fixture provider ignores it)', JSON.stringify({ rb: tstats.lastImageBody.return_base64, rf: tstats.lastImageBody.response_format }));
+    ok(lk65.src.includes('/sample.png') && lk65.portraitB64 === false && lk65.portraitStore === 'url-response' && lk65.portraitDiag && lk65.portraitDiag.resp === 'url' && lk65.portraitDiag.req === true && lk65.portraitDiag.dropped === false, 'A68b URL-only response: portrait stored as a URL and the diag records resp=url / store=url-response (provider ignored the b64 fields)', JSON.stringify(lk65.portraitDiag) + ' src=' + lk65.src);
+    // ...and the three-view built on it: the note must name the portrait leg.
+    lk65.threeViewSrc = ''; lk65.tvStripSrc = ''; lk65.tvNote = ''; lk65.tvFallback = false; lk65.tvDiag = null;
+    await G('genPlayletThreeView')();
+    ok(lk65.tvFallback === true && lk65.threeViewSrc === lk65.tvStripSrc && lk65.tvStripSrc.includes('/sample.png') && lk65.tvNote.includes('拼合失败：portrait-url') && lk65.tvNote.includes('下载文件为三格原条'), 'A69 URL-only strip + URL portrait: sheet falls back and the note names the leg （拼合失败：portrait-url) with the honest download clause', lk65.tvNote);
+    ok(lk65.tvDiag && lk65.tvDiag.portrait === 'url' && lk65.tvDiag.strip === 'url' && lk65.tvDiag.reason === 'portrait-url' && lk65.tvDiag.stripResp === 'url' && lk65.tvDiag.portraitResp === 'url', 'A69b tvDiag records both inputs as url with both provider response shapes url', JSON.stringify(lk65.tvDiag));
+    // Shape 2: provider REJECTS the base64 fields (HTTP 400) — the retry
+    // ladder drops b64 and the plain request returns a URL.
+    byId('plad-desc').value = '测试角色 __b64_reject__，黑色长发';
+    lk65.src = ''; lk65.portraitB64 = false; lk65.portraitDiag = null;
+    await G('genPlayletAssetImage')();
+    ok(lk65.src.includes('/sample.png') && lk65.portraitDiag && lk65.portraitDiag.dropped === true && lk65.portraitDiag.resp === 'url' && lk65.portraitStore === 'url-response', 'A70 b64-rejecting provider: generation still succeeds with a URL portrait and the diag records dropped=true (distinguishable from the ignores-fields shape)', JSON.stringify(lk65.portraitDiag));
+    // Shape 3: provider HONORS base64 (the mock default) — diag records
+    // resp=b64 / store=data, and with both inputs as data the harness
+    // composition failure is attributable to the missing canvas alone.
+    byId('plad-desc').value = '测试角色，黑色长发，红色外套';
+    lk65.desc = origDesc68;
+    lk65.src = ''; lk65.portraitB64 = false; lk65.portraitDiag = null;
+    await G('genPlayletAssetImage')();
+    ok(lk65.src.startsWith('data:image/png') && lk65.portraitB64 === true && lk65.portraitDiag && lk65.portraitDiag.resp === 'b64' && lk65.portraitDiag.store === 'data', 'A71 b64-honored response: portrait stored as a Data URI with diag resp=b64 / store=data', JSON.stringify(lk65.portraitDiag));
+    lk65.threeViewSrc = ''; lk65.tvStripSrc = ''; lk65.tvNote = ''; lk65.tvFallback = false; lk65.tvDiag = null;
+    await G('genPlayletThreeView')();
+    ok(lk65.tvDiag && lk65.tvDiag.portrait === 'data' && lk65.tvDiag.strip === 'data' && lk65.tvDiag.reason === 'no-canvas' && lk65.tvNote.includes('拼合失败：no-canvas') && !lk65.tvNote.includes('下载文件为三格原条'), 'A71b both inputs data: the only remaining blocker is the harness canvas (reason no-canvas, no provider-link clause in the note)', lk65.tvNote);
   } catch (e) {
     fail++; fails.push('HARNESS ' + e.message); console.error('HARNESS ERROR', e);
   } finally {

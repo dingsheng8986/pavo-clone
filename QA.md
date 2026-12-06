@@ -1120,3 +1120,41 @@ V22.5 让三格条以 base64 返回，但角色正面照仍以 Agnes CDN 的 htt
 ### 用户修复指引（发布后）
 - 什么都不用做：关羽、仆人、南宫英雄的页面显示已经是正确四格。
 - 想让下载文件也是四格：到该角色详情页点「智能生成」重生成正面照（新版会存为 Data URI），再点「生成三视图」重生成一次——备注不再出现「特写拼合失败」，下载即为四格成品图。
+
+## V22.7 — 三视图拼合诊断：V22.6 的「彻底打通」被真机证伪，先定位再说话（2026-12-06，用户真机重生成实证立项）
+
+### 触发：V22.6 的核心断言在真机上不成立
+V22.6 断言「新生成的正面照存为 Data URI，此后三视图拼合在数据层真正完成」。用户按 V22.6 的修复指引在真机（页面以 `?v=db897ac` 加载，确为 V22.6 代码）把关羽、仆人、南宫英雄三人的正面照全部重生成、再重生成三视图——**三张存下来的三视图文件仍是原始三格条，备注仍是「三视图（特写拼合失败，仅三格）」**。V22.6 的断言被证伪。本版不先修、先定位：把四条相关代码路径逐行读完，并给失败装上仪表，杜绝再凭 mock 证据下结论。
+
+### 代码追踪结论（逐行实读，非推测）
+1. **请求层无问题**：三条正面照路径（`regenAssetCore` / `genPlayletAssetImage` / 三视图串联）都传 `wantB64:true`；用户配置（base `apihub.agnes-ai.com` + 模型 `agnes-image-2.5-flash`）必然命中 `isAgnesImageCfg`，请求体确实带了 `return_base64` + `extra_body.response_format`；解析确实优先取 `b64_json`。但请求体**从未带过 OpenAI 标准的顶层 `response_format` 字段**——只带了 Agnes 文档形字段；一个按 OpenAI 兼容实现网关完全可能只认前者而忽略后者。
+2. **存储层有两个静默回退**：`storePortraitSrc` 在「响应只有 URL」或「Data URI 超 2,000,000 字符预算且响应同时给了 URL」时都改存 URL，只置 `portraitB64=false`，**不记录是哪种、更不记录响应里到底有没有 b64**。QA.md V22.6 写的「1K 图约 100–300KB 字符」来自 mock 的 1×1 PNG；真实 9:16 照片级 PNG 的 base64 完全可能超过 200 万字符——预算腿对真实图并非小概率。
+3. **拼合层零归因**：`composeThreeViewSheet` 任何失败都只返回 `''`——哪条腿、为什么，全不记录。V22.5 复现装置已证明：无 CORS 头的 CDN URL 三条加载腿全死（fetch 被拒、anonymous 加载被拒、普通加载污染画布）。所以只要任一输入是 URL，拼合必失败——而真机结果正是如此。
+4. **「供应商会回 b64」从未被真实验证过**：mock 的图片端点**无条件**返回 `b64_json`（硬编码），A61/A62/A65/A67 证明的只是「我们自己的 mock 按我们写的返回」。真实 Agnes 是否理会 `return_base64` / `extra_body.response_format`，在本版之前是**未知数**。
+5. **真机结果能排除什么、不能排除什么**：若供应商只回 b64（无 URL），正面照会被无条件保留为 Data URI（预算无 URL 可退时仍保留），同会话内拼合必然成功——真机失败与此矛盾，**可排除**。剩余三种与真机结果完全一致、且旧代码无法区分的解释：①供应商忽略 b64 字段、只回 URL；②供应商拒绝 b64 字段（报错），重试梯子静默丢弃 b64 后以 URL 成功（`b64Dropped` 无人记录）；③供应商同时回 URL+b64，但真实正面照 base64 超预算，存储层改存了 URL（条无预算门、仍是 Data URI，死在正面照腿）。
+
+### 改动（以仪表为主，不再许愿）
+1. **请求补全**：b64 请求体新增 OpenAI 标准顶层 `response_format:'b64_json'`（与 `return_base64`、`extra_body.response_format` 并存）。若供应商只认标准字段，本版即通；若它因此报错，梯子丢弃 b64 并由诊断如实记录。
+2. **供应商诊断 `diag`**：`callReal` 图片路径返回 `{b64Req, b64Dropped, respShape:'b64'|'url'|'both'|'none'}`，`genMedia` 透传。三条正面照路径把 diag 交给 `storePortraitSrc`，后者在 look 上落盘 `portraitStore`（`data` / `data-oversize` / `url-budget` / `url-response`）与 `portraitDiag{req, dropped, resp, store}`。
+3. **拼合结构化结果**：`composeThreeViewSheet` 改为返回 `{sheet, reason, portraitKind, stripKind}`，两腿改为顺序加载以便归因；reason 词表：`portrait-url` / `strip-url`（该腿是外站链接且无法加载绘制）、`portrait-load` / `strip-load`（数据形输入加载失败）、`canvas-export`、`no-canvas`、`bad-dims`、`no-portrait`、`no-strip`。正面照腿为 URL 且 `portraitStore==='url-budget'` 时，`genPlayletThreeView` 把 reason 精化为 `storage-quota`。
+4. **记录落盘**：每次三视图生成在 `look.tvDiag` 记录 `{portrait, strip, reason, stripResp, portraitResp, portraitStore}`——输入是 data 还是 url、两腿的供应商响应形态、存储决策、失败腿，一次真实生成即可定位。
+5. **备注如实化**：回退备注在原句后追加「；拼合失败：<reason>」；对 `portrait-url` / `strip-url` 追加「；下载文件为三格原条：接口返回的是图片链接，浏览器无法合并外站图片」；对 `storage-quota` 追加对应的本地存储措辞。显示层兜底（V22.5）不变，页面所见仍是正确四格。
+6. **mock 补真实形态 fixture**（此前缺失正是证据链断裂处）：`__url_only__`（忽略 b64 字段、只回 URL）、`__b64_reject__`（带 b64 字段即 400、普通请求回 URL）、`GET /sample.png`（**故意不带 CORS 头**，模拟真实图片 CDN）。
+
+### 测试证据
+| 检查 | 结果 |
+|---|---|
+| qa-check.js 静态 | **1081 / 0**（基线 1073；S24o/S26c 同步为新代码形；新增 S27a–h：顶层 response_format + diag、genMedia 透传、结构化拼合结果、tvDiag 落盘、备注诊断与下载条款、storage-quota 精化、portraitDiag 记录、三处调用点传 diag） |
+| qa-runtime.js 运行时 | **511 / 0**（基线 504；R47k/m/n/p/q 同步为结构化返回；新增 R47u canvas-export、R47v strip-url、R47w no-canvas 三腿归因；R48h–k：url/b64/both+预算/reject-drop 四种 diag 落盘形态互可区分） |
+| qa-api.js 真实 API（mock） | **89 / 0**（基线 82；A61/A65 断言补顶层 response_format；新增 A68/A68b 忽略形：请求确实问了 b64、存为 URL 且 diag resp=url/store=url-response；A69/A69b 忽略形三视图：备注点名 portrait-url + 下载条款、tvDiag 双腿双 url；A70 拒绝形：生成仍成功且 dropped=true，与忽略形可区分；A71/A71b 荣誉形：resp=b64/store=data、双腿 data 时唯一阻塞为 no-canvas 且备注无下载条款） |
+| standalone | 已重建 376,169 B；内联 JS/CSS 与源文件逐字节一致、残差与 index.html 一致、`new Function` 语法通过 |
+
+### 诚实口径（本版能断言与不能断言的）
+- **已证明**：客户端布线（请求字段、解析优先序、存储、拼合、显示兜底）逐行无误；任一输入只要是无 CORS 头的外站链接，浏览器内**不存在**合并它的路径（V22.5 复现证明）；三种候选解释现在**互可区分**，下一次真实生成（正面照或三视图任意一次）的备注与 `portraitDiag`/`tvDiag` 就会点名到底是哪一种。
+- **尚未证明**：真实 Agnes 对 b64 请求的实际响应形态——需要用户真机再生成一次才能读到诊断。在读到之前，本版**不断言**文件拼合已经通。
+- **若诊断指向供应商腿**（resp=url 或 dropped=true）：则结论是该供应商不以可用形式返回图片数据，文件级拼合在浏览器内对该供应商**不可能**——终局形态即现行：页面显示正确四格（显示层兜底）、下载为三格原条、备注明说原因。不伪造拼合文件。
+- **若诊断指向 storage-quota**（resp=both + store=url-budget）：是本地预算腿，可调（提高预算/改存策略），与供应商无关。
+- 已知残留：拼合成功后若 localStorage 总配额在落盘时溢出，`LS.set` 静默吞错、刷新后图可能回退为旧值——本版未改落盘契约，特此记录，不假装已解决。
+
+### 用户修复指引（发布后）
+- 到任一角色详情页点「智能生成」重生成一张正面照，再点「生成三视图」——然后把三视图下方备注里「拼合失败：」后面的词告诉我（或直接看 `portraitDiag`）。这一个词就能定性：`portrait-url`/`strip-url` = 供应商只回链接（文件拼合对该供应商不可能，显示不受影响）；`storage-quota` = 本地存储预算问题（可修）；若备注里不再出现「拼合失败」，即文件级四格拼合已真正打通。
