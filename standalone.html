@@ -828,12 +828,12 @@ span:has(> .inmenu){position:relative}
 </div>
 <script>
 // Pavo Clone - original implementation, no copied assets/code from original site
-// Build stamp (V22.8): bump on EVERY version. renderApi() shows it on the
+// Build stamp (V22.8, bumped every version): renderApi() shows it on the
 // API配置 page so any live test can confirm which build the page is
 // actually executing before generating (the V22.7 live test verified the
 // SERVED file at ?v=<hash> yet the note proved the EXECUTING tab was a
 // stale build — the stamp closes that gap: read it off the page itself).
-const APP_BUILD='V22.8';
+const APP_BUILD='V22.9';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -1946,8 +1946,36 @@ const PLAYLET_MAX=100000;
 const SHOT_NAMES=['开场','冲突升级','关键转折','人物抉择','悬念收尾'];
 const SHOT_PROMPTS=['开场镜头：交代人物与场景，建立本集氛围。','冲突镜头：矛盾正面爆发，人物情绪拉满。','转折镜头：关键事件出现，剧情方向改变。','抉择镜头：人物作出选择，推动故事前进。','收尾镜头：留下悬念，勾住下一集。'];
 const EP_TITLE_IDEAS=['初遇','交锋','暗涌','转折','抉择','反击','真相','收官'];
-function playlets(){return LS.get('pavo_playlets',[])}
-function savePlaylets(l){LS.set('pavo_playlets',l)}
+// V22.9: canonical in-memory playlet store. Before this, playlets() and
+// templatePlaylet() re-parsed localStorage on EVERY call, so a
+// generation's mutations lived on a throwaway parse and reached the next
+// render only if persistPlaylet's LS.set succeeded — and LS.set swallows
+// quota errors, unchecked by every caller. The V22.8 live test proved
+// the hole: the executing page's stamp read V22.8, a portrait + a
+// three-view were regenerated in that session, yet the caption under the
+// sheet still showed the pre-V22.7 stored note (old format, no reason
+// clause) and the sheet was still the old strip — the write had failed
+// silently (the stored JSON, grown by unguarded data-URI strips/sheets,
+// no longer fit the origin quota) and renderPlayletReview() re-parsed
+// the stale stored object. Now the parsed value is memoized against the
+// raw stored string: renders and generations share ONE object; a failed
+// write marks the memo dirty so the session keeps serving the new object
+// (and persistPlaylet REPORTS the failure — see the tv diag line), while
+// an external change to the stored string still re-parses.
+let _playletsMemo=null;
+function playlets(){
+let raw=null;try{raw=localStorage.getItem('pavo_playlets')}catch(e){}
+if(_playletsMemo&&((_playletsMemo.dirty&&!(raw===null&&_playletsMemo.raw!==null))||_playletsMemo.raw===raw))return _playletsMemo.obj;
+const l=LS.get('pavo_playlets',[]);
+_playletsMemo={raw,obj:l,dirty:false};
+return l;
+}
+function savePlaylets(l){
+const ok=LS.set('pavo_playlets',l);
+let raw=null;try{raw=localStorage.getItem('pavo_playlets')}catch(e){}
+_playletsMemo={raw,obj:l,dirty:!ok};
+return ok;
+}
 function customStyles(){return LS.get('pavo_playlet_styles',[])}
 function fmtDateTime(d){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())}
 function makeSeg(k){return{name:'片段'+k,duration:3+k*2,prompt:'',status:'未生成',kf:'未生成',video:'未生成',src:'',videoUrl:'',kfNote:'',videoNote:'',log:[],kfHist:[],videoHist:[],kfSel:-1,videoSel:-1}}
@@ -1984,11 +2012,11 @@ function styleThumb(name){
   for(const cat of Object.keys(STYLE_LIB)){const i=STYLE_LIB[cat].indexOf(name);if(i>=0)return 'assets/styles/'+({'2D':'2d','3D':'3d','真人':'real'}[cat])+'-'+String(i+1).padStart(2,'0')+'.jpg'}
   return '';
 }
-function makePlayletLook(name,desc,grad){return{name:name||'基础形象',desc:desc||'',src:'',grad:grad||1,threeViewSrc:'',tvStripSrc:'',tvGrad:0,tvNote:'',tvFallback:false,portraitB64:false,portraitStore:'',portraitDiag:null,tvDiag:null}}
+function makePlayletLook(name,desc,grad){return{name:name||'基础形象',desc:desc||'',src:'',grad:grad||1,threeViewSrc:'',tvStripSrc:'',tvGrad:0,tvNote:'',tvTime:'',tvFallback:false,portraitB64:false,portraitStore:'',portraitDiag:null,tvDiag:null}}
 function assetLooks(a){
   if(!a)return[];
   if(!Array.isArray(a.looks)||!a.looks.length)a.looks=[makePlayletLook('基础形象',a.desc||'',a.grad||1)];
-  a.looks.forEach(l=>{if(l.desc===undefined)l.desc='';if(l.src===undefined)l.src='';if(!l.grad)l.grad=a.grad||1;if(l.threeViewSrc===undefined)l.threeViewSrc='';if(l.tvStripSrc===undefined)l.tvStripSrc='';if(l.tvGrad===undefined)l.tvGrad=0;if(l.tvNote===undefined)l.tvNote='';if(l.tvFallback===undefined)l.tvFallback=false;if(l.portraitB64===undefined)l.portraitB64=false});
+  a.looks.forEach(l=>{if(l.desc===undefined)l.desc='';if(l.src===undefined)l.src='';if(!l.grad)l.grad=a.grad||1;if(l.threeViewSrc===undefined)l.threeViewSrc='';if(l.tvStripSrc===undefined)l.tvStripSrc='';if(l.tvGrad===undefined)l.tvGrad=0;if(l.tvNote===undefined)l.tvNote='';if(l.tvTime===undefined)l.tvTime='';if(l.tvFallback===undefined)l.tvFallback=false;if(l.portraitB64===undefined)l.portraitB64=false});
   if(a.src&&!a.looks.some(l=>l.src))a.looks[0].src=a.src;
   a.gen=a.looks.length;
   const w=a.looks.find(l=>l.src);
@@ -2503,9 +2531,25 @@ function buildTemplatePlaylet(){
     episodes:[{n:1,title:'三顾草庐拉PG',status:'已完成',final:false,shots}],
     assets:{characters:chars,scenes:scenes,props:props},autoSync:true,step:1,unlocked:3,grad:3,created:fmtDateTime(new Date()),sample:false};
 }
+// V22.9: the template project is memoized exactly like playlets() (see
+// the store comment there) — it is the project the live failure hit:
+// every currentPlaylet() call re-parsed it from localStorage, so a
+// generation whose persist write failed was invisible to the very next
+// render IN THE SAME SESSION.
+let _tplMemo=null;
 function templatePlaylet(){
-  if(LS.get('pavo_playlet_tpl_version',0)!==TPL_SEED_VERSION){const p=buildTemplatePlaylet();LS.set('pavo_playlet_template',p);LS.set('pavo_playlet_tpl_version',TPL_SEED_VERSION);return p}
-  return LS.get('pavo_playlet_template',null)||buildTemplatePlaylet();
+  let raw=null;try{raw=localStorage.getItem('pavo_playlet_template')}catch(e){}
+  if(_tplMemo&&((_tplMemo.dirty&&!(raw===null&&_tplMemo.raw!==null))||_tplMemo.raw===raw))return _tplMemo.obj;
+  if(LS.get('pavo_playlet_tpl_version',0)!==TPL_SEED_VERSION){const p=buildTemplatePlaylet();const ok=LS.set('pavo_playlet_template',p);LS.set('pavo_playlet_tpl_version',TPL_SEED_VERSION);let r2=null;try{r2=localStorage.getItem('pavo_playlet_template')}catch(e){}_tplMemo={raw:r2,obj:p,dirty:!ok};return p}
+  const p=LS.get('pavo_playlet_template',null)||buildTemplatePlaylet();
+  _tplMemo={raw,obj:p,dirty:false};
+  return p;
+}
+function persistTemplatePlaylet(p){
+  const ok=LS.set('pavo_playlet_template',p);
+  let raw=null;try{raw=localStorage.getItem('pavo_playlet_template')}catch(e){}
+  _tplMemo={raw,obj:p,dirty:!ok};
+  return ok;
 }
 function currentPlaylet(){
   const id=state.playletId;if(id===null||id===undefined)return null;
@@ -2513,7 +2557,12 @@ function currentPlaylet(){
   if(id===TPL_PLAYLET_ID)return templatePlaylet();
   return playlets().find(p=>p.id===id)||null;
 }
-function persistPlaylet(p){if(!p)return;if(p.seedTpl){LS.set('pavo_playlet_template',p);return}if(p.sample)return;const l=playlets();const i=l.findIndex(x=>x.id===p.id);if(i>=0)l[i]=p;else l.unshift(p);savePlaylets(l)}
+// V22.9: persistPlaylet RETURNS whether the write landed (false = the
+// localStorage write failed, e.g. quota; the in-memory canonical object
+// still carries the change for this session). Before V22.9 the result
+// was discarded everywhere, so a failed write was indistinguishable from
+// success — the root of the stale-caption failure.
+function persistPlaylet(p){if(!p)return true;if(p.seedTpl)return persistTemplatePlaylet(p);if(p.sample)return true;const l=playlets();const i=l.findIndex(x=>x.id===p.id);if(i>=0)l[i]=p;else l.unshift(p);return savePlaylets(l)}
 function setPlayletListTab(t){state.playletListTab=t;const b1=$('#pl-list-tab-mine'),b2=$('#pl-list-tab-featured');if(b1)b1.classList.toggle('active',t==='mine');if(b2)b2.classList.toggle('active',t==='featured');renderPlayletGrid()}
 function renderPlaylet(){
   clearPlayletNote();
@@ -3290,20 +3339,56 @@ try{
     if(composed){look.threeViewSrc=composed;look.tvFallback=false}
     else{look.threeViewSrc=r.url;look.tvFallback=true;note+='；三视图（特写拼合失败，仅三格）；拼合失败：'+failReason+tvFailClause(failReason)}
     look.tvNote=note;
+    look.tvTime=fmtDateTime(new Date());
   }else{
     look.threeViewSrc='';look.tvStripSrc='';look.tvFallback=false;look.tvGrad=1+Math.floor(Math.random()*8);
     look.tvNote=isConfigured('image')?'图像接口未返回图片，三视图为占位图':'演示模式：未配置图像API，三视图为占位图；参考生成需要先用真实 API 生成正面照'+demoStyleSuffix(p);
+    look.tvTime=fmtDateTime(new Date());
   }
   ctrl.finish(true);
-}catch(e){ctrl.finish(false);look.tvNote='真实 API 调用失败：'+e.message}
+}catch(e){ctrl.finish(false);look.tvNote='真实 API 调用失败：'+e.message;look.tvTime=fmtDateTime(new Date())}
 state.pladTvBusy=false;
-persistPlaylet(p);renderPlayletReview();
+// V22.9: if the write-through failed (quota), the canonical in-memory
+// object still carries this generation, so the caption below shows the
+// CURRENT note — and the diag record flags the failed write instead of
+// the page silently reverting to a stale stored note on the next render.
+const tvPersisted=persistPlaylet(p);
+if(!tvPersisted){if(!look.tvDiag)look.tvDiag={portrait:'',strip:'',reason:'',stripResp:'',portraitResp:'',portraitStore:''};look.tvDiag.persistFailed=true}
+renderPlayletReview();
 }
 function downloadPlayletThreeView(){
 const c=currentAssetDetail();if(!c||!c.look.threeViewSrc)return;
 const a=document.createElement('a');a.href=c.look.threeViewSrc;a.download=c.a.name+'-'+c.look.name+'-三视图.png';a.target='_blank';a.click();
 }
 function togglePlayletVoiceAuto(){const c=currentAssetDetail();if(!c)return;c.a.voiceAuto=c.a.voiceAuto===false?true:false;persistPlaylet(c.p);renderPlayletReview()}
+// V22.9: compact self-diagnosing line under the three-view caption. The
+// caption itself is the CURRENT generation's stored note (look.tvNote,
+// rendered verbatim in tvControls — nothing synthesizes a replacement);
+// this line renders the generation's own diagnostic record
+// (look.tvDiag: both inputs' data/url kinds, the provider response
+// shapes, the portrait store decision, the failing composition leg, a
+// failed-persist flag) plus the generation time (look.tvTime), so what
+// is shown can always be attributed to a specific generation. A look
+// whose note predates the diag record is labeled as a legacy generation
+// instead of masquerading as current output.
+function tvDiagLineHtml(look){
+const t=look.tvTime?(' · 生成时间 '+esc(look.tvTime)):'';
+const d=look.tvDiag;
+if(d){
+  const parts=[];
+  if(d.portrait)parts.push('正面照='+d.portrait);
+  if(d.strip)parts.push('三格图='+d.strip);
+  if(d.reason)parts.push('失败环节='+d.reason);
+  if(d.portraitResp)parts.push('正面照响应='+d.portraitResp);
+  if(d.stripResp)parts.push('三格图响应='+d.stripResp);
+  if(d.portraitStore)parts.push('正面照存储='+d.portraitStore);
+  if(d.persistFailed)parts.push('本地存储写入失败（空间不足，本次结果刷新后可能丢失）');
+  if(!parts.length&&!t)return '';
+  return `<div class="muted" style="font-size:11px;margin:-4px 0 12px">拼合诊断：${esc(parts.join('，'))}${t}</div>`;
+}
+if(look.tvNote)return `<div class="muted" style="font-size:11px;margin:-4px 0 12px">拼合诊断：无诊断记录（旧版本生成，备注为当时构建所写）${t}</div>`;
+return '';
+}
 function playletAssetDetailHtml(p){
 const c=currentAssetDetail();if(!c)return '<p class="muted">资产不存在。</p>';
 const{a,d,looks,look,li}=c;
@@ -3319,7 +3404,7 @@ const mainTile=mainSrc?`<div class="plad-tile ${view==='main'?'sel':''}"><img cl
 const tvSrc=look.threeViewSrc||'';
 const tvBtns=`<span class="plad-imgbtns"><button title="生成三视图" onclick="genPlayletThreeView()">↻</button><button title="下载" ${tvSrc?'':'disabled'} onclick="downloadPlayletThreeView()">⬇</button></span>`;
 const sheet=isChar?`<div class="plad-tile plad-sheet ${view==='sheet'?'sel':''}">${tvSrc?threeViewTileHtml(look):`<div class="plad-sheetph cover g${look.tvGrad||look.grad||a.grad||1}"></div>`}${tvBtns}<span class="plad-cap">三视图</span></div>`:'';
-const tvControls=isChar?`${state.pladTvBusy?genProgHtml('plad3v','三视图生成中'):''}<div class="row" style="margin:0 0 12px"><button onclick="genPlayletThreeView()">生成三视图</button>${look.tvNote?`<span class="muted">${esc(look.tvNote)}</span>`:''}</div>`:'';
+const tvControls=isChar?`${state.pladTvBusy?genProgHtml('plad3v','三视图生成中'):''}<div class="row" style="margin:0 0 12px"><button onclick="genPlayletThreeView()">生成三视图</button>${look.tvNote?`<span class="muted">${esc(look.tvNote)}</span>`:''}</div>${tvDiagLineHtml(look)}`:'';
 return `<button onclick="backToAssetLibrary()">← 返回资产库</button>
 <h2 style="margin:12px 0 4px">${esc(a.name)} · ${kindName}详情</h2>
 ${a.demoNote?`<p class="muted">${esc(a.demoNote)}</p>`:''}

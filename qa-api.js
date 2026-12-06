@@ -589,6 +589,16 @@ async function waitFor(fn, timeoutMs = 8000) {
     await G('genPlayletThreeView')();
     console.log('A73 EXACT NOTE (__b64_reject__ full flow): ' + lk65.tvNote);
     ok(lk65.tvNote.endsWith(FALLBACK_SEG) && !lk65.tvNote.endsWith('仅三格）') && lk65.tvDiag && lk65.tvDiag.reason === 'portrait-url', 'A73 V22.8 b64_reject full flow: the stored note ends with the canonical fallback segment naming portrait-url (never the old format)', lk65.tvNote);
+    // V22.9: RENDER-level caption assertion on this real flow's output.
+    // A72/A73 pin the STORED note; the live V22.8 failure showed a stale
+    // stored note rendered under the sheet (the generation's write had
+    // failed silently and the page re-read storage), so now pin what the
+    // asset-detail page actually RENDERS for a fresh generation: the
+    // current note WITH its reason clause, the compact diag line built
+    // from look.tvDiag (input kinds + failing leg), and the generation
+    // time (look.tvTime, new in V22.9).
+    const html74 = G('playletAssetDetailHtml')(G('currentPlaylet')());
+    ok(html74.includes('拼合失败：portrait-url') && html74.includes('拼合诊断：') && html74.includes('失败环节=portrait-url') && html74.includes('正面照=url') && html74.includes('生成时间 ') && !!lk65.tvTime, 'A74 V22.9 render-level: the asset-detail caption area shows the current generation note (reason clause) + diag line (kinds + failing leg) + generation time', String(lk65.tvTime));
     lk65.desc = origDesc68; byId('plad-desc').value = origDesc68;
   } catch (e) {
     fail++; fails.push('HARNESS ' + e.message); console.error('HARNESS ERROR', e);

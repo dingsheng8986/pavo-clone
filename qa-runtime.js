@@ -1554,6 +1554,57 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(lk48k.portraitDiag.dropped === true && lk48k.portraitDiag.resp === 'url', 'R48k V22.7: a retry-ladder b64 drop is recorded (dropped=true) — provider-rejects-fields is distinguishable from provider-ignores-fields', JSON.stringify(lk48k.portraitDiag));
   }
 
+  // ---------- R49: V22.9 canonical in-memory store + self-diagnosing caption ----------
+  // Reproduces the live V22.8 failure shape: a generation mutated a
+  // throwaway re-parse; the persist write failed (quota) and was
+  // swallowed; the next render re-parsed the stale stored object, so the
+  // sheet caption showed a pre-V22.7 note. The fix: one canonical
+  // in-memory object per store, persist REPORTS failure, and the caption
+  // area renders the current note + diag line + generation time.
+  {
+    ['pavo_playlets', 'pavo_playlet_template', 'pavo_playlet_samples'].forEach(k => localStorage.removeItem(k));
+    localStorage.removeItem('pavo_playlet_tpl_version');
+    const tpl49 = G('templatePlaylet')();
+    ok(G('templatePlaylet')() === tpl49, 'R49a templatePlaylet returns ONE canonical object (no re-parse per call)');
+    ok(G('playlets')() === G('playlets')(), 'R49b playlets() returns ONE canonical list');
+    // An external write to the stored string is still picked up.
+    const stored49 = JSON.parse(localStorage.getItem('pavo_playlet_template'));
+    stored49.title = '外部改动标题';
+    localStorage.setItem('pavo_playlet_template', JSON.stringify(stored49));
+    ok(G('templatePlaylet')().title === '外部改动标题', 'R49c an external change to the stored template re-parses (memo keyed on the raw string)');
+    localStorage.removeItem('pavo_playlet_template'); localStorage.removeItem('pavo_playlet_tpl_version');
+    const tpl49b = G('templatePlaylet')();
+    ok(tpl49b && tpl49b.title === '三顾草庐拉PG', 'R49d template rebuilds cleanly after external cleanup');
+    // Quota: the write fails — persist must REPORT it, and the session
+    // must keep serving the NEW object (no silent revert).
+    const lk49 = tpl49b.assets.characters[0].looks[0];
+    lk49.tvNote = 'R49 quota marker';
+    const origSet49 = localStorage.setItem;
+    localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+    const okPersist49 = G('persistPlaylet')(tpl49b);
+    localStorage.setItem = origSet49;
+    ok(okPersist49 === false, 'R49e persistPlaylet REPORTS a failed write instead of swallowing it');
+    ok(G('templatePlaylet')() === tpl49b && G('templatePlaylet')().assets.characters[0].looks[0].tvNote === 'R49 quota marker', 'R49f despite the failed write, the session keeps serving the NEW object — a generation can no longer silently revert to the stale stored note');
+    ok((lsGet('pavo_playlet_template', {}) .assets.characters[0].looks[0].tvNote || '') !== 'R49 quota marker', 'R49g the stored copy is indeed still stale at this point (the failure is real, only its visibility changed)');
+    ok(G('persistPlaylet')(tpl49b) === true && lsGet('pavo_playlet_template', {}).assets.characters[0].looks[0].tvNote === 'R49 quota marker', 'R49h once writes work again, the same object persists and the dirty flag clears');
+    lk49.tvNote = ''; G('persistPlaylet')(tpl49b);
+    // Render-level: caption = current stored note + diag line + time.
+    G('openPlayletProject')(tpl49b.id); G('route')();
+    G('goAssetDetail')('characters', 0); G('route')();
+    const lk49r = G('currentAssetDetail')().look;
+    lk49r.tvNote = '由正面照参考生成（图生图）；版式参考：固定模板；三视图（特写拼合失败，仅三格）；拼合失败：portrait-url；下载文件为三格原条：接口返回的是图片链接，浏览器无法合并外站图片';
+    lk49r.tvDiag = { portrait: 'url', strip: 'data', reason: 'portrait-url', stripResp: 'b64', portraitResp: 'url', portraitStore: 'url-response' };
+    lk49r.tvTime = '2026-12-06 14:07';
+    G('route')();
+    const html49 = $id('pl-review-content').innerHTML;
+    ok(html49.includes('拼合失败：portrait-url') && html49.includes('拼合诊断：') && html49.includes('失败环节=portrait-url') && html49.includes('正面照=url') && html49.includes('三格图=data') && html49.includes('生成时间 2026-12-06 14:07'), 'R49i asset-detail caption shows the CURRENT stored note (reason clause) + compact diag line (input kinds, failing leg) + generation time');
+    lk49r.tvDiag = null; G('route')();
+    ok($id('pl-review-content').innerHTML.includes('无诊断记录（旧版本生成'), 'R49j a note without a diag record is labeled a legacy generation (it can no longer masquerade as current output)');
+    lk49r.tvDiag = { portrait: 'url', strip: 'url', reason: 'portrait-url', persistFailed: true }; G('route')();
+    ok($id('pl-review-content').innerHTML.includes('本地存储写入失败'), 'R49k a failed persist is surfaced in the diag line');
+    lk49r.tvNote = ''; lk49r.tvDiag = null; lk49r.tvTime = '';
+  }
+
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));
   process.exit(fail ? 1 : 0);

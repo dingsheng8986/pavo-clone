@@ -453,6 +453,21 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(!!mBuild && qaDoc.includes('## ' + mBuild[1] + ' '), 'S28d the APP_BUILD stamp matches the latest version documented in QA.md', mBuild && mBuild[1]);
 }
 
+// S29: V22.9 — the stale-caption root cause (a generation's writes lived
+// on a throwaway localStorage re-parse and the only bridge to the next
+// render, LS.set, failed silently on quota) + the self-diagnosing
+// caption. The store is memoized, persist reports failure, and the
+// caption area renders the stored note + a diag line + generation time.
+{
+  ok(js.includes('let _playletsMemo=null') && js.includes('let _tplMemo=null') && js.includes('function persistTemplatePlaylet'), 'S29a playlets() and templatePlaylet() are memoized against the raw stored string (one canonical in-memory object; renders and generations share it)');
+  ok(js.includes('function persistPlaylet(p){if(!p)return true;if(p.seedTpl)return persistTemplatePlaylet(p);') && js.includes('return savePlaylets(l)'), 'S29b persistPlaylet RETURNS whether the write landed (seedTpl via persistTemplatePlaylet, user projects via savePlaylets)');
+  ok(js.includes('const tvPersisted=persistPlaylet(p)') && js.includes('look.tvDiag.persistFailed=true'), 'S29c a failed three-view persist is flagged on look.tvDiag.persistFailed instead of silently reverting the caption');
+  ok(js.includes('function tvDiagLineHtml') && js.includes('拼合诊断：') && js.includes('无诊断记录（旧版本生成') && js.includes('${tvDiagLineHtml(look)}'), 'S29d the caption area renders a compact diag line from look.tvDiag (and labels pre-diag notes as legacy generations); no renderer synthesizes a replacement caption');
+  ok(js.includes("tvTime:''") && js.includes('look.tvTime=fmtDateTime(new Date())') && js.includes('生成时间 '), 'S29e looks carry tvTime; genPlayletThreeView stamps it on completion and the diag line shows it');
+  const capLines = js.split('\n').filter(l => l.includes('look.tvNote') && l.includes('<span'));
+  ok(capLines.length === 1 && capLines[0].includes('${esc(look.tvNote)}'), 'S29f the sheet caption is rendered from look.tvNote in exactly one place (verbatim, no recomposition)', capLines.join(' | '));
+}
+
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);
 if (fails.length) { console.log('FAILURES:\n- ' + fails.join('\n- ')); }
 process.exit(fail ? 1 : 0);
