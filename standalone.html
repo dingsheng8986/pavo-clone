@@ -299,6 +299,16 @@ span:has(> .inmenu){position:relative}
 .plad-imgbtns button:hover{background:rgba(8,10,16,.88)}
 .plad-sheet{min-height:0}
 .plad-sheet>img{width:100%;height:auto;object-fit:contain;background:var(--paper)}
+/* V22.5 fallback-sheet composite: panel 1 (portrait crop frame) + strip,
+   rendered in the DOM when the stored sheet is a raw 3-panel strip.
+   Container aspect matches the composed sheet (panel1 0.926 + strip 16:9);
+   both panels sit on white, so a differently-shaped strip letterboxes
+   invisibly. Panel-1's img is scaled to 1/0.56 of the frame width and
+   top-aligned: the frame shows exactly the composed bust crop region. */
+.plad-sheetfb{display:flex;width:100%;aspect-ratio:2.7;background:#fff}
+.plad-sheetfb .tv-p1{flex:0 0 auto;height:100%;aspect-ratio:.926;overflow:hidden;position:relative;background:#fff}
+.plad-sheetfb .tv-p1>img{position:absolute;left:50%;top:0;width:178.6%;max-width:none;height:auto;transform:translateX(-50%);cursor:zoom-in}
+.plad-sheetfb .tv-strip{flex:1 1 auto;min-width:0;height:100%;object-fit:contain;background:#fff;display:block}
 .plad-sheetph{aspect-ratio:21/9;min-height:120px}
 .plad-thumbs{display:flex;gap:8px}
 .plad-thumb.sel{border-color:rgba(109,124,255,.5);color:var(--accent-soft-text);font-weight:600}
@@ -958,12 +968,31 @@ while(true){
 // (never a pixel string); ratio is optional from a fixed list; image-to-image
 // passes the reference as a top-level image: string[] (public URL or Data URI).
 function imgSizeTier(s){s=String(s||'').trim();if(/^[1-4]K$/i.test(s))return s.toUpperCase();const m=s.match(/(\d+)\s*x\s*(\d+)/i);if(m){const mx=Math.max(+m[1],+m[2]);return mx<=1200?'1K':mx<=2200?'2K':mx<=3200?'3K':'4K'}return '1K'}
+// Agnes-shaped image config (the provider whose image CDN serves results
+// WITHOUT CORS headers — the V22.5 reproduction, see QA.md): matched on the
+// configured base URL or the effective model name.
+function isAgnesImageCfg(c,model){return /agnes/i.test(String((c&&c.baseUrl)||''))||/agnes/i.test(String(model||(c&&c.model)||''))}
 const IMG_RATIOS=['1:1','3:4','4:3','16:9','9:16','2:3','3:2','21:9'];
 function isRefImage(v){return typeof v==='string'&&(isHttpUrl(v)||v.startsWith('data:image/'))}
 async function callReal(cap,prompt,opts={}){
 const c=getCfg()[cap],base=c.baseUrl.replace(/\/$/,''),model=c.model||opts.model||state.model,headers={Authorization:'Bearer '+c.apiKey,'Content-Type':'application/json'};
 if(cap==='llm'){const r=await fetch(base+'/chat/completions',{method:'POST',headers,body:JSON.stringify({model,messages:[{role:'user',content:prompt}]})});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();return{type:'text',text:j.choices?.[0]?.message?.content||JSON.stringify(j)}}
-if(cap==='image'){const refList=[...new Set([...(Array.isArray(opts.refImages)?opts.refImages:[]),...(isRefImage(opts.refImage)?[opts.refImage]:[])].filter(isRefImage))];const useRef=refList.length>0;const mkBody=withRef=>{const b={model,prompt,n:1,size:imgSizeTier(opts.size)};if(IMG_RATIOS.includes(opts.ratio))b.ratio=opts.ratio;if(withRef)b.image=refList.slice();return b};let r=await fetch(base+'/images/generations',{method:'POST',headers,body:JSON.stringify(mkBody(useRef))});let refDropped=false;if(!r.ok&&useRef){refDropped=true;r=await fetch(base+'/images/generations',{method:'POST',headers,body:JSON.stringify(mkBody(false))})}if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();const d=j.data?.[0]||{};return{type:'image',url:d.url||(d.b64_json?('data:image/png;base64,'+d.b64_json):''),refUsed:useRef&&!refDropped,refDropped,refCount:refList.length}}
+if(cap==='image'){const refList=[...new Set([...(Array.isArray(opts.refImages)?opts.refImages:[]),...(isRefImage(opts.refImage)?[opts.refImage]:[])].filter(isRefImage))];const useRef=refList.length>0;
+// V22.5: a caller that needs the result to be canvas-safe (the three-view
+// strip, which gets composed with the portrait) asks for base64 output.
+// Agnes documents return_base64 / extra_body.response_format='b64_json',
+// and the parser below already turns b64_json into a data URI — a data URI
+// is same-origin by definition, so composition can always draw it, unlike
+// the CDN URLs Agnes otherwise returns (no CORS headers; see QA.md V22.5
+// for the reproduction). Only Agnes-shaped configs get the extra fields;
+// other OpenAI-shaped endpoints keep the plain URL flow untouched.
+const wantB64=!!opts.wantB64&&isAgnesImageCfg(c,model);
+const mkBody=(withRef,withB64)=>{const b={model,prompt,n:1,size:imgSizeTier(opts.size)};if(IMG_RATIOS.includes(opts.ratio))b.ratio=opts.ratio;if(withB64){b.return_base64=true;b.extra_body={response_format:'b64_json'}}if(withRef)b.image=refList.slice();return b};
+const postImg=body=>fetch(base+'/images/generations',{method:'POST',headers,body:JSON.stringify(body)});
+let r=await postImg(mkBody(useRef,wantB64));let refDropped=false,b64Dropped=false;
+if(!r.ok&&useRef){refDropped=true;r=await postImg(mkBody(false,wantB64))}
+if(!r.ok&&wantB64){b64Dropped=true;r=await postImg(mkBody(false,false))}
+if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();const d=j.data?.[0]||{};const b64Url=d.b64_json?('data:image/png;base64,'+d.b64_json):'';const imgUrl=(wantB64&&!b64Dropped&&b64Url)?b64Url:(d.url||b64Url);return{type:'image',url:imgUrl,refUsed:useRef&&!refDropped,refDropped,refCount:refList.length,b64:wantB64&&!b64Dropped&&!!b64Url}}
 const submitBody=buildVideoSubmitBody(model,prompt,opts,c);
 const r=await fetch(buildVideoSubmitUrl(base,c),{method:'POST',headers,body:JSON.stringify(submitBody)});const j=await readJsonResponse(r);
 if(!r.ok)throw new Error(videoResponseError(j)||('HTTP '+r.status));
@@ -1933,11 +1962,11 @@ function styleThumb(name){
   for(const cat of Object.keys(STYLE_LIB)){const i=STYLE_LIB[cat].indexOf(name);if(i>=0)return 'assets/styles/'+({'2D':'2d','3D':'3d','真人':'real'}[cat])+'-'+String(i+1).padStart(2,'0')+'.jpg'}
   return '';
 }
-function makePlayletLook(name,desc,grad){return{name:name||'基础形象',desc:desc||'',src:'',grad:grad||1,threeViewSrc:'',tvStripSrc:'',tvGrad:0,tvNote:''}}
+function makePlayletLook(name,desc,grad){return{name:name||'基础形象',desc:desc||'',src:'',grad:grad||1,threeViewSrc:'',tvStripSrc:'',tvGrad:0,tvNote:'',tvFallback:false}}
 function assetLooks(a){
   if(!a)return[];
   if(!Array.isArray(a.looks)||!a.looks.length)a.looks=[makePlayletLook('基础形象',a.desc||'',a.grad||1)];
-  a.looks.forEach(l=>{if(l.desc===undefined)l.desc='';if(l.src===undefined)l.src='';if(!l.grad)l.grad=a.grad||1;if(l.threeViewSrc===undefined)l.threeViewSrc='';if(l.tvStripSrc===undefined)l.tvStripSrc='';if(l.tvGrad===undefined)l.tvGrad=0;if(l.tvNote===undefined)l.tvNote=''});
+  a.looks.forEach(l=>{if(l.desc===undefined)l.desc='';if(l.src===undefined)l.src='';if(!l.grad)l.grad=a.grad||1;if(l.threeViewSrc===undefined)l.threeViewSrc='';if(l.tvStripSrc===undefined)l.tvStripSrc='';if(l.tvGrad===undefined)l.tvGrad=0;if(l.tvNote===undefined)l.tvNote='';if(l.tvFallback===undefined)l.tvFallback=false});
   if(a.src&&!a.looks.some(l=>l.src))a.looks[0].src=a.src;
   a.gen=a.looks.length;
   const w=a.looks.find(l=>l.src);
@@ -2972,14 +3001,35 @@ panel1:{x:0,y:0,w:p1w,h:H},
 strip:{x:p1w,y:0,w:sw,h:H}
 };
 }
-function loadSheetImage(src){
+function loadSheetImageOnce(src,corsMode){
 return new Promise((resolve,reject)=>{
   const img=new Image();
-  try{if(/^https?:\/\//i.test(src))img.crossOrigin='anonymous'}catch(e){}
+  if(corsMode)img.crossOrigin='anonymous';
   img.onload=()=>resolve(img);
   img.onerror=()=>reject(new Error('sheet image load failed'));
   img.src=src;
 });
+}
+// V22.5 loader chain for composition inputs. A remote image is drawable to
+// canvas ONLY when it arrives through a CORS-clean channel; the V22.5
+// reproduction (QA.md) pinned the production failure precisely: with
+// crossOrigin='anonymous' against the Agnes image CDN (no
+// Access-Control-Allow-Origin) the image LOAD ITSELF is refused, and a
+// plain load taints the canvas so toDataURL throws SecurityError. Legs, in
+// order: (1) data:/blob: sources load directly — always canvas-safe;
+// (2) fetch(url, {mode:'cors'}) -> blob -> object URL, which succeeds
+// whenever the CDN does send CORS headers; (3) a crossOrigin='anonymous'
+// <img> load. If every leg fails the loader rejects and composition falls
+// back honestly — for a truly header-less CDN no canvas route exists, and
+// the DISPLAY layer guarantees the layout instead (sheetIsFallback).
+async function loadSheetImage(src){
+if(typeof src!=='string'||!src)throw new Error('sheet image src empty');
+if(src.indexOf('data:')===0||src.indexOf('blob:')===0)return loadSheetImageOnce(src,false);
+try{
+  const r=await fetch(src,{mode:'cors'});
+  if(r&&r.ok){const blob=await r.blob();if(blob&&blob.size)return await loadSheetImageOnce(URL.createObjectURL(blob),false)}
+}catch(e){/* fall through to the anonymous-img leg */}
+return loadSheetImageOnce(src,true);
 }
 // Compose the final 4-panel sheet: [portrait bust crop | strip]. Resolves
 // to a JPEG data URI, or '' when anything cannot be drawn (no Image/canvas
@@ -3006,6 +3056,34 @@ try{
   const out=cv.toDataURL('image/jpeg',0.92);
   return (typeof out==='string'&&out.indexOf('data:image/')===0)?out:'';
 }catch(e){return ''}
+}
+// V22.5: is the stored sheet a raw fallback strip rather than the composed
+// 4-panel sheet? The generation-time flag (look.tvFallback) is authoritative
+// for new generations; for sheets stored before the flag existed, the
+// stored sheet being byte-identical to the raw strip is the same fact (a
+// composed sheet is a fresh JPEG data URI, never equal to its strip).
+function sheetIsFallback(look){
+if(!look||!look.threeViewSrc)return false;
+if(look.tvFallback===true)return true;
+return !!(look.tvStripSrc&&look.threeViewSrc===look.tvStripSrc);
+}
+// Display-layer guarantee (V22.5): when the stored sheet IS a fallback
+// strip (composition was impossible in the browser that generated it), the
+// asset-detail sheet tile still renders the canonical 4-panel layout in
+// the DOM — panel 1 is the portrait in a frame cropped exactly like the
+// composed crop (the img is scaled to 1/0.56 of the frame width and
+// top-aligned, so the frame shows the centered top-34% head-and-shoulders
+// region), panels 2–4 are the strip at matched height. The stored file
+// and the history note stay honest; only the presentation is completed.
+// Clicking either part previews the underlying real image (portrait /
+// strip), and downloads keep downloading the stored strip.
+function threeViewTileHtml(look){
+const tvSrc=look.threeViewSrc||'';
+if(!tvSrc)return '';
+if(sheetIsFallback(look)&&isRealImageSrc(look.src||'')){
+  return `<div class="plad-sheetfb"><div class="tv-p1"><img class="zoomable" src="${look.src}" onclick="openImagePreview(this.src)"></div><img class="tv-strip zoomable" src="${tvSrc}" onclick="openImagePreview(this.src)"></div>`;
+}
+return `<img class="zoomable" src="${tvSrc}" onclick="openImagePreview(this.src)">`;
 }
 async function genPlayletThreeView(){
 const c=currentAssetDetail();if(!c||c.d.type!=='characters')return;const{p,a,look,li}=c;
@@ -3040,7 +3118,10 @@ if(hasPortrait&&isConfigured('image')){try{templateUri=await loadThreeViewTempla
 const useTemplate=!!(hasPortrait&&templateUri);
 const sheetRefs=useTemplate?[refSrc,templateUri]:(hasPortrait?[refSrc]:[]);
 const sheetPrompt=threeViewPrompt(a,look,p,useTemplate);
-const sheetOpts=ratio=>({size:'1K',ratio,...(sheetRefs.length?{refImages:sheetRefs}:{})});
+// V22.5: wantB64 makes the strip itself a data URI on Agnes-shaped configs
+// (see callReal) so canvas composition can always draw it; the portrait is
+// hardened separately in the composition loader chain.
+const sheetOpts=ratio=>({size:'1K',ratio,wantB64:true,...(sheetRefs.length?{refImages:sheetRefs}:{})});
 try{
   let r;
   try{
@@ -3062,11 +3143,11 @@ try{
     else note='无真实正面照可参考，已用角色描述文生图';
     let composed='';
     if(hasPortrait){try{composed=await composeThreeViewSheet(refSrc,r.url)}catch(e){composed=''}}
-    if(composed){look.threeViewSrc=composed}
-    else{look.threeViewSrc=r.url;note+='；三视图（特写拼合失败，仅三格）'}
+    if(composed){look.threeViewSrc=composed;look.tvFallback=false}
+    else{look.threeViewSrc=r.url;look.tvFallback=true;note+='；三视图（特写拼合失败，仅三格）'}
     look.tvNote=note;
   }else{
-    look.threeViewSrc='';look.tvStripSrc='';look.tvGrad=1+Math.floor(Math.random()*8);
+    look.threeViewSrc='';look.tvStripSrc='';look.tvFallback=false;look.tvGrad=1+Math.floor(Math.random()*8);
     look.tvNote=isConfigured('image')?'图像接口未返回图片，三视图为占位图':'演示模式：未配置图像API，三视图为占位图；参考生成需要先用真实 API 生成正面照'+demoStyleSuffix(p);
   }
   ctrl.finish(true);
@@ -3093,7 +3174,7 @@ const imgBtns=src=>`<span class="plad-imgbtns"><button title="重新生成" oncl
 const mainTile=mainSrc?`<div class="plad-tile ${view==='main'?'sel':''}"><img class="zoomable" src="${mainSrc}" onclick="openImagePreview(this.src)">${imgBtns(mainSrc)}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`:`<div class="plad-tile cover g${look.grad||a.grad||1} ${view==='main'?'sel':''}">${imgBtns('')}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`;
 const tvSrc=look.threeViewSrc||'';
 const tvBtns=`<span class="plad-imgbtns"><button title="生成三视图" onclick="genPlayletThreeView()">↻</button><button title="下载" ${tvSrc?'':'disabled'} onclick="downloadPlayletThreeView()">⬇</button></span>`;
-const sheet=isChar?`<div class="plad-tile plad-sheet ${view==='sheet'?'sel':''}">${tvSrc?`<img class="zoomable" src="${tvSrc}" onclick="openImagePreview(this.src)">`:`<div class="plad-sheetph cover g${look.tvGrad||look.grad||a.grad||1}"></div>`}${tvBtns}<span class="plad-cap">三视图</span></div>`:'';
+const sheet=isChar?`<div class="plad-tile plad-sheet ${view==='sheet'?'sel':''}">${tvSrc?threeViewTileHtml(look):`<div class="plad-sheetph cover g${look.tvGrad||look.grad||a.grad||1}"></div>`}${tvBtns}<span class="plad-cap">三视图</span></div>`:'';
 const tvControls=isChar?`${state.pladTvBusy?genProgHtml('plad3v','三视图生成中'):''}<div class="row" style="margin:0 0 12px"><button onclick="genPlayletThreeView()">生成三视图</button>${look.tvNote?`<span class="muted">${esc(look.tvNote)}</span>`:''}</div>`:'';
 return `<button onclick="backToAssetLibrary()">← 返回资产库</button>
 <h2 style="margin:12px 0 4px">${esc(a.name)} · ${kindName}详情</h2>

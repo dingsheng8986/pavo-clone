@@ -446,6 +446,37 @@ async function waitFor(fn, timeoutMs = 8000) {
     await G('genPlayletAssetImage')();
     tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
     ok(tstats.lastImageBody.ratio === '9:16', 'A60 character base-portrait request sends ratio 9:16 explicitly', JSON.stringify({ ratio: tstats.lastImageBody.ratio }));
+
+    // V22.5: composition must work with REAL cross-origin images. The strip
+    // is requested as base64 on Agnes-shaped configs (data URI = always
+    // canvas-safe); the outcome is flagged on the look; a fallback sheet
+    // still renders as the 4-panel layout in the DOM.
+    const stT61 = G('getState')();
+    stT61.playletId = -1; stT61.playletAssetDetail = { type: 'characters', idx: 0 }; stT61.playletAssetLook = 0;
+    sandbox.loadThreeViewTemplate = async () => TPL_URI;
+    const cfg61 = JSON.parse(localStorage.getItem('pavo_api_config'));
+    cfg61.image.model = 'agnes-image-2.5-flash';
+    localStorage.setItem('pavo_api_config', JSON.stringify(cfg61));
+    const lk61 = tvChars[0].looks[0];
+    lk61.src = PORTRAIT2_URL; lk61.threeViewSrc = ''; lk61.tvStripSrc = ''; lk61.tvNote = ''; lk61.tvFallback = false;
+    await G('genPlayletThreeView')();
+    tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(tstats.lastImageBody.return_base64 === true && tstats.lastImageBody.extra_body && tstats.lastImageBody.extra_body.response_format === 'b64_json', 'A61 Agnes-shaped config: the strip request asks for base64 output (return_base64 + extra_body.response_format=b64_json)', JSON.stringify({ rb: tstats.lastImageBody.return_base64, eb: tstats.lastImageBody.extra_body }));
+    ok(lk61.tvStripSrc.startsWith('data:image/png') && lk61.tvFallback === true && lk61.threeViewSrc === lk61.tvStripSrc && lk61.tvNote.includes('特写拼合失败'), 'A62 the returned strip is a data URI; the no-canvas harness takes the fallback and the look is FLAGGED tvFallback with the honest note', lk61.tvNote);
+    // Non-Agnes config: the plain URL flow is untouched (no b64 fields).
+    cfg61.image.model = 'mock-image';
+    localStorage.setItem('pavo_api_config', JSON.stringify(cfg61));
+    lk61.threeViewSrc = ''; lk61.tvStripSrc = ''; lk61.tvNote = ''; lk61.tvFallback = false;
+    await G('genPlayletThreeView')();
+    tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
+    ok(!('return_base64' in tstats.lastImageBody) && !('extra_body' in tstats.lastImageBody), 'A63 non-Agnes config keeps the plain URL flow (no base64 fields in the strip request)', JSON.stringify(Object.keys(tstats.lastImageBody)));
+    // Display guarantee on real flow data: the fallback look renders the
+    // DOM 4-panel composite; a composed sheet renders as the single image.
+    const html64 = G('playletAssetDetailHtml')(G('currentPlaylet')());
+    ok(html64.includes('plad-sheetfb') && html64.includes('tv-p1') && html64.includes(PORTRAIT2_URL) && html64.includes('tv-strip'), 'A64 fallback sheet renders the DOM 4-panel composite in the asset detail page');
+    lk61.threeViewSrc = 'data:image/jpeg;base64,COMPOSED'; lk61.tvFallback = false;
+    const html64b = G('playletAssetDetailHtml')(G('currentPlaylet')());
+    ok(!html64b.includes('plad-sheetfb') && html64b.includes('data:image/jpeg;base64,COMPOSED'), 'A64b composed sheet renders as the single stored image');
   } catch (e) {
     fail++; fails.push('HARNESS ' + e.message); console.error('HARNESS ERROR', e);
   } finally {

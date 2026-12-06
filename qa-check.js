@@ -394,10 +394,23 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   // V22.4: deterministic close-up composition
   ok(js.includes('function threeViewComposeGeom') && js.includes('function composeThreeViewSheet') && js.includes('function loadSheetImage'), 'S24m V22.4 composition helpers exist (pure geometry + canvas composer + image loader)');
   ok(js.includes('pw*0.56') && js.includes('ph*0.34'), 'S24n bust crop proportions are fixed in the geometry helper (centered 56% width, top 34% height)');
-  ok(js.includes('look.tvStripSrc=r.url') && js.includes('composed=await composeThreeViewSheet(refSrc,r.url)') && js.includes('if(composed){look.threeViewSrc=composed}'), 'S24o the raw strip is kept on tvStripSrc and composition is invoked before the sheet is stored');
+  ok(js.includes('look.tvStripSrc=r.url') && js.includes('composed=await composeThreeViewSheet(refSrc,r.url)') && js.includes('if(composed){look.threeViewSrc=composed;look.tvFallback=false}') && js.includes('look.tvFallback=true'), 'S24o the raw strip is kept on tvStripSrc and composition is invoked before the sheet is stored (V22.5: outcome recorded on tvFallback)');
   ok(js.includes('三视图（特写拼合失败，仅三格）'), 'S24p composition-failure fallback note present (raw strip stored, honestly labeled)');
   ok(js.includes('正面照背景中出现的动物、坐骑、道具或景物一律不得画入画面') && js.includes('第1张参考图背景中出现的动物、坐骑、道具或景物一律不得画入画面'), 'S24q horse-class negative in BOTH role texts: portrait-background animals/mounts/props never enter the sheet');
   ok(!js.includes('恰好四个分格'), 'S24r the 4-panel model request is gone — the model is never asked for a close-up panel again');
+}
+
+// S25: V22.5 — three-view composition fixed for real cross-origin images
+// (strip requests base64 on Agnes-shaped configs; loader chain for the
+// portrait; tvFallback flag; DOM display guarantee for fallback sheets)
+{
+  ok(js.includes('function isAgnesImageCfg') && js.includes('!!opts.wantB64&&isAgnesImageCfg(c,model)') && js.includes('wantB64:true'), 'S25a base64 output is requested only for Agnes-shaped image configs, and the strip call opts in');
+  ok(js.includes('b.return_base64=true') && js.includes("b.extra_body={response_format:'b64_json'}") && js.includes('(wantB64&&!b64Dropped&&b64Url)?b64Url'), 'S25b the Agnes b64 fields ride the request body and a returned b64_json wins over the CDN URL');
+  ok(js.includes('function loadSheetImageOnce') && js.includes("fetch(src,{mode:'cors'})") && js.includes('URL.createObjectURL(blob)') && js.includes('loadSheetImageOnce(src,true)'), 'S25c composition loader chain: data/blob direct -> fetch(cors) blob -> crossOrigin anonymous img');
+  ok(js.includes('tvFallback:false') && js.includes('if(l.tvFallback===undefined)l.tvFallback=false') && js.includes('function sheetIsFallback') && js.includes('look.threeViewSrc===look.tvStripSrc'), 'S25d fallback is tracked on the look (flag + legacy strip-equality derivation)');
+  ok(js.includes('function threeViewTileHtml') && js.includes('tvSrc?threeViewTileHtml(look):') && js.includes('plad-sheetfb') && js.includes('tv-p1'), 'S25e asset-detail sheet tile routes through the display-guarantee renderer');
+  const cssSrc25 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  ok(cssSrc25.includes('.plad-sheetfb') && cssSrc25.includes('.plad-sheetfb .tv-p1>img') && cssSrc25.includes('width:178.6%') && cssSrc25.includes('aspect-ratio:.926'), 'S25f composite CSS: portrait crop frame reproduces the composed bust crop (1/0.56 scale, panel aspect .926)');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

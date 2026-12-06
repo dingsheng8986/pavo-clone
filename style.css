@@ -296,6 +296,16 @@ span:has(> .inmenu){position:relative}
 .plad-imgbtns button:hover{background:rgba(8,10,16,.88)}
 .plad-sheet{min-height:0}
 .plad-sheet>img{width:100%;height:auto;object-fit:contain;background:var(--paper)}
+/* V22.5 fallback-sheet composite: panel 1 (portrait crop frame) + strip,
+   rendered in the DOM when the stored sheet is a raw 3-panel strip.
+   Container aspect matches the composed sheet (panel1 0.926 + strip 16:9);
+   both panels sit on white, so a differently-shaped strip letterboxes
+   invisibly. Panel-1's img is scaled to 1/0.56 of the frame width and
+   top-aligned: the frame shows exactly the composed bust crop region. */
+.plad-sheetfb{display:flex;width:100%;aspect-ratio:2.7;background:#fff}
+.plad-sheetfb .tv-p1{flex:0 0 auto;height:100%;aspect-ratio:.926;overflow:hidden;position:relative;background:#fff}
+.plad-sheetfb .tv-p1>img{position:absolute;left:50%;top:0;width:178.6%;max-width:none;height:auto;transform:translateX(-50%);cursor:zoom-in}
+.plad-sheetfb .tv-strip{flex:1 1 auto;min-width:0;height:100%;object-fit:contain;background:#fff;display:block}
 .plad-sheetph{aspect-ratio:21/9;min-height:120px}
 .plad-thumbs{display:flex;gap:8px}
 .plad-thumb.sel{border-color:rgba(109,124,255,.5);color:var(--accent-soft-text);font-weight:600}

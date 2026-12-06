@@ -1412,6 +1412,65 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(await G('composeThreeViewSheet')('portrait', 'strip') === '', 'R47n composition resolves to empty with no Image global (headless harness case)');
     sandbox.document.createElement = origCreateEl47;
     ok(G('makePlayletLook')('基础形象', '', 1).tvStripSrc === '', 'R47o fresh looks carry an empty tvStripSrc (raw-strip traceability slot)');
+    // ---------- R47p+: V22.5 cross-origin composition fix ----------
+    // Loader leg 2: fetch(cors) -> blob -> object URL rescues an http
+    // portrait (the strip is already a data URI thanks to the b64 request).
+    const fetchCalls47p = [];
+    const origFetch47p = sandbox.fetch;
+    const origCreateObjUrl47 = sandbox.URL.createObjectURL;
+    sandbox.fetch = async (u, o) => { fetchCalls47p.push([u, o]); return { ok: true, blob: async () => ({ size: 42 }) }; };
+    sandbox.URL.createObjectURL = () => 'blob:qa-portrait';
+    class BlobImg47 {
+      constructor() { this.naturalWidth = 0; this.naturalHeight = 0; }
+      set src(v) {
+        this._src = v;
+        if (v === 'blob:qa-portrait') { this.naturalWidth = 900; this.naturalHeight = 1600; }
+        else { this.naturalWidth = 1500; this.naturalHeight = 1000; }
+        setTimeout(() => { if (this.onload) this.onload(); }, 0);
+      }
+      get src() { return this._src; }
+    }
+    sandbox.Image = BlobImg47;
+    const drawCalls47p = [];
+    sandbox.document.createElement = tag => {
+      if (tag === 'canvas') return { width: 0, height: 0, getContext: () => ({ fillStyle: '', fillRect: () => {}, drawImage: (...a) => drawCalls47p.push(a) }), toDataURL: () => 'data:image/jpeg;base64,COMPOSED25' };
+      return origCreateEl47(tag);
+    };
+    const composed47p = await G('composeThreeViewSheet')('http://cdn.example/portrait.jpg', 'data:image/png;base64,STRIP');
+    ok(composed47p === 'data:image/jpeg;base64,COMPOSED25' && fetchCalls47p.length === 1 && fetchCalls47p[0][0] === 'http://cdn.example/portrait.jpg' && fetchCalls47p[0][1] && fetchCalls47p[0][1].mode === 'cors' && drawCalls47p.length === 2, 'R47p V22.5: compose succeeds with a data-URI strip + an http portrait rescued by the fetch->blob leg', composed47p + ' fetches=' + JSON.stringify(fetchCalls47p));
+    // Loader leg 3: fetch blocked -> crossOrigin='anonymous' img load.
+    sandbox.fetch = async () => { throw new Error('cors blocked'); };
+    let anon47q = 'unset';
+    class AnonImg47 {
+      constructor() { this.naturalWidth = 1500; this.naturalHeight = 1000; }
+      set src(v) {
+        this._src = v;
+        if (String(v).includes('portrait')) { this.naturalWidth = 900; this.naturalHeight = 1600; anon47q = this.crossOrigin; }
+        setTimeout(() => { if (this.onload) this.onload(); }, 0);
+      }
+      get src() { return this._src; }
+    }
+    sandbox.Image = AnonImg47;
+    const composed47q = await G('composeThreeViewSheet')('http://cdn.example/portrait.jpg', 'data:image/png;base64,STRIP');
+    ok(composed47q === 'data:image/jpeg;base64,COMPOSED25' && anon47q === 'anonymous', 'R47q V22.5: when fetch is blocked the loader falls to the crossOrigin=anonymous img leg', 'anon=' + anon47q + ' composed=' + composed47q);
+    sandbox.fetch = origFetch47p;
+    sandbox.URL.createObjectURL = origCreateObjUrl47;
+    sandbox.document.createElement = origCreateEl47;
+    delete sandbox.Image;
+    // sheetIsFallback truth table (flag + legacy derivation).
+    const fb47 = G('sheetIsFallback');
+    ok(fb47({ threeViewSrc: 'http://x/strip.png', tvStripSrc: 'http://x/strip.png', tvFallback: true }) === true, 'R47r1 flagged fallback strip reads as fallback');
+    ok(fb47({ threeViewSrc: 'http://x/strip.png', tvStripSrc: 'http://x/strip.png', tvFallback: false }) === true, 'R47r2 LEGACY fallback (stored sheet IS the strip) reads as fallback even with the flag backfilled false');
+    ok(fb47({ threeViewSrc: 'data:image/jpeg;base64,COMP', tvStripSrc: 'http://x/strip.png', tvFallback: false }) === false, 'R47r3 composed sheet is not a fallback');
+    ok(fb47({ threeViewSrc: '', tvStripSrc: '', tvFallback: true }) === false, 'R47r4 no sheet -> not a fallback');
+    // Display guarantee: fallback sheets render the DOM 4-panel composite.
+    const tileFb47 = G('threeViewTileHtml')({ src: 'http://x/portrait.jpg', threeViewSrc: 'http://x/strip.png', tvStripSrc: 'http://x/strip.png', tvFallback: true });
+    ok(tileFb47.includes('plad-sheetfb') && tileFb47.includes('tv-p1') && tileFb47.includes('http://x/portrait.jpg') && tileFb47.includes('tv-strip') && tileFb47.includes('http://x/strip.png'), 'R47s1 fallback sheet renders the DOM 4-panel composite (portrait crop frame + strip)');
+    const tileOk47 = G('threeViewTileHtml')({ src: 'http://x/portrait.jpg', threeViewSrc: 'data:image/jpeg;base64,COMP', tvStripSrc: 'http://x/strip.png', tvFallback: false });
+    ok(!tileOk47.includes('plad-sheetfb') && tileOk47.includes('data:image/jpeg;base64,COMP'), 'R47s2 composed sheet renders as the single stored image');
+    const tileNp47 = G('threeViewTileHtml')({ src: '', threeViewSrc: 'http://x/strip.png', tvStripSrc: 'http://x/strip.png', tvFallback: true });
+    ok(!tileNp47.includes('plad-sheetfb') && tileNp47.includes('http://x/strip.png'), 'R47s3 fallback without a real portrait keeps the plain strip image');
+    ok(G('makePlayletLook')('基础形象', '', 1).tvFallback === false, 'R47t fresh looks carry tvFallback=false');
   }
 
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
