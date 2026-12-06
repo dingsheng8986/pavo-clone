@@ -1,4 +1,10 @@
 // Pavo Clone - original implementation, no copied assets/code from original site
+// Build stamp (V22.8): bump on EVERY version. renderApi() shows it on the
+// API配置 page so any live test can confirm which build the page is
+// actually executing before generating (the V22.7 live test verified the
+// SERVED file at ?v=<hash> yet the note proved the EXECUTING tab was a
+// stale build — the stamp closes that gap: read it off the page itself).
+const APP_BUILD='V22.8';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -33,6 +39,7 @@ function getCfg(){const cfg=LS.get('pavo_api_config',{llm:defaultCfg(),image:def
 function isConfigured(cap){const c=getCfg()[cap];return !!(c&&c.enabled&&c.baseUrl&&c.apiKey)}
 function mask(k){return k?k.slice(0,4)+'****'+k.slice(-4):''}
 function renderApi(){
+const bs=$('#build-stamp');if(bs)bs.textContent='版本 '+APP_BUILD;
 const cfg=getCfg();
 ['llm','image','video'].forEach(cap=>{
 const c=cfg[cap],el=$('#cfg-'+cap); if(!el)return;

@@ -440,6 +440,19 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes('storePortraitSrc(look,r.url,r.httpUrl,r.diag)') && js.includes('storePortraitSrc(look,rm.url,rm.httpUrl,rm.diag)'), 'S27h all portrait store call sites pass the generation diag');
 }
 
+// S28: V22.8 — the old-format note investigation (H1 vs H2) + build stamp.
+// The fallback note must have exactly ONE emitter and it must always carry
+// the reason clause; the API page must show the executing build.
+{
+  const noteLines = js.split('\n').filter(l => l.includes('特写拼合失败') && !l.trimStart().startsWith('//'));
+  ok(noteLines.length === 1 && noteLines[0].includes("拼合失败：'+failReason+tvFailClause(failReason)"), 'S28a exactly ONE code line emits the three-view fallback note, and it unconditionally appends 拼合失败：<reason> + the honest clause — the old format (ending at 仅三格）) has no emitter', noteLines.join(' | '));
+  const mBuild = js.match(/const APP_BUILD='(V\d+\.\d+)'/);
+  ok(!!mBuild && js.includes("$('#build-stamp')") && js.includes("'版本 '+APP_BUILD"), 'S28b app.js carries an APP_BUILD constant and renderApi() stamps it into #build-stamp', mBuild && mBuild[1]);
+  ok(html.includes('id="build-stamp"'), 'S28c the API配置 page contains the #build-stamp element (filled by renderApi from APP_BUILD)');
+  const qaDoc = fs.readFileSync(path.join(dir, 'QA.md'), 'utf8');
+  ok(!!mBuild && qaDoc.includes('## ' + mBuild[1] + ' '), 'S28d the APP_BUILD stamp matches the latest version documented in QA.md', mBuild && mBuild[1]);
+}
+
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);
 if (fails.length) { console.log('FAILURES:\n- ' + fails.join('\n- ')); }
 process.exit(fail ? 1 : 0);

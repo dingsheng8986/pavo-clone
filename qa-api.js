@@ -561,6 +561,35 @@ async function waitFor(fn, timeoutMs = 8000) {
     lk65.threeViewSrc = ''; lk65.tvStripSrc = ''; lk65.tvNote = ''; lk65.tvFallback = false; lk65.tvDiag = null;
     await G('genPlayletThreeView')();
     ok(lk65.tvDiag && lk65.tvDiag.portrait === 'data' && lk65.tvDiag.strip === 'data' && lk65.tvDiag.reason === 'no-canvas' && lk65.tvNote.includes('拼合失败：no-canvas') && !lk65.tvNote.includes('下载文件为三格原条'), 'A71b both inputs data: the only remaining blocker is the harness canvas (reason no-canvas, no provider-link clause in the note)', lk65.tvNote);
+
+    // V22.8: FULL-FLOW note-format lock. The live V22.7 test produced a
+    // note byte-identical to the OLD (pre-V22.7) format, which raised the
+    // question whether some live path emits the fallback note without the
+    // reason clause (H1) or the browser executed a stale build (H2). The
+    // source has exactly ONE emitter (genPlayletThreeView) and it appends
+    // '；拼合失败：'+failReason unconditionally — these tests pin the EXACT
+    // full stored note string for both real-provider fixtures so the
+    // format can never silently regress to the old shape.
+    const FALLBACK_SEG = '；三视图（特写拼合失败，仅三格）；拼合失败：portrait-url；下载文件为三格原条：接口返回的是图片链接，浏览器无法合并外站图片';
+    // Fixture 1: __url_only__ — portrait (URL) + three-view, exact note.
+    byId('plad-desc').value = '测试角色 __url_only__，黑色长发';
+    lk65.desc = '测试角色 __url_only__，黑色长发';
+    lk65.src = ''; lk65.portraitB64 = false; lk65.portraitDiag = null; lk65.portraitStore = '';
+    await G('genPlayletAssetImage')();
+    lk65.threeViewSrc = ''; lk65.tvStripSrc = ''; lk65.tvNote = ''; lk65.tvFallback = false; lk65.tvDiag = null;
+    await G('genPlayletThreeView')();
+    console.log('A72 EXACT NOTE (__url_only__ full flow): ' + lk65.tvNote);
+    ok(lk65.tvNote === '由正面照参考生成（图生图）；版式参考：固定模板' + FALLBACK_SEG, 'A72 V22.8 full-flow note is EXACTLY the new format (head + fallback segment with 拼合失败：portrait-url + download clause) — the old format ending at 仅三格）is unreachable', lk65.tvNote);
+    // Fixture 2: __b64_reject__ — portrait (ladder-dropped URL) + three-view.
+    byId('plad-desc').value = '测试角色 __b64_reject__，黑色长发';
+    lk65.desc = '测试角色 __b64_reject__，黑色长发';
+    lk65.src = ''; lk65.portraitB64 = false; lk65.portraitDiag = null; lk65.portraitStore = '';
+    await G('genPlayletAssetImage')();
+    lk65.threeViewSrc = ''; lk65.tvStripSrc = ''; lk65.tvNote = ''; lk65.tvFallback = false; lk65.tvDiag = null;
+    await G('genPlayletThreeView')();
+    console.log('A73 EXACT NOTE (__b64_reject__ full flow): ' + lk65.tvNote);
+    ok(lk65.tvNote.endsWith(FALLBACK_SEG) && !lk65.tvNote.endsWith('仅三格）') && lk65.tvDiag && lk65.tvDiag.reason === 'portrait-url', 'A73 V22.8 b64_reject full flow: the stored note ends with the canonical fallback segment naming portrait-url (never the old format)', lk65.tvNote);
+    lk65.desc = origDesc68; byId('plad-desc').value = origDesc68;
   } catch (e) {
     fail++; fails.push('HARNESS ' + e.message); console.error('HARNESS ERROR', e);
   } finally {
