@@ -1605,6 +1605,88 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     lk49r.tvNote = ''; lk49r.tvDiag = null; lk49r.tvTime = '';
   }
 
+  // ---------- R50: V22.10 storage economics (compress-before-store + compaction) ----------
+  // The live V22.9 diag line proved the pipeline works and storage does
+  // not: the raw b64 portrait busted the 2M-char budget ('data-oversize')
+  // and accumulated data-URI bulk (incl. the strip duplicated next to
+  // every sheet) pushed persists past quota. R50 stubs Image + canvas so
+  // compression is functional: the stub encoder always emits a short
+  // JPEG data URI, and the stub image reports oversized dimensions for
+  // 'HUGE' sources and bounded dimensions otherwise.
+  {
+    const HUGE = 'data:image/png;base64,HUGE' + 'A'.repeat(900000);
+    class R50Img {
+      constructor() { this.naturalWidth = 0; this.naturalHeight = 0; }
+      set src(v) {
+        this._src = v;
+        if (String(v).includes('HUGE')) { this.naturalWidth = 1600; this.naturalHeight = 2400; }
+        else { this.naturalWidth = 800; this.naturalHeight = 1000; }
+        setTimeout(() => { if (this.onload) this.onload(); }, 0);
+      }
+      get src() { return this._src; }
+    }
+    const origCreateEl50 = sandbox.document.createElement;
+    sandbox.Image = R50Img;
+    sandbox.document.createElement = tag => {
+      if (tag === 'canvas') return { width: 0, height: 0, getContext: () => ({ fillStyle: '', fillRect: () => {}, drawImage: () => {} }), toDataURL: () => 'data:image/jpeg;base64,COMPRESSED50' };
+      return origCreateEl50(tag);
+    };
+    const compress50 = G('compressImageForStore');
+    // (a) An oversize portrait compresses to the bounded JPEG; an
+    // already-bounded image is returned byte-identical (idempotency).
+    const c50a = await compress50(HUGE, { maxDim: 1024 });
+    ok(c50a === 'data:image/jpeg;base64,COMPRESSED50' && c50a.length < 1000, 'R50a an oversize (1600x2400, ~900K chars) portrait compresses to a bounded JPEG before storing', 'len=' + c50a.length);
+    const small50 = 'data:image/png;base64,SMALL';
+    ok((await compress50(small50, { maxDim: 1024 })) === small50, 'R50b an already-bounded image is returned unchanged (compression is idempotent)');
+    ok((await compress50('http://x/p.png', { maxDim: 1024 })) === 'http://x/p.png', 'R50c non-data sources pass through untouched');
+    // (b) The compressed portrait stores AS DATA with the compression
+    // recorded, and a project carrying it persists successfully.
+    ['pavo_playlets', 'pavo_playlet_template', 'pavo_playlet_samples'].forEach(k => localStorage.removeItem(k));
+    const lk50 = { src: '', portraitB64: false };
+    const stored50 = G('storePortraitSrc')(lk50, c50a, 'http://x/p.png', { b64Req: true, b64Dropped: false, respShape: 'b64', compressed: true });
+    ok(stored50 === true && lk50.src === c50a && lk50.portraitStore === 'data-compressed' && lk50.portraitDiag && lk50.portraitDiag.compressed === true && lk50.portraitDiag.store === 'data-compressed', 'R50d the compressed portrait stores as data and the diag records it (store=data-compressed)', JSON.stringify(lk50.portraitDiag));
+    // (c) Quota-stubbed environment: a bloated project cannot persist;
+    // the failed persist schedules compaction; after compaction the same
+    // project persists, current images survive (compressed, still data),
+    // and the strip duplicate is gone.
+    const bloated50 = {
+      id: 5001, title: 'R50 bloated', step: 2, assets: {
+        characters: [{ id: 'c50', name: '甲', grad: 1, looks: [{ name: '基础形象', desc: '', src: HUGE, threeViewSrc: HUGE, tvStripSrc: HUGE, tvFallback: false, grad: 1 }] }],
+        scenes: [], props: [],
+      },
+      episodes: [{ n: 1, title: 'e', shots: [{ name: 's', segments: [{ name: 'g', src: HUGE, kfHist: [{ src: HUGE, refs: [{ name: '甲', src: HUGE }] }], videoHist: [] }] }] }],
+    };
+    // Seed through the canonical list (V22.9 memo semantics: while a
+    // memo is dirty, the session keeps serving the in-memory list, so a
+    // raw localStorage write would not be the object under test).
+    const l50 = G('playlets')();
+    l50.unshift(bloated50);
+    const p50 = l50.find(x => x.id === 5001);
+    ok(!!p50 && p50 === bloated50, 'R50e bloated project loads');
+    const origSetItem50 = localStorage.setItem;
+    localStorage.setItem = (k, v) => { if (String(v).length > 1200000) throw new Error('QuotaExceededError'); origSetItem50(k, v); };
+    const preOk50 = G('persistPlaylet')(p50);
+    ok(preOk50 === false, 'R50f quota-stubbed: the bloated project cannot persist before compaction');
+    // The failed persist scheduled a compaction (setTimeout 0 + async
+    // image loads on stub timers) — give it room to run.
+    await new Promise(r => setTimeout(r, 50));
+    const postOk50 = G('persistPlaylet')(p50);
+    ok(postOk50 === true, 'R50g after the persist-failure-triggered compaction, the same project persists');
+    const lk50b = p50.assets.characters[0].looks[0];
+    const sg50 = p50.episodes[0].shots[0].segments[0];
+    ok(lk50b.src.startsWith('data:image/jpeg') && lk50b.threeViewSrc.startsWith('data:image/jpeg') && sg50.src.startsWith('data:image/jpeg') && sg50.kfHist[0].src.startsWith('data:image/jpeg') && sg50.kfHist[0].refs[0].src.startsWith('data:image/jpeg'), 'R50h compaction preserved every current image (portrait / sheet / keyframe / ref thumb) as compressed data — nothing deleted');
+    ok(lk50b.tvStripSrc === '', 'R50i compaction dropped the data-URI strip duplicate (the sheet keeps the image)');
+    ok(JSON.stringify(p50).length < 10000, 'R50j the bloated project shrank from ~4.5M chars to a few KB', 'len=' + JSON.stringify(p50).length);
+    // (d) Idempotency: a second compaction changes nothing.
+    const snap50 = JSON.stringify(G('playlets')().find(x => x.id === 5001));
+    const changed50b = await G('compactPlayletStorage')();
+    ok(changed50b === false && JSON.stringify(G('playlets')().find(x => x.id === 5001)) === snap50, 'R50k compaction is idempotent (second pass reports no change and the data is byte-identical)');
+    localStorage.setItem = origSetItem50;
+    sandbox.document.createElement = origCreateEl50;
+    delete sandbox.Image;
+    ['pavo_playlets', 'pavo_playlet_template', 'pavo_playlet_samples'].forEach(k => localStorage.removeItem(k));
+  }
+
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));
   process.exit(fail ? 1 : 0);

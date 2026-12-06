@@ -344,7 +344,6 @@ span:has(> .inmenu){position:relative}
 .pl-wait{border:1px dashed var(--border-strong);border-radius:12px;padding:12px 14px;margin:10px 0;background:rgba(255,255,255,.015);color:var(--text2)}
 @media(max-width:1000px){.plad-layout{grid-template-columns:1fr}.plad-looks{flex-direction:row;flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-
 </style></head>
 <body><div class="layout">
 <nav class="side">
@@ -833,7 +832,7 @@ span:has(> .inmenu){position:relative}
 // actually executing before generating (the V22.7 live test verified the
 // SERVED file at ?v=<hash> yet the note proved the EXECUTING tab was a
 // stale build — the stamp closes that gap: read it off the page itself).
-const APP_BUILD='V22.9';
+const APP_BUILD='V22.10';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -1974,6 +1973,9 @@ function savePlaylets(l){
 const ok=LS.set('pavo_playlets',l);
 let raw=null;try{raw=localStorage.getItem('pavo_playlets')}catch(e){}
 _playletsMemo={raw,obj:l,dirty:!ok};
+// V22.10: a failed write (quota) schedules a compaction pass — the
+// stored data shrinks in place and later persists land again.
+if(!ok)schedulePlayletCompaction();
 return ok;
 }
 function customStyles(){return LS.get('pavo_playlet_styles',[])}
@@ -2549,6 +2551,8 @@ function persistTemplatePlaylet(p){
   const ok=LS.set('pavo_playlet_template',p);
   let raw=null;try{raw=localStorage.getItem('pavo_playlet_template')}catch(e){}
   _tplMemo={raw,obj:p,dirty:!ok};
+  // V22.10: a failed write (quota) schedules a compaction pass.
+  if(!ok)schedulePlayletCompaction();
   return ok;
 }
 function currentPlaylet(){
@@ -2789,6 +2793,126 @@ const t=String(text||'');
 if(!t||t.includes('三视图'))return t;
 return t+PORTRAIT_FRAME_SUFFIX;
 }
+// ----- bounded image storage + compaction (V22.10) -----
+// Live V22.9 verification proved the generation + composition pipeline
+// works end-to-end against real Agnes (resp=b64 for portrait and strip,
+// the composed sheet file is 4 panels, the note is clean) — and exposed
+// the ONLY remaining blocker in the generation's own diag line:
+// 「正面照存储=data-oversize，本地存储写入失败（空间不足…）」. The raw
+// base64 portrait alone exceeds the 2,000,000-char store budget, and the
+// stored playlet JSON (data-URI portraits / strips / sheets / keyframes,
+// including the raw strip duplicated next to every composed sheet) had
+// grown past the origin quota, so persists failed. Storage economics,
+// fixed durably:
+// 1. COMPRESS BEFORE STORING. Every data-URI image the playlet asset
+//    flows store (portraits, strips, composed sheets, scene/prop images,
+//    keyframes) is re-encoded through a canvas to a bounded JPEG first:
+//    max dimension 1024px for portraits, 1280px for the rest, quality
+//    0.85, with harder passes (smaller + lower quality) while the result
+//    is still above the per-image budget of 600,000 chars. Keyframe
+//    history REFERENCE thumbnails are bounded harder (256px / 80,000
+//    chars) — they are display records, not generation inputs. An
+//    oversize image is compressed, never refused; if no canvas/Image
+//    exists (test harness) or the image cannot load, the original value
+//    is kept — compression never loses an image.
+// 2. NO BULK DUPLICATES. look.tvStripSrc keeps the raw strip ONLY when
+//    it is an http(s) URL; a data-URI strip is dropped once the sheet is
+//    stored (composed sheet, or the strip itself as the fallback sheet).
+// 3. ONE-TIME COMPACTION. When the stored playlet data is large at load
+//    (or a persist fails), compactPlayletStorage() re-encodes every
+//    stored data-URI image in place and drops strip duplicates, so
+//    bloated legacy data shrinks and persists land again. It downscales
+//    only — a current portrait / sheet / keyframe image is never
+//    deleted — and it is idempotent (an already-bounded image is
+//    returned unchanged, so a second pass changes nothing).
+const IMG_STORE_BUDGET_CHARS=600000;
+const IMG_STORE_THUMB_BUDGET_CHARS=80000;
+const IMG_STORE_COMPACT_THRESHOLD_CHARS=1000000;
+function encodeCanvasJpeg(img,tw,th,q){
+if(typeof document==='undefined')return '';
+let cv;try{cv=document.createElement('canvas')}catch(e){return ''}
+if(!cv||typeof cv.getContext!=='function'||typeof cv.toDataURL!=='function')return '';
+cv.width=Math.max(1,tw);cv.height=Math.max(1,th);
+const ctx=cv.getContext('2d');if(!ctx||typeof ctx.drawImage!=='function')return '';
+ctx.fillStyle='#ffffff';ctx.fillRect(0,0,cv.width,cv.height);
+ctx.drawImage(img,0,0,cv.width,cv.height);
+try{const out=cv.toDataURL('image/jpeg',q);return (typeof out==='string'&&out.indexOf('data:image/')===0)?out:''}catch(e){return ''}
+}
+async function compressImageForStore(src,opts){
+const maxDim=(opts&&opts.maxDim)||1280;
+const budget=(opts&&opts.budget)||IMG_STORE_BUDGET_CHARS;
+if(typeof src!=='string'||src.indexOf('data:image/')!==0)return src;
+if(typeof Image==='undefined')return src;
+let img;
+try{img=await loadSheetImage(src)}catch(e){return src}
+const w=img.naturalWidth||img.width||0,h=img.naturalHeight||img.height||0;
+if(!w||!h)return src;
+if(Math.max(w,h)<=maxDim&&src.length<=budget)return src;
+let scale=Math.min(1,maxDim/Math.max(w,h)),q=0.85,best='';
+for(let pass=0;pass<3;pass++){
+  const out=encodeCanvasJpeg(img,Math.max(1,Math.round(w*scale)),Math.max(1,Math.round(h*scale)),q);
+  if(!out)return src;
+  if(!best||out.length<best.length)best=out;
+  if(out.length<=budget)break;
+  scale*=0.7;q=Math.max(0.6,q-0.15);
+}
+return best&&best.length<src.length?best:src;
+}
+async function compactPlayletProject(p){
+if(!p)return false;
+let changed=false;
+const setF=(obj,key,val)=>{if(typeof val==='string'&&obj[key]!==val){obj[key]=val;changed=true}};
+normalizePlayletAssets(p);
+for(const key of ['characters','scenes','props']){
+  for(const a of (p.assets&&p.assets[key])||[]){
+    for(const look of assetLooks(a)){
+      if(typeof look.src==='string'&&look.src.indexOf('data:image/')===0)setF(look,'src',await compressImageForStore(look.src,{maxDim:key==='characters'?1024:1280}));
+      if(typeof look.threeViewSrc==='string'&&look.threeViewSrc.indexOf('data:image/')===0)setF(look,'threeViewSrc',await compressImageForStore(look.threeViewSrc,{maxDim:1280}));
+      if(typeof look.tvStripSrc==='string'&&look.tvStripSrc.indexOf('data:')===0){
+        if(look.threeViewSrc){setF(look,'tvStripSrc','')}
+        else{const cs=await compressImageForStore(look.tvStripSrc,{maxDim:1280});setF(look,'threeViewSrc',cs);setF(look,'tvStripSrc','');if(cs)look.tvFallback=true}
+      }
+    }
+    assetLooks(a);
+  }
+}
+for(const ep of p.episodes||[]){
+  for(const sh of ep.shots||[]){
+    for(const sg of sh.segments||[]){
+      if(sg.src&&sg.src.indexOf('data:image/')===0)setF(sg,'src',await compressImageForStore(sg.src,{maxDim:1280}));
+      for(const hst of sg.kfHist||[]){
+        if(hst.src&&hst.src.indexOf('data:image/')===0)setF(hst,'src',await compressImageForStore(hst.src,{maxDim:1280}));
+        for(const rf of hst.refs||[]){if(rf.src&&rf.src.indexOf('data:image/')===0)setF(rf,'src',await compressImageForStore(rf.src,{maxDim:256,budget:IMG_STORE_THUMB_BUDGET_CHARS}))}
+      }
+    }
+  }
+}
+return changed;
+}
+let _compactRunning=false,_compactScheduled=false;
+async function compactPlayletStorage(){
+if(_compactRunning)return false;
+_compactRunning=true;
+try{
+  let changed=false;
+  const list=playlets();
+  for(const p of list){if(await compactPlayletProject(p))changed=true}
+  let tpl=null;try{tpl=templatePlaylet()}catch(e){}
+  if(tpl&&await compactPlayletProject(tpl))changed=true;
+  if(changed){savePlaylets(list);if(tpl)persistTemplatePlaylet(tpl)}
+  return changed;
+}catch(e){return false}
+finally{_compactRunning=false}
+}
+function schedulePlayletCompaction(){
+if(_compactScheduled||_compactRunning)return;
+_compactScheduled=true;
+const run=()=>{compactPlayletStorage().then(()=>{_compactScheduled=false},()=>{_compactScheduled=false})};
+if(typeof setTimeout==='function')setTimeout(run,0);else run();
+}
+function maybeCompactPlayletStorage(){
+if(estimateStoredChars()>IMG_STORE_COMPACT_THRESHOLD_CHARS)schedulePlayletCompaction();
+}
 // ----- base64 portrait storage + localStorage quota guard (V22.6) -----
 // V22.5 made the three-view STRIP a Data URI, but the character PORTRAIT
 // was still stored as an Agnes CDN http URL — and that CDN sends no CORS
@@ -2834,14 +2958,21 @@ function storePortraitSrc(look,dataUri,httpUrl,diag){
 look.portraitB64=false;
 let store;
 if(typeof dataUri==='string'&&dataUri.indexOf('data:')===0){
-  if(portraitStoreFits(dataUri,look.src||'')){look.src=dataUri;look.portraitB64=true;store='data'}
+  // V22.10: callers compress before storing (compressImageForStore), so
+  // an oversize arrival reaches this guard already bounded; the store
+  // token records when compression produced the stored value
+  // ('data-compressed'), and 'data-oversize' survives only for the
+  // residual case — compressed, still over the total budget, and no URL
+  // to fall back to (the image is kept; losing it is worse).
+  const dataStore=(diag&&diag.compressed)?'data-compressed':'data';
+  if(portraitStoreFits(dataUri,look.src||'')){look.src=dataUri;look.portraitB64=true;store=dataStore}
   else if(typeof httpUrl==='string'&&httpUrl){look.src=httpUrl;look.portraitB64=false;store='url-budget'}
-  else{look.src=dataUri;look.portraitB64=true;store='data-oversize'}
+  else{look.src=dataUri;look.portraitB64=true;store=(diag&&diag.compressed)?'data-compressed':'data-oversize'}
 }else{
   look.src=dataUri||'';look.portraitB64=false;store='url-response';
 }
 look.portraitStore=store;
-look.portraitDiag={req:!!(diag&&diag.b64Req),dropped:!!(diag&&diag.b64Dropped),resp:(diag&&diag.respShape)||'',store};
+look.portraitDiag={req:!!(diag&&diag.b64Req),dropped:!!(diag&&diag.b64Dropped),resp:(diag&&diag.respShape)||'',store,compressed:!!(diag&&diag.compressed)};
 return look.portraitB64;
 }
 async function regenAssetCore(p,kind,a,ctrl){
@@ -2860,8 +2991,14 @@ const genOpts={onPoll:()=>ctrl&&ctrl.boost(5)};
 if(ASSET_KIND_KEY[kind]==='characters'){genOpts.ratio='9:16';genOpts.wantB64=true}
 const r=await genMedia('image',sendPrompt,genOpts);
 if(r.real&&r.url){
-  if(ASSET_KIND_KEY[kind]==='characters'){storePortraitSrc(look,r.url,r.httpUrl,r.diag);a.src=assetMainSrc(a)||r.url}
-  else{look.src=r.url;a.src=r.url}
+  if(ASSET_KIND_KEY[kind]==='characters'){
+    // V22.10: the portrait is compressed to a bounded JPEG before it is
+    // stored (see the storage block above); the store diag records it.
+    const pUrl=await compressImageForStore(r.url,{maxDim:1024});
+    storePortraitSrc(look,pUrl,r.httpUrl,Object.assign({},r.diag||{},{compressed:pUrl!==r.url}));
+    a.src=assetMainSrc(a)||pUrl;
+  }
+  else{const sUrl=await compressImageForStore(r.url,{maxDim:1280});look.src=sUrl;a.src=sUrl}
   a.demoNote=''
 }
 else{a.grad=1+Math.floor(Math.random()*8);look.grad=a.grad;a.src='';a.demoNote='演示模式：未配置图像API，已用占位图刷新'+demoStyleSuffix(p)}
@@ -3010,8 +3147,13 @@ const ctrl=startGenProgress('plad');
 try{
 const r=await genMedia('image',sendPrompt,{onPoll:()=>ctrl.boost(5),...(c.d.type==='characters'?{ratio:'9:16',wantB64:true}:{})});
 if(r.real&&r.url){
-  if(c.d.type==='characters'){storePortraitSrc(look,r.url,r.httpUrl,r.diag);a.src=assetMainSrc(a)||r.url}
-  else{look.src=r.url;a.src=assetMainSrc(a)||r.url}
+  if(c.d.type==='characters'){
+    // V22.10: compress before storing (see regenAssetCore).
+    const pUrl=await compressImageForStore(r.url,{maxDim:1024});
+    storePortraitSrc(look,pUrl,r.httpUrl,Object.assign({},r.diag||{},{compressed:pUrl!==r.url}));
+    a.src=assetMainSrc(a)||pUrl;
+  }
+  else{const sUrl=await compressImageForStore(r.url,{maxDim:1280});look.src=sUrl;a.src=assetMainSrc(a)||sUrl}
   a.demoNote=''
 }
 else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，已生成占位图'+demoStyleSuffix(p)}
@@ -3036,7 +3178,8 @@ const a=document.createElement('a');a.href=c.look.src;a.download=c.a.name+'-'+c.
 // close-up panel is composed deterministically on a canvas afterwards:
 // panel 1 is a head-and-shoulders crop of the character's own PORTRAIT,
 // panels 2–4 are the model strip at matched height (composeThreeViewSheet).
-// The raw strip is kept on look.tvStripSrc for traceability; if composition
+// The raw strip is kept on look.tvStripSrc for traceability ONLY when it
+// is an http(s) URL (V22.10: a data-URI strip is not stored twice); if composition
 // is impossible (no portrait, image load/CORS failure) the raw strip is
 // stored as the sheet and the note says 三视图（特写拼合失败，仅三格）.
 // Flow: no front portrait yet -> generate it first, then the strip (chained, two bars).
@@ -3266,7 +3409,12 @@ if(!look.src){
   try{
     const descEl=$('#plad-desc');const mainPrompt=portraitPrompt(withStyle((descEl?descEl.value:look.desc)||a.name,p));
     const rm=await genMedia('image',mainPrompt,{ratio:'9:16',wantB64:true});
-    if(rm.real&&rm.url){storePortraitSrc(look,rm.url,rm.httpUrl,rm.diag);a.src=assetMainSrc(a)||rm.url;a.demoNote=''}
+    if(rm.real&&rm.url){
+      // V22.10: compress before storing (see regenAssetCore).
+      const pmUrl=await compressImageForStore(rm.url,{maxDim:1024});
+      storePortraitSrc(look,pmUrl,rm.httpUrl,Object.assign({},rm.diag||{},{compressed:pmUrl!==rm.url}));
+      a.src=assetMainSrc(a)||pmUrl;a.demoNote='';
+    }
     else{look.src='';look.grad=1+Math.floor(Math.random()*8);a.demoNote='演示模式：未配置图像API，正面照为占位图'+demoStyleSuffix(p)}
     ctrlM.finish(true);
   }catch(e){ctrlM.finish(false);state.pladBusy=false;a.demoNote='真实 API 调用失败：'+e.message;persistPlaylet(p);renderPlayletReview();return}
@@ -3311,12 +3459,17 @@ try{
     r=await genMedia('image',sheetPrompt,sheetOpts('3:2'));
   }
   if(r.real&&r.url){
-    // V22.4: r.url is the THREE-panel strip. Keep it on tvStripSrc, then
-    // compose the displayed sheet deterministically — panel 1 is a bust
-    // crop of the portrait itself, panels 2–4 are the strip. Composition
-    // failure (or no portrait to crop from) stores the raw strip and the
-    // note says so; the generation itself never fails over composition.
-    look.tvStripSrc=r.url;
+    // V22.4: r.url is the THREE-panel strip. Compose the displayed sheet
+    // deterministically — panel 1 is a bust crop of the portrait itself,
+    // panels 2–4 are the strip. Composition failure (or no portrait to
+    // crop from) stores the strip itself as the sheet and the note says
+    // so; the generation itself never fails over composition.
+    // V22.10: the strip is compressed to a bounded JPEG before it is
+    // stored or composed from, and tvStripSrc keeps the raw strip ONLY
+    // when it is an http(s) URL — a data-URI strip is no longer stored
+    // twice (once as tvStripSrc, once inside the sheet).
+    const stripStored=await compressImageForStore(r.url,{maxDim:1280});
+    look.tvStripSrc=isHttpUrl(r.url)?r.url:'';
     let note;
     if(r.refDropped)note='参考图字段未被接口接受，已自动降级为纯文生图生成';
     else if(r.refUsed)note='由正面照参考生成（图生图）'+(useTemplate?'；版式参考：固定模板':'；未用版式模板');
@@ -3328,7 +3481,7 @@ try{
     // and the note names the leg compactly — one real generation now
     // identifies the blocker instead of another round of guessing.
     let comp={sheet:'',reason:'no-portrait',portraitKind:'none',stripKind:sheetSrcKind(r.url)};
-    if(hasPortrait){try{comp=await composeThreeViewSheet(refSrc,r.url)}catch(e){comp={sheet:'',reason:'canvas-export',portraitKind:sheetSrcKind(refSrc),stripKind:sheetSrcKind(r.url)}}}
+    if(hasPortrait){try{comp=await composeThreeViewSheet(refSrc,stripStored)}catch(e){comp={sheet:'',reason:'canvas-export',portraitKind:sheetSrcKind(refSrc),stripKind:sheetSrcKind(r.url)}}}
     const composed=comp.sheet||'';
     let failReason=composed?'':(comp.reason||'canvas-export');
     // A portrait that ARRIVED as data but was stored as a URL by the
@@ -3336,8 +3489,8 @@ try{
     // report it precisely.
     if(failReason==='portrait-url'&&look.portraitStore==='url-budget')failReason='storage-quota';
     look.tvDiag={portrait:comp.portraitKind,strip:comp.stripKind,reason:failReason,stripResp:(r.diag&&r.diag.respShape)||'',portraitResp:(look.portraitDiag&&look.portraitDiag.resp)||'',portraitStore:look.portraitStore||''};
-    if(composed){look.threeViewSrc=composed;look.tvFallback=false}
-    else{look.threeViewSrc=r.url;look.tvFallback=true;note+='；三视图（特写拼合失败，仅三格）；拼合失败：'+failReason+tvFailClause(failReason)}
+    if(composed){look.threeViewSrc=await compressImageForStore(composed,{maxDim:1280});look.tvFallback=false}
+    else{look.threeViewSrc=stripStored;look.tvFallback=true;note+='；三视图（特写拼合失败，仅三格）；拼合失败：'+failReason+tvFailClause(failReason)}
     look.tvNote=note;
     look.tvTime=fmtDateTime(new Date());
   }else{
@@ -3651,7 +3804,15 @@ async function genSegmentCore(p,ep,sh,sg,kind,ctrl){
       // V18: append-only — the new result becomes the current entry; every
       // earlier generation stays in kfHist and can be re-selected.
       // V19: the entry also keeps WHICH references were actually sent.
-      const kfEntry={src:r.url||'',grad:1+Math.floor(Math.random()*8),note,time:new Date().toLocaleTimeString(),refs:(configured&&use.length&&!r.refDropped)?use.map(x=>({name:x.name,src:x.src})):[]};
+      // V22.10: keyframes share the playlet store, so a data-URI result
+      // is compressed before it lands in history; the recorded reference
+      // images (display-only thumbnails) are bounded harder still, so a
+      // history entry no longer embeds full-size copies of up to five
+      // asset images.
+      const kfSrc=await compressImageForStore(r.url||'',{maxDim:1280});
+      const kfRefs=[];
+      if(configured&&use.length&&!r.refDropped){for(const x of use)kfRefs.push({name:x.name,src:await compressImageForStore(x.src,{maxDim:256,budget:IMG_STORE_THUMB_BUDGET_CHARS})})}
+      const kfEntry={src:kfSrc,grad:1+Math.floor(Math.random()*8),note,time:new Date().toLocaleTimeString(),refs:kfRefs};
       sg.kfHist=sg.kfHist||[];sg.kfHist.push(kfEntry);sg.kfSel=sg.kfHist.length-1;
       sg.src=kfEntry.src;sg.kf='已生成';sg.kfNote=note;
       if(sg.video!=='已生成')sg.status='未生成';
@@ -3813,6 +3974,10 @@ document.addEventListener('DOMContentLoaded',()=>{
   const lb=$('#img-lightbox');if(lb)lb.addEventListener('click',e=>{if(e.target===lb)closeImagePreview()});
   if(!location.hash)location.hash='#/';
   route();
+  // V22.10: one-time load-time compaction when the stored playlet data
+  // has grown large (bounded re-encode + strip-duplicate drop, in the
+  // background; never deletes a current image).
+  maybeCompactPlayletStorage();
   startPromoLoop();startBannerLoop();
   start3DLoop();
   const d3cv=$('#d3-canvas');

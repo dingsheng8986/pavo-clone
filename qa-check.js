@@ -348,7 +348,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes('function orderRefsByKind') && js.includes("'角色':0") && js.includes("'场景':1") && js.includes("'道具':2"), 'S21b references are ordered 角色 → 场景 → 道具 before sending');
   ok(js.includes('function stripAtRefs') && js.includes('sendPrompt=anchorImagePrompt(styledPrompt,use)') && js.includes('sendPrompt=anchorVideoPrompt(styledPrompt,httpRefs)'), 'S21c @chips are stripped to plain names (images) / mapped to <Picture N> (video reference mode) in the SENT draft only (V22: draft is the styled prompt)');
   ok(js.includes('function cappedRefNote') && js.includes('因上限未传入'), 'S21d assets squeezed out by the 5-image cap are named in the note');
-  ok(js.includes('refs:(configured&&use.length&&!r.refDropped)') && js.includes('function segRefsRowHtml') && js.includes('本次参考图'), 'S21e history entries keep the references actually sent and the zone renders their thumbnails');
+  ok(js.includes('const kfRefs=[]') && js.includes('kfRefs.push({name:x.name,src:await compressImageForStore(x.src,{maxDim:256,budget:IMG_STORE_THUMB_BUDGET_CHARS})})') && js.includes('refs:kfRefs') && js.includes('function segRefsRowHtml') && js.includes('本次参考图'), 'S21e history entries keep the references actually sent and the zone renders their thumbnails (V22.10: recorded reference images are stored as bounded thumbnails)');
   ok(js.includes('function isLegacyEntry') && js.includes('早期生成 · 未用参考图'), 'S21f pre-V17 entries (no note on file) are tagged 早期生成 · 未用参考图');
 }
 
@@ -394,7 +394,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   // V22.4: deterministic close-up composition
   ok(js.includes('function threeViewComposeGeom') && js.includes('function composeThreeViewSheet') && js.includes('function loadSheetImage'), 'S24m V22.4 composition helpers exist (pure geometry + canvas composer + image loader)');
   ok(js.includes('pw*0.56') && js.includes('ph*0.34'), 'S24n bust crop proportions are fixed in the geometry helper (centered 56% width, top 34% height)');
-  ok(js.includes('look.tvStripSrc=r.url') && js.includes('comp=await composeThreeViewSheet(refSrc,r.url)') && js.includes('if(composed){look.threeViewSrc=composed;look.tvFallback=false}') && js.includes('look.tvFallback=true'), 'S24o the raw strip is kept on tvStripSrc and composition is invoked before the sheet is stored (V22.5: outcome recorded on tvFallback; V22.7: structured compose result)');
+  ok(js.includes("look.tvStripSrc=isHttpUrl(r.url)?r.url:''") && js.includes('comp=await composeThreeViewSheet(refSrc,stripStored)') && js.includes('look.threeViewSrc=await compressImageForStore(composed,{maxDim:1280})') && js.includes('look.tvFallback=false') && js.includes('look.tvFallback=true'), 'S24o V22.10: the strip is compressed before composition/storage and tvStripSrc keeps it ONLY as an http(s) URL (no data-URI duplicate); the composed sheet is compressed before storing; outcome still recorded on tvFallback');
   ok(js.includes('三视图（特写拼合失败，仅三格）'), 'S24p composition-failure fallback note present (raw strip stored, honestly labeled)');
   ok(js.includes('正面照背景中出现的动物、坐骑、道具或景物一律不得画入画面') && js.includes('第1张参考图背景中出现的动物、坐骑、道具或景物一律不得画入画面'), 'S24q horse-class negative in BOTH role texts: portrait-background animals/mounts/props never enter the sheet');
   ok(!js.includes('恰好四个分格'), 'S24r the 4-panel model request is gone — the model is never asked for a close-up panel again');
@@ -437,7 +437,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes('拼合失败：') && js.includes('function tvFailClause') && js.includes('接口返回的是图片链接，浏览器无法合并外站图片'), 'S27e the fallback note names the failing leg and, for provider-link legs, states plainly that the download is the 3-panel strip because the links cannot be merged in-browser');
   ok(js.includes("failReason==='portrait-url'&&look.portraitStore==='url-budget'") && js.includes("failReason='storage-quota'"), 'S27f a portrait that arrived as data but was stored as a URL by the storage budget is reported as storage-quota, not portrait-url');
   ok(js.includes('look.portraitDiag={req:') && js.includes("store='url-response'") && js.includes('portraitDiag:null,tvDiag:null'), 'S27g storePortraitSrc records look.portraitDiag {req, dropped, resp, store}; fresh looks carry null diag slots');
-  ok(js.includes('storePortraitSrc(look,r.url,r.httpUrl,r.diag)') && js.includes('storePortraitSrc(look,rm.url,rm.httpUrl,rm.diag)'), 'S27h all portrait store call sites pass the generation diag');
+  ok(js.includes('storePortraitSrc(look,pUrl,r.httpUrl,Object.assign({},r.diag||{},{compressed:pUrl!==r.url}))') && js.includes('storePortraitSrc(look,pmUrl,rm.httpUrl,Object.assign({},rm.diag||{},{compressed:pmUrl!==rm.url}))'), 'S27h all portrait store call sites pass the generation diag (V22.10: extended with the compression flag; the stored value is the compressed portrait)');
 }
 
 // S28: V22.8 — the old-format note investigation (H1 vs H2) + build stamp.
@@ -466,6 +466,24 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes("tvTime:''") && js.includes('look.tvTime=fmtDateTime(new Date())') && js.includes('生成时间 '), 'S29e looks carry tvTime; genPlayletThreeView stamps it on completion and the diag line shows it');
   const capLines = js.split('\n').filter(l => l.includes('look.tvNote') && l.includes('<span'));
   ok(capLines.length === 1 && capLines[0].includes('${esc(look.tvNote)}'), 'S29f the sheet caption is rendered from look.tvNote in exactly one place (verbatim, no recomposition)', capLines.join(' | '));
+}
+
+// S30: V22.10 — storage economics. The live V22.9 diag line proved the
+// pipeline works but storage does not: the raw b64 portrait exceeded
+// the 2M-char store budget ('data-oversize') and accumulated data-URI
+// bulk (incl. the raw strip duplicated next to every composed sheet)
+// pushed the store past quota so persists failed. The fix: compress
+// before storing, drop data-URI strip duplicates, and compact stored
+// data (on load when large, and whenever a persist fails).
+{
+  ok(js.includes('const IMG_STORE_BUDGET_CHARS=600000') && js.includes('const IMG_STORE_THUMB_BUDGET_CHARS=80000') && js.includes('async function compressImageForStore') && js.includes('function encodeCanvasJpeg'), 'S30a bounded image storage: per-image budget 600K chars (thumbs 80K) + a canvas JPEG re-encode helper');
+  ok(js.includes('if(Math.max(w,h)<=maxDim&&src.length<=budget)return src') && js.includes('scale*=0.7'), 'S30b compression is a no-op for already-bounded images (idempotency anchor) and escalates (smaller + lower quality) while above budget');
+  ok(js.includes("const dataStore=(diag&&diag.compressed)?'data-compressed':'data'") && js.includes("compressed:!!(diag&&diag.compressed)"), 'S30c the portrait store records compression honestly (store=data-compressed, portraitDiag.compressed)');
+  ok(js.includes('await compressImageForStore(r.url,{maxDim:1024})') && js.includes('await compressImageForStore(rm.url,{maxDim:1024})') && js.includes('await compressImageForStore(r.url,{maxDim:1280})') && js.includes('const stripStored=await compressImageForStore(r.url,{maxDim:1280})') && js.includes("const kfSrc=await compressImageForStore(r.url||'',{maxDim:1280})"), 'S30d every playlet image store path compresses first: portraits 1024px, scenes/props/strips/sheets/keyframes 1280px');
+  ok(js.includes('async function compactPlayletProject') && js.includes('async function compactPlayletStorage') && js.includes('function schedulePlayletCompaction') && js.includes('function maybeCompactPlayletStorage'), 'S30e compaction pass exists (per-project + whole-store + scheduler + load gate)');
+  ok(js.includes('if(!ok)schedulePlayletCompaction()'), 'S30f a failed persist (playlets or template) schedules a compaction pass');
+  ok(js.includes('maybeCompactPlayletStorage();') && js.includes('estimateStoredChars()>IMG_STORE_COMPACT_THRESHOLD_CHARS'), 'S30g load-time compaction runs from init when the stored playlet data is large');
+  ok(js.includes("if(look.threeViewSrc){setF(look,'tvStripSrc','')}") && js.includes("setF(look,'threeViewSrc',cs)"), 'S30h compaction drops data-URI strip duplicates but MOVES a lone strip into the sheet slot (a current image is never deleted)');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

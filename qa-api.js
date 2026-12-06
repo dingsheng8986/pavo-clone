@@ -187,7 +187,7 @@ async function waitFor(fn, timeoutMs = 8000) {
     ok(vstats.lastImageBody.size === '1K' && vstats.lastImageBody.ratio === '16:9', 'A27 V22.4 three-view strip request uses the official size tier + 16:9 ratio (3-panel strip; 21:9 retired)', JSON.stringify({ size: vstats.lastImageBody.size, ratio: vstats.lastImageBody.ratio }));
     ok(typeof vstats.lastImageBody.prompt === 'string' && vstats.lastImageBody.prompt.includes('横版图片') && vstats.lastImageBody.prompt.includes('恰好三个全身分格') && vstats.lastImageBody.prompt.includes('正面全身') && vstats.lastImageBody.prompt.includes('侧面全身') && vstats.lastImageBody.prompt.includes('背面全身') && vstats.lastImageBody.prompt.includes('不得出现面部特写或半身像分格') && !vstats.lastImageBody.prompt.includes('恰好四个分格'), 'A27b V22.4 strip prompt: exactly 3 full-body panels （正面/侧面/背面）, close-up panel banned from the model request', String(vstats.lastImageBody.prompt).slice(0, 120));
     ok(lk0b.threeViewSrc.startsWith('data:image/png') && lk0b.src === refUrl && lk0b.tvNote.includes('图生图'), 'A28 three-view stored separately from the portrait and labeled reference-generated', lk0b.tvNote);
-    ok(lk0b.tvStripSrc === lk0b.threeViewSrc && lk0b.tvStripSrc.startsWith('data:image/png') && lk0b.tvNote.includes('三视图（特写拼合失败，仅三格）'), 'A28b V22.4 fallback: no canvas/Image in the harness -> raw strip stored as the sheet, kept on tvStripSrc, honestly labeled', lk0b.tvNote);
+    ok(lk0b.tvStripSrc === '' && lk0b.threeViewSrc.startsWith('data:image/png') && lk0b.tvFallback === true && lk0b.tvNote.includes('三视图（特写拼合失败，仅三格）'), 'A28b fallback: no canvas/Image in the harness -> strip stored as the sheet and flagged; V22.10: the data-URI strip is NOT duplicated on tvStripSrc', lk0b.tvNote);
 
     // Provider rejects the reference field -> exactly one text-only retry, labeled downgrade
     lk0b.desc = '__ref_unsupported__ 测试角色描述'; lk0b.threeViewSrc = ''; lk0b.tvNote = '';
@@ -422,7 +422,7 @@ async function waitFor(fn, timeoutMs = 8000) {
     ok(String(tstats.lastImageBody.prompt).includes('无脸的灰色人体模型版式模板') && String(tstats.lastImageBody.prompt).includes('人物的面部只能来自第1张参考图'), 'A57c sheet prompt assigns image 2 the faceless-mannequin layout role', String(tstats.lastImageBody.prompt).slice(0, 160));
     ok(G('currentPlaylet')().assets.characters[0].looks[0].tvNote.includes('版式参考：固定模板'), 'A57d history note records the fixed template', G('currentPlaylet')().assets.characters[0].looks[0].tvNote);
     const lk57 = G('currentPlaylet')().assets.characters[0].looks[0];
-    ok(lk57.tvStripSrc === lk57.threeViewSrc && lk57.tvStripSrc.startsWith('data:image/png') && lk57.tvNote.includes('三视图（特写拼合失败，仅三格）'), 'A57f V22.4 fallback path on the wire flow: harness has no canvas, so the raw strip is stored as the sheet + kept on tvStripSrc + fallback labeled in the note', lk57.tvNote);
+    ok(lk57.tvStripSrc === '' && lk57.threeViewSrc.startsWith('data:image/png') && lk57.tvFallback === true && lk57.tvNote.includes('三视图（特写拼合失败，仅三格）'), 'A57f fallback path on the wire flow: harness has no canvas, so the strip is stored as the sheet + fallback labeled in the note; V22.10: no data-URI duplicate on tvStripSrc', lk57.tvNote);
     ok(G('currentPlaylet')().assets.characters[0].looks[0].desc === '测试角色，黑色长发，红色外套', 'A57e the stored description is never mutated by sheet generation');
     // Template unavailable -> portrait-only request, solo role wording, honest note.
     sandbox.loadThreeViewTemplate = async () => '';
@@ -462,7 +462,7 @@ async function waitFor(fn, timeoutMs = 8000) {
     await G('genPlayletThreeView')();
     tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
     ok(tstats.lastImageBody.return_base64 === true && tstats.lastImageBody.response_format === 'b64_json' && tstats.lastImageBody.extra_body && tstats.lastImageBody.extra_body.response_format === 'b64_json', 'A61 Agnes-shaped config: the strip request asks for base64 output (return_base64 + top-level response_format + extra_body.response_format=b64_json; V22.7 added the OpenAI-standard top-level field)', JSON.stringify({ rb: tstats.lastImageBody.return_base64, rf: tstats.lastImageBody.response_format, eb: tstats.lastImageBody.extra_body }));
-    ok(lk61.tvStripSrc.startsWith('data:image/png') && lk61.tvFallback === true && lk61.threeViewSrc === lk61.tvStripSrc && lk61.tvNote.includes('特写拼合失败'), 'A62 the returned strip is a data URI; the no-canvas harness takes the fallback and the look is FLAGGED tvFallback with the honest note', lk61.tvNote);
+    ok(lk61.tvStripSrc === '' && lk61.threeViewSrc.startsWith('data:image/png') && lk61.tvFallback === true && lk61.tvNote.includes('特写拼合失败'), 'A62 the returned strip is a data URI; the no-canvas harness takes the fallback and the look is FLAGGED tvFallback with the honest note; V22.10: the strip lives only in threeViewSrc (tvStripSrc dropped)', lk61.tvNote);
     // Non-Agnes config: the plain URL flow is untouched (no b64 fields).
     cfg61.image.model = 'mock-image';
     localStorage.setItem('pavo_api_config', JSON.stringify(cfg61));
@@ -519,7 +519,7 @@ async function waitFor(fn, timeoutMs = 8000) {
     tstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
     const newBodies67 = tstats.imageBodies.slice(bodiesBefore67);
     ok(newBodies67.length === 2 && newBodies67[0].return_base64 === true && newBodies67[0].extra_body && newBodies67[0].extra_body.response_format === 'b64_json' && newBodies67[1].return_base64 === true, 'A67 auto-chain portrait step requests base64 (and the strip does too) — two image calls, both b64', JSON.stringify(newBodies67.map(b => ({ rb: b.return_base64, ratio: b.ratio }))));
-    ok(lk65.src.startsWith('data:image/png') && lk65.portraitB64 === true && lk65.tvStripSrc.startsWith('data:image/png'), 'A67b chained portrait stored as Data URI with portraitB64=true; strip also a Data URI', lk65.tvNote);
+    ok(lk65.src.startsWith('data:image/png') && lk65.portraitB64 === true && lk65.threeViewSrc.startsWith('data:image/png') && lk65.tvStripSrc === '', 'A67b chained portrait stored as Data URI with portraitB64=true; sheet also a Data URI; V22.10: no strip duplicate on tvStripSrc', lk65.tvNote);
 
     // V22.7: the REAL provider shapes. Every b64 proof above ran against
     // the mock's default branch, which returns b64_json UNCONDITIONALLY —
