@@ -1933,11 +1933,11 @@ function styleThumb(name){
   for(const cat of Object.keys(STYLE_LIB)){const i=STYLE_LIB[cat].indexOf(name);if(i>=0)return 'assets/styles/'+({'2D':'2d','3D':'3d','真人':'real'}[cat])+'-'+String(i+1).padStart(2,'0')+'.jpg'}
   return '';
 }
-function makePlayletLook(name,desc,grad){return{name:name||'基础形象',desc:desc||'',src:'',grad:grad||1,threeViewSrc:'',tvGrad:0,tvNote:''}}
+function makePlayletLook(name,desc,grad){return{name:name||'基础形象',desc:desc||'',src:'',grad:grad||1,threeViewSrc:'',tvStripSrc:'',tvGrad:0,tvNote:''}}
 function assetLooks(a){
   if(!a)return[];
   if(!Array.isArray(a.looks)||!a.looks.length)a.looks=[makePlayletLook('基础形象',a.desc||'',a.grad||1)];
-  a.looks.forEach(l=>{if(l.desc===undefined)l.desc='';if(l.src===undefined)l.src='';if(!l.grad)l.grad=a.grad||1;if(l.threeViewSrc===undefined)l.threeViewSrc='';if(l.tvGrad===undefined)l.tvGrad=0;if(l.tvNote===undefined)l.tvNote=''});
+  a.looks.forEach(l=>{if(l.desc===undefined)l.desc='';if(l.src===undefined)l.src='';if(!l.grad)l.grad=a.grad||1;if(l.threeViewSrc===undefined)l.threeViewSrc='';if(l.tvStripSrc===undefined)l.tvStripSrc='';if(l.tvGrad===undefined)l.tvGrad=0;if(l.tvNote===undefined)l.tvNote=''});
   if(a.src&&!a.looks.some(l=>l.src))a.looks[0].src=a.src;
   a.gen=a.looks.length;
   const w=a.looks.find(l=>l.src);
@@ -2860,17 +2860,28 @@ const a=document.createElement('a');a.href=c.look.src;a.download=c.a.name+'-'+c.
 }
 // ----- three-view generation (V13, sheet format fixed in V14) -----
 // The look stores the front portrait (src) and the three-view sheet (threeViewSrc) apart.
-// The sheet is ONE single wide landscape character-sheet image — four views of the
-// same character in a row on a pure white background: 面部特写 / 正面全身 / 侧面全身 /
-// 背面全身 — exactly like the original site; it is NOT separate cells or tiles.
-// Flow: no front portrait yet -> generate it first, then the sheet (chained, two bars).
+// The DISPLAYED sheet has four panels — bust close-up / front / side / back —
+// exactly like the original site, but since V22.4 only THREE of them are drawn
+// by the image model: the model reliably produces full-body front/side/back
+// yet will not reliably produce the close-up panel (live inspection,
+// 2026-12-06: with the 4-panel spec it substituted a duplicated front view
+// for the close-up on 关羽 and 仆人， even with the mannequin template sent).
+// So the model is asked for a THREE-panel full-body strip only, and the
+// close-up panel is composed deterministically on a canvas afterwards:
+// panel 1 is a head-and-shoulders crop of the character's own PORTRAIT,
+// panels 2–4 are the model strip at matched height (composeThreeViewSheet).
+// The raw strip is kept on look.tvStripSrc for traceability; if composition
+// is impossible (no portrait, image load/CORS failure) the raw strip is
+// stored as the sheet and the note says 三视图（特写拼合失败，仅三格）.
+// Flow: no front portrait yet -> generate it first, then the strip (chained, two bars).
 // Per the official Agnes image docs, the reference goes in a top-level image: string[]
 // field and may be a public URL *or* a Data URI — both are valid references. If the
 // provider rejects the field, one text-only retry is made and the look is labeled as
 // downgraded. Only a demo CSS placeholder (not a real image at all) cannot serve as a
 // reference; that is the one case that falls back to text-to-image with a label.
-// The sheet uses a wide ratio: 21:9 first, with one retry at 16:9 for providers
-// that reject the widest ratio.
+// The strip uses ratio 16:9 first, with one retry at 3:2 (three full-body
+// panels are far narrower than the old four-panel sheet; 21:9 gave the
+// model spare width to invent extra panels in).
 //
 // ----- fixed template control (V22.2; anchoring replaced in V22.3) -----
 // Why sheets drifted before V22.2: the prompt was one free-form sentence whose
@@ -2897,14 +2908,20 @@ const a=document.createElement('a');a.href=c.look.src;a.download=c.a.name+'-'+c.
 // V22.3: sibling anchoring is removed entirely — no character's sheet is
 // ever sent as a reference for another character. The second reference is
 // now ONE fixed template image shipped with the site
-// (assets/threeview-template.jpg): a featureless gray mannequin sheet
-// (faceless head close-up / front / side / back on white). It carries the
-// layout and NO identity, so there is nothing in it to leak.
+// (assets/threeview-template.jpg): a featureless gray mannequin sheet.
+// It carries the layout and NO identity, so there is nothing in it to leak.
+// V22.4: the template is now a THREE-panel sheet (front / side / back
+// mannequins only, extracted from the V22.3 template's own full-body
+// figures), matching the 3-panel spec below: the model is no longer asked
+// for a close-up panel at all — see the composition note above. The spec
+// also bans animals/mounts outright: 南宫英雄's old sheet had the white
+// horse from his portrait standing in panel 2, because nothing told the
+// model that background content of the portrait stays out of the sheet.
 const THREE_VIEW_SPEC={
-panels:['面部特写','正面全身站立','侧面全身站立','背面全身站立'],
-layout:'角色设定三视图：一张横版宽幅图片，纯白色背景。画面从左到右严格排列恰好四个分格，依次为：面部特写、正面全身站立、侧面全身站立、背面全身站立；四个分格必须是同一个角色、同一套服装与发型，三个全身分格等高、脚底对齐在同一水平线上，全身完整入镜不裁切；分格之间只用干净留白分隔。画面中不得出现任何文字、标签或标注，不得出现道具与背景景物，不得多于或少于四个分格，不得重复出现正面视角。',
-roleSolo:'参考图是该角色的正面照：四个分格中的人物形象与参考图中的正面照完全一致（面部、发型、服装、体型）。',
-roleDual:'第1张参考图是该角色的正面照，是人物身份的唯一依据：四个分格中人物的面部、发型、服装与体型必须与第1张参考图完全一致，并符合下方外观描述；第2张参考图只是一个无脸的灰色人体模型版式模板，只复制它的构图版式（四个分格的排列顺序、每格的取景与占比、纯白色背景），人物的面部只能来自第1张参考图，绝对不要画成第2张参考图中的灰色模型、无脸面孔或素体外观。',
+panels:['正面全身站立','侧面全身站立','背面全身站立'],
+layout:'角色设定三视图：一张横版图片，纯白色背景。画面从左到右严格排列恰好三个全身分格，依次为：正面全身站立、侧面全身站立、背面全身站立；三个分格必须是同一个角色、同一套服装与发型，三个分格等高、脚底对齐在同一水平线上，全身完整入镜不裁切；分格之间只用干净留白分隔。画面中不得出现任何文字、标签或标注；不得出现面部特写或半身像分格；不得多于或少于三个分格；不得出现动物、坐骑或场景景物，角色手中的物品与正面照保持一致。',
+roleSolo:'参考图是该角色的正面照：三个分格中的人物形象与参考图中的正面照完全一致（面部、发型、服装、体型）；只画正面照中的人物本人与其服装，正面照背景中出现的动物、坐骑、道具或景物一律不得画入画面。',
+roleDual:'第1张参考图是该角色的正面照，是人物身份的唯一依据：三个分格中人物的面部、发型、服装与体型必须与第1张参考图完全一致，并符合下方外观描述；只画第1张参考图中的人物本人与其服装，第1张参考图背景中出现的动物、坐骑、道具或景物一律不得画入画面；第2张参考图只是一个无脸的灰色人体模型版式模板，只复制它的构图版式（三个分格的排列顺序、每格的取景与占比、纯白色背景），人物的面部只能来自第1张参考图，绝对不要画成第2张参考图中的灰色模型、无脸面孔或素体外观。',
 descLead:'角色外观描述（只决定长相与服装，不得改变上述版式）：'
 };
 // The fixed neutral layout template (V22.3): ONE mannequin sheet shipped
@@ -2932,6 +2949,64 @@ function threeViewPrompt(a,look,p,dual){
 const desc=((look.desc||'').trim()||a.name);
 return THREE_VIEW_SPEC.layout+(dual?THREE_VIEW_SPEC.roleDual:THREE_VIEW_SPEC.roleSolo)+THREE_VIEW_SPEC.descLead+withStyle(desc,p);
 }
+// ----- deterministic close-up composition (V22.4) -----
+// The model draws only the 3-panel full-body strip; the bust close-up that
+// opens the displayed sheet is cropped from the character's own portrait
+// by code, so it is ALWAYS the right face, in the right slot, by
+// construction. Geometry lives in the pure helper threeViewComposeGeom so
+// it is testable without a canvas: the crop is the portrait's top ~34% of
+// height and the horizontally centered ~56% of width (head + shoulders of
+// a standard full-body 9:16 portrait); the strip is drawn at its natural
+// height to the right of the crop, both panels at one matched height on a
+// white field, exported as a JPEG data URI.
+function threeViewComposeGeom(pw,ph,sw,sh){
+const cropW=Math.max(1,Math.round(pw*0.56));
+const cropH=Math.max(1,Math.round(ph*0.34));
+const cropX=Math.max(0,Math.round((pw-cropW)/2));
+const H=sh;
+const p1w=Math.max(1,Math.round(H*cropW/cropH));
+return{
+canvasW:p1w+sw,canvasH:H,
+crop:{x:cropX,y:0,w:cropW,h:cropH},
+panel1:{x:0,y:0,w:p1w,h:H},
+strip:{x:p1w,y:0,w:sw,h:H}
+};
+}
+function loadSheetImage(src){
+return new Promise((resolve,reject)=>{
+  const img=new Image();
+  try{if(/^https?:\/\//i.test(src))img.crossOrigin='anonymous'}catch(e){}
+  img.onload=()=>resolve(img);
+  img.onerror=()=>reject(new Error('sheet image load failed'));
+  img.src=src;
+});
+}
+// Compose the final 4-panel sheet: [portrait bust crop | strip]. Resolves
+// to a JPEG data URI, or '' when anything cannot be drawn (no Image/canvas
+// in this environment, a remote image without CORS access, a load error) —
+// composition NEVER blocks the generation; the caller falls back to the
+// raw strip and labels it honestly.
+async function composeThreeViewSheet(portraitSrc,stripSrc){
+try{
+  if(typeof Image==='undefined'||typeof document==='undefined'||!portraitSrc||!stripSrc)return '';
+  const imgs=await Promise.all([loadSheetImage(portraitSrc),loadSheetImage(stripSrc)]);
+  const pImg=imgs[0],sImg=imgs[1];
+  const pw=pImg.naturalWidth||pImg.width||0, ph=pImg.naturalHeight||pImg.height||0;
+  const sw=sImg.naturalWidth||sImg.width||0, sh=sImg.naturalHeight||sImg.height||0;
+  if(!pw||!ph||!sw||!sh)return '';
+  const g=threeViewComposeGeom(pw,ph,sw,sh);
+  const cv=document.createElement('canvas');
+  if(!cv||typeof cv.getContext!=='function'||typeof cv.toDataURL!=='function')return '';
+  cv.width=g.canvasW;cv.height=g.canvasH;
+  const ctx=cv.getContext('2d');
+  if(!ctx||typeof ctx.drawImage!=='function')return '';
+  ctx.fillStyle='#ffffff';ctx.fillRect(0,0,g.canvasW,g.canvasH);
+  ctx.drawImage(pImg,g.crop.x,g.crop.y,g.crop.w,g.crop.h,g.panel1.x,g.panel1.y,g.panel1.w,g.panel1.h);
+  ctx.drawImage(sImg,g.strip.x,g.strip.y,g.strip.w,g.strip.h);
+  const out=cv.toDataURL('image/jpeg',0.92);
+  return (typeof out==='string'&&out.indexOf('data:image/')===0)?out:'';
+}catch(e){return ''}
+}
 async function genPlayletThreeView(){
 const c=currentAssetDetail();if(!c||c.d.type!=='characters')return;const{p,a,look,li}=c;
 // Step 1 (chained): make sure a front portrait exists.
@@ -2947,7 +3022,7 @@ if(!look.src){
   }catch(e){ctrlM.finish(false);state.pladBusy=false;a.demoNote='真实 API 调用失败：'+e.message;persistPlaylet(p);renderPlayletReview();return}
   state.pladBusy=false;
 }
-// Step 2: the three-view sheet itself (size tier + ratio per the official docs).
+// Step 2: the three-panel strip (size tier + ratio per the official docs).
 // References go in the top-level image: string[] field in a fixed order:
 // [0] the character's own front portrait (identity), [1] the FIXED neutral
 // template image (layout only — a faceless gray mannequin sheet shipped
@@ -2969,18 +3044,29 @@ const sheetOpts=ratio=>({size:'1K',ratio,...(sheetRefs.length?{refImages:sheetRe
 try{
   let r;
   try{
-    r=await genMedia('image',sheetPrompt,sheetOpts('21:9'));
-  }catch(eWide){
-    // Provider rejected the widest ratio — one retry at 16:9 (references kept).
     r=await genMedia('image',sheetPrompt,sheetOpts('16:9'));
+  }catch(eWide){
+    // Provider rejected the ratio — one retry at 3:2 (references kept).
+    r=await genMedia('image',sheetPrompt,sheetOpts('3:2'));
   }
   if(r.real&&r.url){
-    look.threeViewSrc=r.url;
-    if(r.refDropped)look.tvNote='参考图字段未被接口接受，已自动降级为纯文生图生成';
-    else if(r.refUsed)look.tvNote='由正面照参考生成（图生图）'+(useTemplate?'；版式参考：固定模板':'；未用版式模板');
-    else look.tvNote='无真实正面照可参考，已用角色描述文生图';
+    // V22.4: r.url is the THREE-panel strip. Keep it on tvStripSrc, then
+    // compose the displayed sheet deterministically — panel 1 is a bust
+    // crop of the portrait itself, panels 2–4 are the strip. Composition
+    // failure (or no portrait to crop from) stores the raw strip and the
+    // note says so; the generation itself never fails over composition.
+    look.tvStripSrc=r.url;
+    let note;
+    if(r.refDropped)note='参考图字段未被接口接受，已自动降级为纯文生图生成';
+    else if(r.refUsed)note='由正面照参考生成（图生图）'+(useTemplate?'；版式参考：固定模板':'；未用版式模板');
+    else note='无真实正面照可参考，已用角色描述文生图';
+    let composed='';
+    if(hasPortrait){try{composed=await composeThreeViewSheet(refSrc,r.url)}catch(e){composed=''}}
+    if(composed){look.threeViewSrc=composed}
+    else{look.threeViewSrc=r.url;note+='；三视图（特写拼合失败，仅三格）'}
+    look.tvNote=note;
   }else{
-    look.threeViewSrc='';look.tvGrad=1+Math.floor(Math.random()*8);
+    look.threeViewSrc='';look.tvStripSrc='';look.tvGrad=1+Math.floor(Math.random()*8);
     look.tvNote=isConfigured('image')?'图像接口未返回图片，三视图为占位图':'演示模式：未配置图像API，三视图为占位图；参考生成需要先用真实 API 生成正面照'+demoStyleSuffix(p);
   }
   ctrl.finish(true);

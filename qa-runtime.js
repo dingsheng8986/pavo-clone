@@ -1361,11 +1361,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const spA = G('threeViewPrompt')({ name: '甲' }, { name: '基础形象', desc: '红衣少女，齐肩黑发' }, {}, false);
     const spB = G('threeViewPrompt')({ name: '乙' }, { name: '基础形象', desc: '白发老者，山羊胡，拄拐杖，身形佝偻' }, {}, false);
     ok(spA.split(slotMark)[0] === spB.split(slotMark)[0] && spA.includes('红衣少女') && spB.includes('白发老者'), 'R47a two different characters share the IDENTICAL layout prefix — only the desc slot varies');
-    const i1 = spA.indexOf('面部特写'), i2 = spA.indexOf('正面全身站立'), i3 = spA.indexOf('侧面全身站立'), i4 = spA.indexOf('背面全身站立');
-    ok(i1 >= 0 && i1 < i2 && i2 < i3 && i3 < i4, 'R47b panel order in the sent prompt is 面部特写 → 正面 → 侧面 → 背面');
-    ok(!spA.includes('第2张参考图') && spA.includes('形象与参考图中的正面照完全一致'), 'R47c solo mode: single-reference role text, no image-2 wording');
+    const i2 = spA.indexOf('正面全身站立'), i3 = spA.indexOf('侧面全身站立'), i4 = spA.indexOf('背面全身站立');
+    ok(i2 >= 0 && i2 < i3 && i3 < i4 && spA.includes('恰好三个全身分格') && spA.includes('不得出现面部特写或半身像分格') && !spA.includes('恰好四个分格'), 'R47b V22.4: the model is asked for exactly 3 full-body panels 正面 → 侧面 → 背面； the close-up is explicitly banned from the model request (it is composed by code)');
+    ok(!spA.includes('第2张参考图') && spA.includes('形象与参考图中的正面照完全一致') && spA.includes('正面照背景中出现的动物、坐骑、道具或景物一律不得画入画面'), 'R47c solo mode: single-reference role text, no image-2 wording, portrait-background animals/props banned');
     const spD = G('threeViewPrompt')({ name: '甲' }, { name: '基础形象', desc: '红衣少女，齐肩黑发' }, {}, true);
-    ok(spD.includes('第1张参考图是该角色的正面照') && spD.includes('无脸的灰色人体模型版式模板') && spD.includes('人物的面部只能来自第1张参考图') && spD.includes('绝对不要画成第2张参考图中的灰色模型'), 'R47d template mode: image 2 is the faceless mannequin template — layout only, the face comes from image 1 alone');
+    ok(spD.includes('第1张参考图是该角色的正面照') && spD.includes('无脸的灰色人体模型版式模板') && spD.includes('人物的面部只能来自第1张参考图') && spD.includes('绝对不要画成第2张参考图中的灰色模型') && spD.includes('三个分格的排列顺序') && spD.includes('第1张参考图背景中出现的动物、坐骑、道具或景物一律不得画入画面'), 'R47d template mode: image 2 is the faceless mannequin template (3-panel layout only), the face comes from image 1 alone, portrait-background animals/mounts banned');
     ok(typeof G('threeViewAnchor') === 'undefined', 'R47e REGRESSION GUARD （刘备-face failure): the sibling-sheet anchor function no longer exists');
     // Template loader: every source failing resolves to '' (portrait-only fallback).
     ok(await G('loadThreeViewTemplate')() === '', 'R47f template loader resolves to empty when all sources fail (harness network is blocked)');
@@ -1378,6 +1378,40 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     sandbox.fetch = origFetch47;
     ok(tplUri1 === 'data:image/png;base64,QA' && tplUri2 === tplUri1 && tplFetches === 1, 'R47g template loader converts the fetched image to a data URI and caches it', 'fetches=' + tplFetches + ' uri=' + tplUri1);
     ok(spD.includes('灰色人体模型') && !spD.includes('另一个角色') && !spD.includes('刘备'), 'R47h template-mode prompt never invokes another character');
+    // ---------- R47i+: V22.4 deterministic close-up composition ----------
+    // Pure geometry: 900x1600 portrait (9:16), 1500x1000 strip.
+    const g47 = G('threeViewComposeGeom')(900, 1600, 1500, 1000);
+    ok(g47.crop.w === 504 && g47.crop.h === 544 && g47.crop.x === 198 && g47.crop.y === 0, 'R47i bust crop = centered 56% width x top 34% height of the portrait', JSON.stringify(g47.crop));
+    ok(g47.canvasH === 1000 && g47.panel1.x === 0 && g47.panel1.h === 1000 && g47.strip.x === g47.panel1.w && g47.strip.w === 1500 && g47.canvasW === g47.panel1.w + 1500, 'R47j composed layout: panel 1 at left, strip at right, one matched height', JSON.stringify(g47));
+    // Positive path: stub Image + canvas, verify the draw calls match the geometry.
+    const drawCalls47 = [];
+    class FakeImg47 {
+      constructor() { this.naturalWidth = 0; this.naturalHeight = 0; }
+      set src(v) {
+        this._src = v;
+        if (v === 'portrait') { this.naturalWidth = 900; this.naturalHeight = 1600; }
+        else { this.naturalWidth = 1500; this.naturalHeight = 1000; }
+        setTimeout(() => { if (this.onload) this.onload(); }, 0);
+      }
+      get src() { return this._src; }
+    }
+    const origCreateEl47 = sandbox.document.createElement;
+    sandbox.Image = FakeImg47;
+    sandbox.document.createElement = tag => {
+      if (tag === 'canvas') return { width: 0, height: 0, getContext: () => ({ fillStyle: '', fillRect: () => {}, drawImage: (...a) => drawCalls47.push(a) }), toDataURL: () => 'data:image/jpeg;base64,COMPOSED' };
+      return origCreateEl47(tag);
+    };
+    const composed47 = await G('composeThreeViewSheet')('portrait', 'strip');
+    ok(composed47 === 'data:image/jpeg;base64,COMPOSED' && drawCalls47.length === 2, 'R47k composition succeeds with loadable images and draws exactly 2 panels', composed47 + ' draws=' + drawCalls47.length);
+    ok(drawCalls47.length === 2 && drawCalls47[0].length === 9 && drawCalls47[0][1] === 198 && drawCalls47[0][2] === 0 && drawCalls47[0][3] === 504 && drawCalls47[0][4] === 544 && drawCalls47[0][5] === 0 && drawCalls47[0][7] === g47.panel1.w && drawCalls47[1].length === 5 && drawCalls47[1][1] === g47.panel1.w && drawCalls47[1][3] === 1500 && drawCalls47[1][4] === 1000, 'R47l draw calls follow the geometry helper exactly (crop rect -> panel 1, strip -> right)');
+    // Fallback paths: image error -> ''; no Image global -> ''.
+    class FailImg47 { set src(v) { setTimeout(() => { if (this.onerror) this.onerror(new Error('x')); }, 0); } }
+    sandbox.Image = FailImg47;
+    ok(await G('composeThreeViewSheet')('portrait', 'strip') === '', 'R47m composition resolves to empty when an image fails to load (caller falls back to the raw strip)');
+    delete sandbox.Image;
+    ok(await G('composeThreeViewSheet')('portrait', 'strip') === '', 'R47n composition resolves to empty with no Image global (headless harness case)');
+    sandbox.document.createElement = origCreateEl47;
+    ok(G('makePlayletLook')('基础形象', '', 1).tvStripSrc === '', 'R47o fresh looks carry an empty tvStripSrc (raw-strip traceability slot)');
   }
 
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);

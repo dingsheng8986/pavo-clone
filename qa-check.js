@@ -287,11 +287,12 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes('b.image=refList.slice()') && js.includes('opts.refImages') && js.includes("size:imgSizeTier(opts.size)") && js.includes('IMG_RATIOS'), 'S15e image requests follow the official contract (image: string[] from refImages/refImage, size tier, ratio)');
 }
 
-// S16: V14 — three-view is ONE wide character sheet (not a 3-cell puzzle)
+// S16: V14 — three-view is ONE wide character sheet (not a 3-cell puzzle);
+// V22.4: the model draws a 3-panel full-body strip, the close-up is composed.
 {
-  for (const s of ['角色设定三视图：一张横版宽幅图片', '面部特写', '正面全身站立', '侧面全身站立', '背面全身站立', '全身完整入镜不裁切', '形象与参考图中的正面照完全一致'])
-    ok(js.includes(s), 'S16a V14 sheet prompt marker present: ' + s);
-  ok(js.includes("sheetOpts('21:9')") && js.includes("sheetOpts('16:9')"), 'S16b three-view requests wide 21:9 with a 16:9 fallback retry');
+  for (const s of ['角色设定三视图：一张横版图片', '恰好三个全身分格', '正面全身站立', '侧面全身站立', '背面全身站立', '全身完整入镜不裁切', '形象与参考图中的正面照完全一致'])
+    ok(js.includes(s), 'S16a sheet prompt marker present: ' + s);
+  ok(js.includes("sheetOpts('16:9')") && js.includes("sheetOpts('3:2')"), 'S16b three-view strip requests 16:9 with a 3:2 fallback retry');
   ok(!js.includes('plad-quad3') && !js.includes('plad-cell') && !js.includes('三视图拼图'), 'S16c no 3-cell puzzle markup remains in app.js');
   const cssSrc = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
   ok(cssSrc.includes('.plad-sheet') && cssSrc.includes('.plad-sheetph') && !cssSrc.includes('.plad-quad3') && !cssSrc.includes('.plad-cell'), 'S16d sheet styles present, puzzle styles removed');
@@ -377,8 +378,8 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
 // neutral mannequin template image; V22.2 sibling anchoring removed)
 {
   ok(js.includes('const THREE_VIEW_SPEC={'), 'S24a the sheet layout lives in ONE canonical spec constant');
-  ok(js.includes("panels:['面部特写','正面全身站立','侧面全身站立','背面全身站立']"), 'S24b spec fixes the panel order: 面部特写 → 正面 → 侧面 → 背面');
-  for (const s of ['恰好四个分格', '三个全身分格等高、脚底对齐在同一水平线上', '不得出现任何文字、标签或标注', '不得出现道具与背景景物', '不得多于或少于四个分格', '不得重复出现正面视角'])
+  ok(js.includes("panels:['正面全身站立','侧面全身站立','背面全身站立']"), 'S24b spec fixes the model-drawn panel order: 正面 → 侧面 → 背面 (3 panels; the close-up is composed, not drawn)');
+  for (const s of ['恰好三个全身分格', '三个分格等高、脚底对齐在同一水平线上', '不得出现任何文字、标签或标注', '不得出现面部特写或半身像分格', '不得多于或少于三个分格', '不得出现动物、坐骑或场景景物'])
     ok(js.includes(s), 'S24c spec layout/negative marker present: ' + s);
   ok(js.includes('第2张参考图只是一个无脸的灰色人体模型版式模板') && js.includes('人物的面部只能来自第1张参考图') && js.includes('绝对不要画成第2张参考图中的灰色模型'), 'S24d dual-reference role assignment: image 2 is the faceless mannequin template, layout-only');
   ok(js.includes('只决定长相与服装，不得改变上述版式'), 'S24e the appearance description is confined to a single fenced slot');
@@ -390,6 +391,13 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes("genOpts.ratio='9:16'") && js.includes("{ratio:'9:16'}"), 'S24k character base-portrait requests carry an explicit 9:16 ratio');
   const cssSrc24 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
   ok(cssSrc24.includes('.plad-tile>img{width:100%;height:auto;max-height:560px;object-fit:contain'), 'S24l main portrait tile displays the FULL image (contain, capped height) instead of cover-cropping it');
+  // V22.4: deterministic close-up composition
+  ok(js.includes('function threeViewComposeGeom') && js.includes('function composeThreeViewSheet') && js.includes('function loadSheetImage'), 'S24m V22.4 composition helpers exist (pure geometry + canvas composer + image loader)');
+  ok(js.includes('pw*0.56') && js.includes('ph*0.34'), 'S24n bust crop proportions are fixed in the geometry helper (centered 56% width, top 34% height)');
+  ok(js.includes('look.tvStripSrc=r.url') && js.includes('composed=await composeThreeViewSheet(refSrc,r.url)') && js.includes('if(composed){look.threeViewSrc=composed}'), 'S24o the raw strip is kept on tvStripSrc and composition is invoked before the sheet is stored');
+  ok(js.includes('三视图（特写拼合失败，仅三格）'), 'S24p composition-failure fallback note present (raw strip stored, honestly labeled)');
+  ok(js.includes('正面照背景中出现的动物、坐骑、道具或景物一律不得画入画面') && js.includes('第1张参考图背景中出现的动物、坐骑、道具或景物一律不得画入画面'), 'S24q horse-class negative in BOTH role texts: portrait-background animals/mounts/props never enter the sheet');
+  ok(!js.includes('恰好四个分格'), 'S24r the 4-panel model request is gone — the model is never asked for a close-up panel again');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

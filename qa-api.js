@@ -184,9 +184,10 @@ async function waitFor(fn, timeoutMs = 8000) {
     let vstats = await (await fetch('http://127.0.0.1:' + PORT + '/__stats')).json();
     const lk0b = G('currentPlaylet')().assets.characters[0].looks[0];
     ok(vstats.imageRefAttempts > refBefore && Array.isArray(vstats.lastImageBody.image) && vstats.lastImageBody.image.includes(refUrl), 'A26 three-view request carries the front portrait in the top-level image: string[] field', JSON.stringify(vstats.lastImageBody).slice(0, 220));
-    ok(vstats.lastImageBody.size === '1K' && vstats.lastImageBody.ratio === '21:9', 'A27 three-view request uses the official size tier + WIDE 21:9 ratio (single landscape sheet)', JSON.stringify({ size: vstats.lastImageBody.size, ratio: vstats.lastImageBody.ratio }));
-    ok(typeof vstats.lastImageBody.prompt === 'string' && vstats.lastImageBody.prompt.includes('横版宽幅') && vstats.lastImageBody.prompt.includes('面部特写') && vstats.lastImageBody.prompt.includes('侧面全身') && vstats.lastImageBody.prompt.includes('背面全身'), 'A27b three-view request uses the dedicated sheet prompt (four views in a row: 特写/正面/侧面/背面）', String(vstats.lastImageBody.prompt).slice(0, 120));
+    ok(vstats.lastImageBody.size === '1K' && vstats.lastImageBody.ratio === '16:9', 'A27 V22.4 three-view strip request uses the official size tier + 16:9 ratio (3-panel strip; 21:9 retired)', JSON.stringify({ size: vstats.lastImageBody.size, ratio: vstats.lastImageBody.ratio }));
+    ok(typeof vstats.lastImageBody.prompt === 'string' && vstats.lastImageBody.prompt.includes('横版图片') && vstats.lastImageBody.prompt.includes('恰好三个全身分格') && vstats.lastImageBody.prompt.includes('正面全身') && vstats.lastImageBody.prompt.includes('侧面全身') && vstats.lastImageBody.prompt.includes('背面全身') && vstats.lastImageBody.prompt.includes('不得出现面部特写或半身像分格') && !vstats.lastImageBody.prompt.includes('恰好四个分格'), 'A27b V22.4 strip prompt: exactly 3 full-body panels （正面/侧面/背面）, close-up panel banned from the model request', String(vstats.lastImageBody.prompt).slice(0, 120));
     ok(lk0b.threeViewSrc.startsWith('data:image/png') && lk0b.src === refUrl && lk0b.tvNote.includes('图生图'), 'A28 three-view stored separately from the portrait and labeled reference-generated', lk0b.tvNote);
+    ok(lk0b.tvStripSrc === lk0b.threeViewSrc && lk0b.tvStripSrc.startsWith('data:image/png') && lk0b.tvNote.includes('三视图（特写拼合失败，仅三格）'), 'A28b V22.4 fallback: no canvas/Image in the harness -> raw strip stored as the sheet, kept on tvStripSrc, honestly labeled', lk0b.tvNote);
 
     // Provider rejects the reference field -> exactly one text-only retry, labeled downgrade
     lk0b.desc = '__ref_unsupported__ 测试角色描述'; lk0b.threeViewSrc = ''; lk0b.tvNote = '';
@@ -420,6 +421,8 @@ async function waitFor(fn, timeoutMs = 8000) {
     ok(!JSON.stringify(tstats.lastImageBody.image || []).includes(SIBLING_URL), 'A57b REGRESSION （刘备-face failure): the sibling sheet present in the project is NOT in the payload', JSON.stringify(tstats.lastImageBody.image));
     ok(String(tstats.lastImageBody.prompt).includes('无脸的灰色人体模型版式模板') && String(tstats.lastImageBody.prompt).includes('人物的面部只能来自第1张参考图'), 'A57c sheet prompt assigns image 2 the faceless-mannequin layout role', String(tstats.lastImageBody.prompt).slice(0, 160));
     ok(G('currentPlaylet')().assets.characters[0].looks[0].tvNote.includes('版式参考：固定模板'), 'A57d history note records the fixed template', G('currentPlaylet')().assets.characters[0].looks[0].tvNote);
+    const lk57 = G('currentPlaylet')().assets.characters[0].looks[0];
+    ok(lk57.tvStripSrc === lk57.threeViewSrc && lk57.tvStripSrc.startsWith('data:image/png') && lk57.tvNote.includes('三视图（特写拼合失败，仅三格）'), 'A57f V22.4 fallback path on the wire flow: harness has no canvas, so the raw strip is stored as the sheet + kept on tvStripSrc + fallback labeled in the note', lk57.tvNote);
     ok(G('currentPlaylet')().assets.characters[0].looks[0].desc === '测试角色，黑色长发，红色外套', 'A57e the stored description is never mutated by sheet generation');
     // Template unavailable -> portrait-only request, solo role wording, honest note.
     sandbox.loadThreeViewTemplate = async () => '';
