@@ -143,7 +143,7 @@ h1.hero{font-size:var(--fs-hero);font-weight:500;letter-spacing:normal;text-alig
 .chip .ref-dot{color:var(--success);font-size:9px}
 .pl-refnote{margin-left:6px;color:var(--accent-soft-text)}
 .banners{display:grid;grid-template-columns:427fr 427fr 560fr;gap:16px;margin:26px 0}
-.banner{height:240px;border-radius:24px;padding:20px;font-size:19px;font-weight:700;letter-spacing:-.01em;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;position:relative;overflow:hidden;cursor:pointer;box-shadow:var(--inner-hi),var(--shadow-sm);transition:transform .22s var(--ease),box-shadow .22s var(--ease)}
+.banner{height:175px;border-radius:24px;padding:20px;font-size:19px;font-weight:700;letter-spacing:-.01em;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;position:relative;overflow:hidden;cursor:pointer;box-shadow:var(--inner-hi),var(--shadow-sm);transition:transform .22s var(--ease),box-shadow .22s var(--ease)}
 .banner:hover{transform:translateY(-2px);box-shadow:var(--inner-hi),var(--shadow)}
 .banner small{font-size:12.5px;font-weight:500;opacity:.78;margin-top:5px;letter-spacing:0}
 /* cover art: layered multi-stop gradients + light falloff + grain + vignette */
@@ -196,11 +196,16 @@ h1.hero{font-size:var(--fs-hero);font-weight:500;letter-spacing:normal;text-alig
 .popmenu button:hover{background:var(--surface3)}
 #user-menu{bottom:60px}
 /* V22.14: rendered values at <=1535px, mirroring the original's 0.875 zoom
-   (DOM truth, V22.13): nav declared 80px -> rendered 70px; banner height
-   240 -> 210, radius 24 -> 21, gap 16 -> 14. Base rules carry the declared
-   values; this block carries the rendered ones. It sits AFTER the base
-   .banners/.banner/.popmenu rules so the cascade lets it win. */
-@media(max-width:1535px){nav.side{width:70px}main{margin-left:70px}.popmenu{left:78px}.banners{gap:14px}.banner{height:210px;border-radius:21px}}
+   (DOM truth, V22.13): nav declared 80px -> rendered 70px; banner radius
+   24 -> 21, gap 16 -> 14. Banner HEIGHT superseded in V22.14.1: the
+   logged-out DOM truth (declared 240 -> rendered 210) failed the live
+   re-verification against the LOGGED-IN original (same-window screenshot:
+   clone ~190px vs original ~140px), so height is now declared 175 ->
+   rendered 155 (logged-in evidence; the logged-out truth stays recorded
+   in QA.md). Base rules carry the declared values; this block carries the
+   rendered ones. It sits AFTER the base .banners/.banner/.popmenu rules
+   so the cascade lets it win. */
+@media(max-width:1535px){nav.side{width:70px}main{margin-left:70px}.popmenu{left:78px}.banners{gap:14px}.banner{height:155px;border-radius:21px}}
 .contest-banner{grid-column:1/-1;height:110px;background:radial-gradient(110% 130% at 85% 115%,rgba(255,180,120,.16),transparent 55%),linear-gradient(120deg,#2A2358,#4A3A8F 55%,#221B4A);margin:0 0 8px;cursor:pointer}
 .filmstrip{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px}
 .film{flex:0 0 180px;background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,0) 46%),var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;cursor:pointer;box-shadow:var(--inner-hi),var(--shadow-sm);transition:transform .22s var(--ease),border-color .22s var(--ease)}
@@ -879,7 +884,7 @@ span:has(> .inmenu){position:relative}
 // actually executing before generating (the V22.7 live test verified the
 // SERVED file at ?v=<hash> yet the note proved the EXECUTING tab was a
 // stale build — the stamp closes that gap: read it off the page itself).
-const APP_BUILD='V22.14';
+const APP_BUILD='V22.14.1';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
