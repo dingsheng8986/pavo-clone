@@ -34,22 +34,22 @@
     <div id="skill-chip"></div>
     <textarea id="prompt" placeholder="你只管发出指令或上传参考，Pavo来搞定一切"></textarea>
     <div id="ref-preview"></div>
-    <div class="row between">
+    <div class="row" id="home-controls" style="margin-top:10px">
       <label style="margin:0"><input type="file" id="ref-file" accept="image/*" style="display:none"><span class="chip" style="background:var(--surface2);color:var(--text);border:1px solid var(--border)">+ 上传参考</span></label>
-      <button id="send-btn" class="primary" disabled onclick="generate()">发送</button>
-    </div>
-    <div id="free-params" class="row" style="margin-top:10px">
+      <div id="free-params" class="row" style="gap:8px;flex:1;min-width:0">
       <button onclick="openModelPanel('llm')">Agent ▾ <span id="current-agent">DeepSeek V4.1 Flash</span></button>
       <button onclick="openModelPanel()">模型：<span id="current-model">DeepSeek V4.1 Flash</span> ▾</button>
       <button onclick="toggleSkillDrawer()">技能 ▾</button>
       <label style="margin:0">参考模式 <select id="home-refmode" style="width:auto" onchange="state.refMode=this.value"><option>全能参考</option><option>参考图</option><option>参考视频</option></select></label>
       <button class="accent" onclick="go('api')">API配置</button>
     </div>
-    <div id="d3-params" style="display:none;margin-top:10px">
+      <div id="d3-params" style="display:none;flex:1;min-width:0">
       <div class="row"><label style="margin:0">模型 <select id="p-3d-model" onchange="pickModel(this.value)" style="width:auto"></select></label>
       <label style="margin:0">比例 <select id="p-ratio" onchange="state.ratio=this.value" style="width:auto"><option>Auto</option><option>9:16</option><option>3:4</option><option>1:1</option><option>4:3</option><option>16:9</option><option>21:9</option></select></label>
       <label style="margin:0">时长 <span id="dur-val">5</span>s <input type="range" min="3" max="15" value="5" style="width:120px" oninput="state.duration=+this.value;document.querySelector('#dur-val').textContent=this.value"></label>
       <label style="margin:0"><input type="checkbox" id="p-automatch" checked style="width:auto" onchange="state.autoMatch=this.checked"> Agent 自动匹配模型</label></div>
+      </div>
+      <button id="send-btn" class="primary" disabled onclick="generate()">发送</button>
     </div>
     <div id="model-panel" class="modelpanel"></div>
     <div id="skill-drawer" class="modelpanel"></div>
@@ -186,9 +186,9 @@
       <div class="row"><span class="logo-badge">P</span><b>全部项目</b></div>
       <button class="accent" style="width:100%;margin:10px 0" onclick="newChatWork()">+ 新作品</button>
       <div id="chat-projects"></div>
-      <div style="margin-top:16px;border-top:1px solid var(--border);padding-top:10px">
-        <button style="width:100%;text-align:left" onclick="openInfoModal('使用入门')">使用入门</button>
-        <button style="width:100%;text-align:left;margin-top:6px" onclick="openInfoModal('创作建议')">创作建议</button>
+      <div style="margin-top:10px;border-top:1px solid var(--border);padding-top:6px">
+        <button class="chat-link-row" onclick="openInfoModal('使用入门')">使用入门</button>
+        <button class="chat-link-row" onclick="openInfoModal('创作建议')">创作建议</button>
       </div>
     </aside>
     <div class="chat-main">

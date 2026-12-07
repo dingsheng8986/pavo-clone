@@ -4,7 +4,7 @@
 // actually executing before generating (the V22.7 live test verified the
 // SERVED file at ?v=<hash> yet the note proved the EXECUTING tab was a
 // stale build — the stamp closes that gap: read it off the page itself).
-const APP_BUILD='V22.11';
+const APP_BUILD='V22.12';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -357,10 +357,9 @@ let promoIdx=0,promoTimer=null;
 function promoTick(){promoIdx=(promoIdx+1)%PROMOS.length;const t=$('#promo-text');if(t)t.textContent=PROMOS[promoIdx]}
 function startPromoLoop(){const el=$('#promo-text');if(!el)return;const bar=$('#promo-bar');const start=()=>{if(!promoTimer)promoTimer=setInterval(promoTick,4000)};const stop=()=>{if(promoTimer){clearInterval(promoTimer);promoTimer=null}};if(bar){bar.addEventListener('mouseenter',stop);bar.addEventListener('mouseleave',start);bar.addEventListener('focusin',stop);bar.addEventListener('focusout',start)}start()}
 function closePromo(){if(promoTimer)clearInterval(promoTimer);const b=$('#promo-bar');if(b)b.remove()}
-const BANNER3_ROTATE=['品牌视觉识别设计','高转化时尚模特图','AI 漫剧高级运镜'];
-let banner3Idx=0,banner3Timer=null;
-function banner3Tick(){banner3Idx=(banner3Idx+1)%BANNER3_ROTATE.length;const t=$('#banner-3-title');if(t)t.textContent=BANNER3_ROTATE[banner3Idx]}
-function startBannerLoop(){const t=$('#banner-3-title');const host=(t&&typeof t.closest==='function')?t.closest('.banner'):null;const start=()=>{if(!banner3Timer)banner3Timer=setInterval(banner3Tick,5000)};const stop=()=>{if(banner3Timer){clearInterval(banner3Timer);banner3Timer=null}};if(host){host.addEventListener('mouseenter',stop);host.addEventListener('mouseleave',start);host.addEventListener('focusin',stop);host.addEventListener('focusout',start)}start()}
+// V22.12: the 3 hero banner cards are fixed content (measured original) —
+// the third card's title no longer rotates; the rotation loop was removed.
+// (The top promo bar carousel is a separate element and still rotates.)
 function shareText(t){if(navigator.clipboard)navigator.clipboard.writeText(t+' — 来自 Pavo Clone（本地）');alert('已复制分享文本')}
 
 // ---------- User / credits / top bar (logged-in) ----------
@@ -733,7 +732,7 @@ function openInfoModal(kind){
 function renderChatProjects(){
   const el=$('#chat-projects');if(!el)return;
   const list=LS.get('pavo_projects',[]);
-  el.innerHTML=list.length?list.map(p=>`<button class="chat-proj ${state.chatProjectId===p.id?'active':''}" onclick="state.chatProjectId=${p.id};renderChatProjects();renderChatResults()">${esc(p.title)}<small>${esc(p.created||'')} · ${esc(p.status||'')}</small></button>`).join(''):'<p class="muted">暂无项目</p>';
+  el.innerHTML=list.length?list.map(p=>`<button class="chat-proj ${state.chatProjectId===p.id?'active':''}" onclick="state.chatProjectId=${p.id};renderChatProjects();renderChatResults()"><span class="cp-thumb g${(Math.abs(Number(p.id)||0)%8)+1}"></span><span class="cp-title">${esc(p.title)}</span></button>`).join(''):'<p class="muted">暂无项目</p>';
 }
 function newChatWork(){const p=createProjectObj('新作品 '+(LS.get('pavo_projects',[]).length+1));state.chatProjectId=p.id;renderChatProjects();renderChatResults();const cp=$('#chat-prompt');if(cp)cp.focus()}
 function chatResults(){return LS.get('pavo_chat_results',[])}
@@ -958,7 +957,7 @@ function renderVisuals(){
 }
 function visualCard(a){
   const checked=state.visualChecked.includes(a.id);
-  return `<div class="card">${a.src?(a.kind==='image'?`<img class="zoomable" src="${a.src}" style="width:100%;height:150px;object-fit:cover" onclick="openImagePreview(this.src)">`:`<video src="${a.src}" controls style="width:100%;height:150px;object-fit:cover"></video>`):`<div class="cover g${(String(a.id).length%8)+1}"></div>`}<div class="body"><b>${esc(a.name)}</b><div class="muted">${KIND_LABEL[a.kind]||a.kind} · ${esc(a.size||'—')}${a.dur?' · '+esc(a.dur):''}</div>${state.visualMulti?`<label style="margin:6px 0"><input type="checkbox" ${checked?'checked':''} style="width:auto" onchange="toggleAssetCheck('${a.id}',this.checked)"> 选中</label>`:''}</div></div>`;
+  return `<div class="card">${a.src?(a.kind==='image'?`<img class="zoomable" src="${a.src}" style="width:100%;height:85px;object-fit:cover" onclick="openImagePreview(this.src)">`:`<video src="${a.src}" controls style="width:100%;height:85px;object-fit:cover"></video>`):`<div class="cover g${(String(a.id).length%8)+1}"></div>`}<div class="body"><b>${esc(a.name)}</b><div class="muted">${KIND_LABEL[a.kind]||a.kind} · ${esc(a.size||'—')}${a.dur?' · '+esc(a.dur):''}</div>${state.visualMulti?`<label style="margin:6px 0"><input type="checkbox" ${checked?'checked':''} style="width:auto" onchange="toggleAssetCheck('${a.id}',this.checked)"> 选中</label>`:''}</div></div>`;
 }
 function toggleAssetCheck(id,on){state.visualChecked=on?state.visualChecked.concat(id):state.visualChecked.filter(x=>x!==id)}
 function toggleBatchMenu(e){e.stopPropagation();$('#batch-menu').classList.toggle('open')}
@@ -1768,7 +1767,7 @@ function renderPlaylet(){
 function playletCardHtml(p){
   const manage=state.playletManage&&state.playletListTab==='mine'&&!p.seedTpl;
   const checked=state.playletChecked.includes(p.id);
-  return `<div class="card"><div class="cover g${p.grad||1} pl-epcard" style="height:130px;position:relative" onclick="playletCardClick(${p.id})">${p.sample?'<span class="badge" style="position:absolute;top:8px;left:8px;background:var(--accent);color:#fff">示例</span>':p.seedTpl?'<span class="badge" style="position:absolute;top:8px;left:8px;background:var(--accent);color:#fff">样板</span>':''}${manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''}</div>
+  return `<div class="card"><div class="cover g${p.grad||1} pl-epcard" style="height:150px;position:relative" onclick="playletCardClick(${p.id})">${p.sample?'<span class="badge" style="position:absolute;top:8px;left:8px;background:var(--accent);color:#fff">示例</span>':p.seedTpl?'<span class="badge" style="position:absolute;top:8px;left:8px;background:var(--accent);color:#fff">样板</span>':''}${manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''}</div>
   <div class="body"><div class="row between"><b>${esc(p.title)}</b>${(p.sample||p.seedTpl)?'':`<span class="row" style="gap:2px"><button title="重命名" onclick="openRenamePlaylet(${p.id})">✎</button><span style="position:relative"><button onclick="event.stopPropagation();this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button onclick="openRenamePlaylet(${p.id})">重命名</button><button style="color:var(--danger)" onclick="deletePlaylet(${p.id})">删除</button></span></span></span>`}</div>
   <div class="muted">${(p.episodes||[]).length}集 · ${esc(p.created||'')}</div></div></div>`;
 }
@@ -3193,7 +3192,7 @@ document.addEventListener('DOMContentLoaded',()=>{
   // has grown large (bounded re-encode + strip-duplicate drop, in the
   // background; never deletes a current image).
   maybeCompactPlayletStorage();
-  startPromoLoop();startBannerLoop();
+  startPromoLoop();
   start3DLoop();
   const d3cv=$('#d3-canvas');
   if(d3cv&&d3cv.addEventListener){let drag=null;d3cv.addEventListener('mousedown',e=>{drag={x:e.clientX,y:e.clientY}});d3cv.addEventListener('mousemove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};if(d3CanvasDrag(dx,dy))render3DEditor()});d3cv.addEventListener('mouseup',()=>{drag=null});d3cv.addEventListener('click',e=>{const rect=d3cv.getBoundingClientRect?d3cv.getBoundingClientRect():{left:0,top:0};const mx=e.clientX-rect.left,my=e.clientY-rect.top;const items=state.lastScene3D||[];const hit=[...items].reverse().find(it=>Math.hypot(it.sx-mx,it.sy-my)<Math.max(18,it.scalePx/2));if(hit){selectSceneObj(hit.sec,hit.id)}})}

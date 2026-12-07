@@ -502,6 +502,29 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes("composePropPrompt('白马','一匹通体雪白的骏马，毛色光亮，体态健美，神骏非凡')") && js.includes("composePropPrompt('摩托','一辆现代摩托车，车身线条流畅，黑色与金属银配色，质感硬朗')") && !js.includes('神骏非凡，由南宫英雄牵着出场') && !js.includes('停在草庐门前，与古风环境形成强烈的反差萌'), 'S31e template seed prop ctxs are object-only (the two live defects\' source text is gone; TPL_SEED_VERSION deliberately NOT bumped — stored user data is covered by the send-time guard instead)');
 }
 
+// S32: V22.12 — fidelity calibration against the measured original
+// (screenshot measurements at 1534x911, +/-10-20px, plus a same-window form
+// comparison). Values only: geometry/form, no functional changes. The
+// global accent stays indigo (user-approved V21 design) even though the
+// original's send button is green/teal — a flagged open choice, NOT a drift
+// to fix in a values pass (see QA.md V22.12).
+{
+  const css32 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  ok(css32.includes('nav.side{position:fixed;left:0;top:0;bottom:0;width:56px') && css32.includes('border-right:1px solid var(--border)') && css32.includes('main{flex:1;margin-left:56px'), 'S32a F1 left nav is a FLUSH full-height 56px bar (was a floating rounded capsule, 64px wide at left:14px, vertically centered); main content offset follows the bar');
+  ok(css32.includes('--fs-hero:34px') && css32.includes('h1.hero{font-size:var(--fs-hero)'), 'S32b N1 home hero H1 is 34px via the hero-only --fs-hero token (was 40px; the general h1 token --fs-2xl stays 27px)');
+  ok(html.includes('id="home-controls"') && !html.includes('<div class="row between">\n      <label style="margin:0"><input type="file" id="ref-file"'), 'S32c F3 home composer has ONE control row (#home-controls holds upload + params + send; the old separate upload/send row is gone)');
+  ok(!js.includes('BANNER3_ROTATE') && !js.includes('startBannerLoop') && html.includes('id="banner-3-title">品牌视觉识别设计<'), 'S32d F4 hero banner cards are fixed content: the third card title rotation loop is removed (promo bar carousel untouched)');
+  ok(css32.includes('.chat-layout{display:grid;grid-template-columns:240px 1fr') && css32.includes('.chat-side{background:transparent;border:none'), 'S32e F2 chat sidebar is 240px and FLAT (transparent background, no border/radius/shadow — blended with the page, was a floating rounded panel at 260px)');
+  ok(css32.includes('.cp-thumb{flex:0 0 32px;width:32px;height:32px') && css32.includes('.cp-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}') && js.includes('class="cp-thumb g') && js.includes('class="cp-title">'), 'S32f F2 chat project rows are flat list rows: 32px thumb + one-line truncated title, no card chrome, no second meta line');
+  ok(html.includes('class="chat-link-row" onclick="openInfoModal(\'使用入门\')"') && css32.includes('.chat-link-row{display:flex;align-items:center;width:100%;text-align:left;background:transparent;border:none'), 'S32g F2 the sidebar bottom 使用入门/创作建议 entries are flat rows like the project rows (were bordered buttons)');
+  ok(css32.includes('.editor-layout{display:grid;grid-template-columns:205px 1fr 435px'), 'S32h N2 canvas editor columns: left panel 205px (was 250px), Agent panel 435px (was 400px)');
+  ok(css32.includes('.editor-bottombar{display:flex;gap:4px;justify-content:center;align-items:center;width:fit-content') && css32.includes('.editor-bottombar button{min-height:30px;height:30px'), 'S32i N2 canvas editor bottom toolbar is a compact centered pill with ~30px-tall buttons (all tools kept)');
+  ok(css32.includes('#skill-grid{grid-template-columns:repeat(auto-fill,315px);gap:16px}'), 'S32j N3 skills grid columns ~315px fixed, gap 16px (was shared .grid minmax(240px,1fr); fixed columns so the 1fr stretch cannot inflate them past the measured width)');
+  ok(css32.includes('.pl-grid{grid-template-columns:repeat(auto-fill,288px);gap:16px}') && js.includes('pl-epcard" style="height:150px'), 'S32k N4 playlet list cards ~288px wide (fixed auto-fill columns) and ~220px tall (cover 150px, was 130px)');
+  ok(css32.includes('#visual-groups .grid,#subject-grid{grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:9px}') && css32.includes('#visual-groups .card .cover,#subject-grid .card .cover{height:85px}') && js.includes('style="width:100%;height:85px;object-fit:cover"'), 'S32l N5 visuals asset grids are dense small thumbs ~102x85 with 9px gap (created + subjects; published work cards untouched)');
+  ok(css32.includes('#view-chat .promptbox{padding:10px 16px}') && css32.includes('#chat-prompt{height:40px;min-height:40px}'), 'S32m N6 chat composer box tightened toward the measured ~130px (padding 10/16, textarea fixed height 40px, was min-height 70px rendering ~52px; measured box ~141px at 1440x900 incl. the demo-mode note line the original does not have)');
+}
+
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);
 if (fails.length) { console.log('FAILURES:\n- ' + fails.join('\n- ')); }
 process.exit(fail ? 1 : 0);
