@@ -4,7 +4,7 @@
 // actually executing before generating (the V22.7 live test verified the
 // SERVED file at ?v=<hash> yet the note proved the EXECUTING tab was a
 // stale build — the stamp closes that gap: read it off the page itself).
-const APP_BUILD='V22.13.1';
+const APP_BUILD='V22.14';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -1008,7 +1008,7 @@ function render3DEditor(){
   renderUser();
   const stage=$('#d3-stage');if(stage)stage.style.background=d.settings?.bg||'#0D1017';
   ensure3DTransforms(d.objects);ensure3DTransforms(d.lights,1.5);ensure3DTransforms(d.cameras,2);
-  const tree=$('#d3-tree');if(tree){const items=[...(d.objects||[]).map(o=>({sec:'objects',o})),...(d.lights||[]).map(o=>({sec:'lights',o})),...(d.cameras||[]).map(o=>({sec:'cameras',o}))];tree.innerHTML=items.length?items.map(({sec,o})=>`<div class="row between" style="padding:3px 0;${state.selected3d&&state.selected3d.sec===sec&&state.selected3d.id===o.id?'background:rgba(124,140,255,.16);border-radius:6px':''}"><span style="cursor:pointer" onclick="selectSceneObj('${sec}',${o.id})">${sec==='objects'?'🧊':sec==='lights'?'💡':'🎥'} ${esc(o.label)}</span><button onclick="delSceneObj('${sec}',${o.id})">删</button></div>`).join(''):'<p class="muted">场景为空</p>'}
+  const tree=$('#d3-tree');if(tree){const items=[...(d.objects||[]).map(o=>({sec:'objects',o})),...(d.lights||[]).map(o=>({sec:'lights',o})),...(d.cameras||[]).map(o=>({sec:'cameras',o}))];tree.innerHTML=items.length?items.map(({sec,o})=>`<div class="row between" style="padding:3px 0;${state.selected3d&&state.selected3d.sec===sec&&state.selected3d.id===o.id?'background:rgba(0,239,179,.16);border-radius:6px':''}"><span style="cursor:pointer" onclick="selectSceneObj('${sec}',${o.id})">${sec==='objects'?'🧊':sec==='lights'?'💡':'🎥'} ${esc(o.label)}</span><button onclick="delSceneObj('${sec}',${o.id})">删</button></div>`).join(''):'<p class="muted">场景为空</p>'}
   const lights=$('#d3-lights');if(lights)lights.innerHTML=(d.lights||[]).length?d.lights.map(o=>`<div class="muted">💡 ${esc(o.label)}</div>`).join(''):'<p class="muted">暂无光源</p>';
   const cams=$('#d3-cameras');if(cams)cams.innerHTML=(d.cameras||[]).length?d.cameras.map(o=>`<div class="muted">🎥 ${esc(o.label)}</div>`).join(''):'<p class="muted">暂无机位</p>';
   if(d.settings){const bg=$('#d3-bg'),gr=$('#d3-ground');if(bg)bg.value=d.settings.bg||'#0D1017';if(gr)gr.value=d.settings.ground||'#1A2130';const fog=$('#d3-fog'),grid=$('#d3-grid'),axis=$('#d3-axis'),rot=$('#d3-rotate');if(fog)fog.checked=!!d.settings.fog;if(grid)grid.checked=!!d.settings.grid;if(axis)axis.checked=!!d.settings.axis;if(rot)rot.checked=!!d.settings.rotate}
@@ -1039,7 +1039,7 @@ function compute3DScene(W=900,H=430){
   (d.objects||[]).forEach(o=>push('objects',o));(d.lights||[]).forEach(o=>push('lights',o));(d.cameras||[]).forEach(o=>push('cameras',o));
   return items.sort((a,b)=>b.depth-a.depth);
 }
-function draw3DFace(ctx,pts,fill,alpha){if(pts.length<3)return;ctx.globalAlpha=alpha;ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='rgba(124,140,255,.75)';ctx.stroke();ctx.globalAlpha=1}
+function draw3DFace(ctx,pts,fill,alpha){if(pts.length<3)return;ctx.globalAlpha=alpha;ctx.beginPath();ctx.moveTo(pts[0].x,pts[0].y);for(let i=1;i<pts.length;i++)ctx.lineTo(pts[i].x,pts[i].y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle='rgba(0,239,179,.75)';ctx.stroke();ctx.globalAlpha=1}
 function render3DScene(){
   const d=current3D();const cv=$('#d3-canvas');const items=d?compute3DScene(cv?.width||900,cv?.height||430):[];
   state.lastScene3D=items;
@@ -1055,15 +1055,15 @@ function render3DScene(){
   for(const it of items){
     const cx=it.sx,cy=it.sy,r=Math.max(6,it.scalePx/2),sel=it.selected;
     ctx.globalAlpha=it.alpha;
-    if(it.sec==='lights'){ctx.fillStyle='#F5D98A';ctx.beginPath();ctx.arc(cx,cy,6,0,7);ctx.fill();if(sel){ctx.strokeStyle='#7C8CFF';ctx.beginPath();ctx.arc(cx,cy,10,0,7);ctx.stroke()}}
-    else if(it.sec==='cameras'){ctx.fillStyle='#A9C6F5';ctx.beginPath();ctx.moveTo(cx,cy-9);ctx.lineTo(cx+11,cy+8);ctx.lineTo(cx-11,cy+8);ctx.closePath();ctx.fill();if(sel){ctx.strokeStyle='#7C8CFF';ctx.stroke()}}
-    else if(it.label.startsWith('球体')||it.kind==='球体'){const grd=ctx.createRadialGradient?ctx.createRadialGradient(cx-r*0.3,cy-r*0.3,r*0.1,cx,cy,r):null;ctx.fillStyle=grd||'#7FB2E5';if(grd){grd.addColorStop(0,'#C7D7FA');grd.addColorStop(1,'#3D5A99')}ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();if(sel){ctx.strokeStyle='#7C8CFF';ctx.lineWidth=2;ctx.stroke();ctx.lineWidth=1}}
+    if(it.sec==='lights'){ctx.fillStyle='#F5D98A';ctx.beginPath();ctx.arc(cx,cy,6,0,7);ctx.fill();if(sel){ctx.strokeStyle='#00EFB3';ctx.beginPath();ctx.arc(cx,cy,10,0,7);ctx.stroke()}}
+    else if(it.sec==='cameras'){ctx.fillStyle='#A9C6F5';ctx.beginPath();ctx.moveTo(cx,cy-9);ctx.lineTo(cx+11,cy+8);ctx.lineTo(cx-11,cy+8);ctx.closePath();ctx.fill();if(sel){ctx.strokeStyle='#00EFB3';ctx.stroke()}}
+    else if(it.label.startsWith('球体')||it.kind==='球体'){const grd=ctx.createRadialGradient?ctx.createRadialGradient(cx-r*0.3,cy-r*0.3,r*0.1,cx,cy,r):null;ctx.fillStyle=grd||'#7FB2E5';if(grd){grd.addColorStop(0,'#C7D7FA');grd.addColorStop(1,'#3D5A99')}ctx.beginPath();ctx.arc(cx,cy,r,0,7);ctx.fill();if(sel){ctx.strokeStyle='#00EFB3';ctx.lineWidth=2;ctx.stroke();ctx.lineWidth=1}}
     else if(it.label.startsWith('棱锥')||it.kind==='棱锥'){const d2=current3D();const o=(d2.objects||[]).find(x=>x.id===it.id);const sc=(o?.scale||1);const base=[[-0.6,0,-0.6],[0.6,0,-0.6],[0.6,0,0.6],[-0.6,0,0.6]].map(c=>{const wx=(o?.pos.x||0)+c[0]*sc,wz=(o?.pos.z||0)+c[2]*sc;return project3D(wx,0,wz,W,H)});const apex=project3D(o?.pos.x||0,(o?.pos.y||0)+1.1*sc,o?.pos.z||0,W,H);draw3DFace(ctx,[base[0],base[1],apex],'#5B4BC4',it.alpha);draw3DFace(ctx,[base[1],base[2],apex],'#7A5AE0',it.alpha);draw3DFace(ctx,[base[2],base[3],apex],'#4A3A9E',it.alpha);draw3DFace(ctx,[base[3],base[0],apex],'#8B76E8',it.alpha)}
     else{ // box / glb: projected cube
       const d2=current3D();const o=(d2?.objects||[]).find(x=>x.id===it.id);const sc=(o?.scale||1)*0.55,px=o?.pos.x||0,py=o?.pos.y||0,pz=o?.pos.z||0,rot=o?.rot||0,cr=Math.cos(rot),sr=Math.sin(rot);
       const verts=[];for(const [vx,vy,vz] of [[-1,0,-1],[1,0,-1],[1,0,1],[-1,0,1],[-1,1.1,-1],[1,1.1,-1],[1,1.1,1],[-1,1.1,1]]){const lx=vx*sc,lz=vz*sc;verts.push(project3D(px+lx*cr-lz*sr,py+vy*sc,pz+lx*sr+lz*cr,W,H))}
       draw3DFace(ctx,[verts[4],verts[5],verts[6],verts[7]],'#3E4C63',it.alpha);draw3DFace(ctx,[verts[1],verts[2],verts[6],verts[5]],'#2F4A73',it.alpha);draw3DFace(ctx,[verts[0],verts[1],verts[5],verts[4]],'#1F7A6D',it.alpha);
-      if(sel){ctx.strokeStyle='#7C8CFF';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,r+6,0,7);ctx.stroke();ctx.lineWidth=1}
+      if(sel){ctx.strokeStyle='#00EFB3';ctx.lineWidth=2;ctx.beginPath();ctx.arc(cx,cy,r+6,0,7);ctx.stroke();ctx.lineWidth=1}
     }
     ctx.globalAlpha=1;ctx.fillStyle='rgba(237,240,247,.88)';ctx.font='11px sans-serif';ctx.fillText(it.label,cx-18,cy-r-8);
   }
@@ -1767,7 +1767,7 @@ function renderPlaylet(){
 function playletCardHtml(p){
   const manage=state.playletManage&&state.playletListTab==='mine'&&!p.seedTpl;
   const checked=state.playletChecked.includes(p.id);
-  return `<div class="card"><div class="cover g${p.grad||1} pl-epcard" style="height:156px;position:relative" onclick="playletCardClick(${p.id})">${p.sample?'<span class="badge" style="position:absolute;top:8px;left:8px;background:var(--accent);color:#fff">示例</span>':p.seedTpl?'<span class="badge" style="position:absolute;top:8px;left:8px;background:var(--accent);color:#fff">样板</span>':''}${manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''}</div>
+  return `<div class="card"><div class="cover g${p.grad||1} pl-epcard" style="height:156px;position:relative" onclick="playletCardClick(${p.id})">${p.sample?'<span class="badge" style="position:absolute;top:8px;left:8px;background:var(--accent);color:var(--on-accent)">示例</span>':p.seedTpl?'<span class="badge" style="position:absolute;top:8px;left:8px;background:var(--accent);color:var(--on-accent)">样板</span>':''}${manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''}</div>
   <div class="body"><div class="row between"><b>${esc(p.title)}</b>${(p.sample||p.seedTpl)?'':`<span class="row" style="gap:2px"><button title="重命名" onclick="openRenamePlaylet(${p.id})">✎</button><span style="position:relative"><button onclick="event.stopPropagation();this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button onclick="openRenamePlaylet(${p.id})">重命名</button><button style="color:var(--danger)" onclick="deletePlaylet(${p.id})">删除</button></span></span></span>`}</div>
   <div class="muted">${(p.episodes||[]).length}集 · ${esc(p.created||'')}</div></div></div>`;
 }

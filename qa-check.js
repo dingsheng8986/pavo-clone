@@ -504,13 +504,12 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
 
 // S32: V22.12 — fidelity calibration against the measured original
 // (screenshot measurements at 1534x911, +/-10-20px, plus a same-window form
-// comparison). Values only: geometry/form, no functional changes. The
-// global accent stays indigo (user-approved V21 design) even though the
-// original's send button is green/teal — a flagged open choice, NOT a drift
-// to fix in a values pass (see QA.md V22.12).
+// comparison). Values only: geometry/form, no functional changes. (The
+// accent/nav-width/banner-geometry items flagged in this round were closed
+// in V22.14 under the cloner discipline — see S34 and QA.md V22.14.)
 {
   const css32 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
-  ok(css32.includes('nav.side{position:fixed;left:0;top:0;bottom:0;width:56px') && css32.includes('border-right:1px solid var(--border)') && css32.includes('main{flex:1;margin-left:56px'), 'S32a F1 left nav is a FLUSH full-height 56px bar (was a floating rounded capsule, 64px wide at left:14px, vertically centered); main content offset follows the bar');
+  ok(css32.includes('nav.side{position:fixed;left:0;top:0;bottom:0;width:80px') && css32.includes('border-right:1px solid var(--border)') && css32.includes('main{flex:1;margin-left:80px'), 'S32a F1 left nav is a FLUSH full-height bar at the DOM-truth declared width 80px (V22.14 supersedes the V22.12 56px form fix: original ASIDE declares 80px, rendering 70px at <=1535px via the 0.875 zoom — the rendered width is pinned in S34b; was originally a floating rounded capsule, 64px wide at left:14px, vertically centered); main content offset follows the bar');
   ok(css32.includes('--fs-hero:30px') && css32.includes('h1.hero{font-size:var(--fs-hero);font-weight:500;letter-spacing:normal') && css32.includes('@media(max-width:1535px){h1.hero{font-size:26.25px}}'), 'S32b N1 home hero H1 matches the LOGGED-IN original rendered size (V22.13.1 supersedes the V22.13 logged-out DOM value): live pixel-width evidence in the user window (1534px) measured the original title at ~255px for 10 full-width chars (~25.5px effective) vs the clone at ~290px under the logged-out-derived 31.5px; declared 30px/500 with letter-spacing normal, rendering 26.25px at <=1535px viewport via the media query (30 x 0.875, mirroring the original app-wide 0.875 zoom structure; logged-out DOM truth 36px declared / 31.5px rendered is recorded in QA.md and stays superseded for the logged-in view; general h1 token --fs-2xl stays 27px)');
   ok(html.includes('id="home-controls"') && !html.includes('<div class="row between">\n      <label style="margin:0"><input type="file" id="ref-file"') && css32.includes('#view-home .promptbox{max-width:1000px}') && css32.includes('#home-controls{flex-wrap:nowrap}') && css32.includes('#free-params{flex-wrap:nowrap;gap:6px}') && css32.includes('#free-params button>span{display:inline-block;max-width:128px;overflow:hidden;text-overflow:ellipsis'), 'S32c F3 home composer has ONE control row that cannot wrap (V22.13: box widened to the measured ~1000px, #home-controls/#free-params are nowrap with compact buttons and ellipsis-shrinking model-name spans/selects; the old separate upload/send row is gone)');
   ok(!js.includes('BANNER3_ROTATE') && !js.includes('startBannerLoop') && html.includes('id="banner-3-title">品牌视觉识别设计<'), 'S32d F4 hero banner cards are fixed content: the third card title rotation loop is removed (promo bar carousel untouched)');
@@ -532,6 +531,21 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
 // reproduced. The one real sidebar change is the new-work button's form.
 {
   ok(html.includes('class="chat-link-row" onclick="newChatWork()"') && !html.includes('class="accent" style="width:100%;margin:10px 0" onclick="newChatWork()"'), 'S33a V22.13 the chat sidebar +新作品 entry is a FLAT text row (chat-link-row, transparent, same form as 使用入门/创作建议 and the original sidebar), not a full-width accent-filled button');
+}
+
+// S34: V22.14 — the three flagged items closed under the cloner discipline
+// (match the original's MEASURED values, no eyeballing): accent, nav width,
+// banner geometry. Accent ground truth: Playwright getComputedStyle on the
+// logged-out app.pavo-ai.cn home — the composer SEND button's background is
+// rgb(0,239,179) = #00EFB3 and its label is rgb(50,52,49) = #323431 (dark
+// text on the green, mirrored by --on-accent). Nav/banner values come from
+// the V22.13 DOM truth table (declared base + 0.875 rendered at <=1535px).
+{
+  const css34 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  ok(css34.includes('--accent:#00EFB3') && css34.includes('--on-accent:#323431') && !css34.includes('#6D7CFF') && !css34.includes('109,124,255') && !js.includes('124,140,255') && !js.includes('#7C8CFF'), 'S34a V22.14 accent is the original MEASURED green #00EFB3 with its measured dark on-accent #323431; no indigo accent literal survives in style.css or app.js (tokens, rgba tints, focus ring, 3D selection strokes all moved; CSS-art cover gradients g1-g8 are artwork, untouched)');
+  ok(css34.includes('@media(max-width:1535px){nav.side{width:70px}main{margin-left:70px}.popmenu{left:78px}'), 'S34b V22.14 nav rendered width at <=1535px is 70px (declared 80px x 0.875, V22.13 DOM truth); main offset and the popmenu anchor follow the bar');
+  ok(css34.includes('.banners{display:grid;grid-template-columns:427fr 427fr 560fr;gap:16px') && css34.includes('.banner{height:240px;border-radius:24px') && css34.includes('.banners{gap:14px}.banner{height:210px;border-radius:21px}'), 'S34c V22.14 hero banner geometry matches the DOM truth: columns proportional to [427,427,560], height 240px, radius 24px, gap 16px declared; rendered 210px / 21px / 14px at <=1535px (covers stay CSS art, titles unchanged)');
+  ok(js.includes('background:var(--accent);color:var(--on-accent)') && html.includes('background:var(--accent);color:var(--on-accent)') && !js.includes('background:var(--accent);color:#fff') && !html.includes('background:var(--accent);color:#fff'), 'S34d V22.14 every solid-accent chip/badge pairs the green with the dark on-accent text (playlet 示例/样板 badges in app.js, 上传我的剧本 chip in index.html) — white on #00EFB3 would be ~1.5:1 and illegible');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

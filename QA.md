@@ -1422,3 +1422,71 @@ V22.13 上线后在用户 Chrome 里同窗口终验：输入框一行、Skill �
 
 - 26.25px 是由登录态像素宽（~255px，截图量测，±数 px）反推的有效尺寸，不是登录态 DOM 直测（登录态无法在助手侧浏览器复现量测）；与未登录态 DOM 真值的差异归因于登录态组件不同，未再深挖。
 - 本轮只动 H1 一项：导航宽（56 vs 原站渲染 70）、banner 几何、强调色等 V22.13 已记录的 flagged 项不在本轮范围，未动。
+
+## V22.14 — flagged 三项收官：强调色 / 导航宽 / banner 几何（2026-12-07，cloner 纪律立项）
+
+### 立项
+
+V22.13 留了三项 flagged（导航宽差 14px、banner 几何、强调色有意偏离）。用户指向两条纪律让助手自行处理、不再问：(1) **cloner 纪律**——保真 = 对齐原站**实测值**，不估读、不目测；(2) **去AI味纪律**——按 hallmark_design 技能的 anti-slop 清单过一遍所有改动面（单一强调色、实心主按钮、对比度配对、不留 indigo/绿混杂）。本轮三项全收。
+
+### STEP 1 — 强调色实测（Playwright + getComputedStyle，原站未登录态）
+
+工具链说明：本机 Chromium 经出口代理建隧道失败（ERR_TUNNEL_CONNECTION_FAILED，curl 与裸 socket CONNECT 均正常、Chromium 独坏），改用 Playwright 驱动 Firefox（ignoreHTTPSErrors——出口代理为 MITM，Firefox 不认其 CA）直测 app.pavo-ai.cn 未登录首页。**未登录首页带完整的创作输入框，发送按钮真实存在**，不需要退而求其次用别的 CTA：
+
+| 量测对象 | computed 值 | 结论 |
+|---|---|---|
+| 输入框「发送」按钮 background-color | **rgb(0, 239, 179) = #00EFB3** | 原站强调色真值 |
+| 同按钮 color（文字） | **rgb(50, 52, 49) = #323431** | 原站把这支绿配**深色字**，不是白字 |
+| 「更多」链接 color | rgb(0, 239, 179) | 同一支绿兼作链接色，与按钮互证 |
+
+hover/press/soft-text 三个派生色没有实测通道（未登录态无从触发全部状态），按同一色相从 #00EFB3 派生并在此明示为**派生值、非实测**：hover #33FFC6、press #00D69E、soft-text #6FF7CF。
+
+### 改动（before → after）
+
+| 编号 | 项目 | 改前 | 改后（实测） |
+|---|---|---|---|
+| 1 | 强调色令牌 | indigo #6D7CFF（hover #8291FF / press #5B6BEF / soft rgba(109,124,255) / soft-text #AAB6FF / on-accent #FFFFFF） | **#00EFB3**（hover #33FFC6 / press #00D69E / soft rgba(0,239,179) / soft-text #6FF7CF / **on-accent #323431**，实测配对） |
+| 1b | 全站 indigo 字面量 | style.css 21 处 rgba(109,124,255,·)（含 --ring、焦点轮廓、输入框焦点边、选区、promo 条、各选中态内环）+ 进度条渐变端 #8B9BFF + 页面背景径向 tint；app.js 3D 编辑器选中描边 #7C8CFF ×4、面描边 rgba(124,140,255,.75)、场景树选中底 rgba(124,140,255,.16) | 全部换绿系同位值（rgba(0,239,179,·) 保 alpha、#33FFC6、#00EFB3）；背景 tint alpha .075→.05（绿更亮，压一档）；未用到的 legacy --accent2 teal 令牌删除。**终检：style.css / app.js / index.html 中 indigo 字面量为 0** |
+| 1c | 实心强调底上的文字 | 短剧卡「示例/样板」徽标（app.js）与「上传我的剧本」chip（index.html）为 `background:var(--accent);color:#fff` | 改 `color:var(--on-accent)`。白字压 #00EFB3 只有 **1.50:1**（实算），深字 #323431 为 **8.38:1**——原站自己的配对就是答案 |
+| 2 | 左侧导航宽 | 56px（main 偏移 56、popmenu 锚点 left:64） | 声明 **80px**（main 80、popmenu 88）+ ≤1535 媒体 **70px**（main 70、popmenu 78）；≤800 媒体 main 偏移同步 70 |
+| 3 | 首页 banner 几何 | 3 等分 × 高 150px、圆角 18px（--r-xl）、gap 16 | 列比例 **427fr 427fr 560fr**、高 **240px**、圆角 **24px**、gap 16（声明）；≤1535 渲染 **210px / 21px / 14px**。封面仍 CSS art、标题文案不动 |
+
+**踩坑记录**：V22.14 媒体块最初放在 hero 媒体查询旁（~L110），但 `.banners/.banner/.popmenu` 的基础规则在它之后（L147/195），同优先级下后写者胜——首轮浏览器实测 banner 仍是 240/16，导航却已是 70（一前一后，恰好暴露级联顺序问题）。媒体块移至 .popmenu 规则之后重测才全对。qa-check 的字符串 pin 测不出级联，这正是本轮坚持浏览器实测的原因。
+
+### 验收（真实浏览器实测，本地服务 standalone.html，Chromium）
+
+| 检查 | 1534×911 | 1440×900 | 1920×1080 |
+|---|---|---|---|
+| 版本戳 | 版本 V22.14 | 版本 V22.14 | — |
+| 导航宽 / main 偏移 | 70 / 70 | 70 / 70 | 80 / 80（声明档） |
+| banner 列宽 | [383, 383, 502]（比例 0.763 vs 真值 427/560=0.7625） | 同左 | — |
+| banner 高 / 圆角 / gap | 210 / 21px / 14 | 同左 | 240 / 24px / 16（声明档） |
+| 主按钮 computed | bg **rgb(0,239,179)**、字 **rgb(50,52,49)**——与原站实测逐位相同 | 同左 | — |
+| 聊天侧栏 | 240px（未受影响） | 240px | — |
+
+注：banner 绝对列宽比原站渲染值 [373.6, 373.6, 490] 大 ~2.5%，因复刻站 main 容器（max-width 1360）比原站宽；**比例、高、圆角、gap 四项几何真值已对齐**，容器宽不在本轮三项内，记录在案。
+
+### 去AI味清单（hallmark_design anti-slop，逐项过改动面）
+
+- **单一强调色**：全站只剩一支绿（令牌 + 同色 rgba tint + 同色相派生）；indigo 字面量清零（代码扫描 + 截图目检双证）。✅
+- **实心主按钮 + 对比配对**：主按钮实心 #00EFB3 配深字 8.38:1；soft-text #6FF7CF 对页面底 14.79:1、对面板 13.39:1；强调色本体对页面底 13.04:1（焦点环/图标 ≥3:1 达标）。✅
+- **选中态形态**：导航/列表选中 = 强调色淡 tint + 内环（非整块饱和填充），符合清单原话。✅
+- **无紫蓝/紫粉渐变、无渐变字**：品牌标记渐变为单色相绿阶（#33FFC6→#00EFB3）；封面 g1–g8 与大赛条为 CSS art 作品面，按任务边界不动、不算强调色。✅
+- **强调色用量克制**：截图中绿色只出现在 logo、选中态、发送/API 按钮、promo 条淡 tint——小面积点缀。✅
+- 记录两点观察（非缺陷）：发送按钮在输入为空时为 disabled 态，渲染为压暗的绿（既有 disabled 处理，状态可辨）；弹窗主按钮「看看大赛」为亮绿深字，配对正确。
+
+### 测试证据
+
+| 检查 | 结果 |
+|---|---|
+| qa-check.js 静态 | **1122 / 0**（基线 1118；更新 S32a 导航 pin 为 80px 声明值口径、S32 块注释同步；新增 S34a–d 四项 pin：实测绿 + indigo 清零、≤1535 导航 70、banner 几何、白字配对清除） |
+| qa-runtime.js 运行时 | **542 / 0**（基线 542，零回归） |
+| qa-api.js 真实 API（mock） | **100 / 0**（基线 100，零回归） |
+| standalone | 函数式 replacer 同配方重建（397,742 B；配方先对 V22.13.1 已发布 standalone 验证可逐字节复现）；内联 JS/CSS 与源文件逐字节一致、残差 ≡ index.html、`new Function` 语法通过 |
+| 截图 | `calibration-v2214/`：after-home / after-chat ×（1534×911、1440×900），改前对照见 calibration-v2213/ 的 after-*（indigo、56px 导航、150px banner） |
+
+### 诚实口径
+
+- 强调色实测取自**未登录态**首页的发送按钮（该组件未登录可见且与登录态共用）；hover/press 为同色相派生值，非实测，已在令牌注释与上文标明。
+- 本轮浏览器验收在本地服务的 standalone 上完成（Chromium 经代理打不开线上站）；发布后另以线上抓取核验版本戳与新强调色标记（见发布记录）。
+- banner 容器宽差（~2.5%）、字体差异（原站 HarmonyOS Sans SC）仍为已知残差，不在本轮三项范围。
