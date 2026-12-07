@@ -49,7 +49,7 @@
   /* --- spacing scale (4/8-based) --- */
   --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px;
   /* --- type scale --- */
-  --fs-xs:11px; --fs-sm:12.5px; --fs-base:14px; --fs-md:15px; --fs-lg:17px; --fs-xl:20px; --fs-2xl:27px; --fs-hero:34px;
+  --fs-xs:11px; --fs-sm:12.5px; --fs-base:14px; --fs-md:15px; --fs-lg:17px; --fs-xl:20px; --fs-2xl:27px; --fs-hero:36px;
   /* --- motion: transitions only, ease-out --- */
   --ease:cubic-bezier(.25,.7,.3,1);
   --dur:.18s;
@@ -96,7 +96,10 @@ main{flex:1;margin-left:56px;padding:24px 32px;max-width:1360px}
 .promo{background:linear-gradient(90deg,rgba(109,124,255,.11),rgba(109,124,255,.03));border:1px solid rgba(109,124,255,.22);color:var(--text2);padding:8px 14px;border-radius:12px;text-align:center;font-size:12.5px}
 .promo button{background:transparent;border-color:transparent;color:var(--muted);min-height:24px;padding:1px 9px;margin-left:6px}
 .promo button:hover{background:rgba(255,255,255,.06);color:var(--text)}
-h1.hero{font-size:var(--fs-hero);font-weight:700;letter-spacing:-.022em;text-align:center;margin:42px 0 20px;line-height:1.2}
+h1.hero{font-size:var(--fs-hero);font-weight:500;letter-spacing:normal;text-align:center;margin:42px 0 20px;line-height:1.2}
+/* V22.13: the original scales its whole app by 0.875 below ~1536px viewport (DOM-measured:
+   hero renders 31.5px/500 there, 36px/500 at >=1536). Mirror that rendered size for the hero. */
+@media(max-width:1535px){h1.hero{font-size:31.5px}}
 .tabs{display:flex;gap:4px;justify-content:center;margin:12px 0;background:rgba(255,255,255,.02);border:1px solid var(--border);border-radius:999px;padding:4px;width:fit-content}
 #view-home>.tabs{margin-left:auto;margin-right:auto}
 #feed-tabs{margin:0}
@@ -107,6 +110,22 @@ h1.hero{font-size:var(--fs-hero);font-weight:700;letter-spacing:-.022em;text-ali
 .promptbox:focus-within{border-color:rgba(109,124,255,.55);box-shadow:var(--shadow),var(--ring)}
 .promptbox textarea{background:transparent;border:none;resize:vertical;min-height:70px;font-size:var(--fs-md);line-height:1.6;padding:2px}
 .promptbox textarea:focus{outline:none;box-shadow:none}
+/* V22.13 (b): home composer — box widened to the original's ~1000px and the control
+   row is hard one-row: nowrap everywhere, compact buttons, model-name spans and the
+   ref-mode select may shrink with ellipsis; every control stays functional. */
+#view-home .promptbox{max-width:1000px}
+#home-controls{flex-wrap:nowrap}
+#home-controls>label{flex:0 0 auto}
+#home-controls .chip{white-space:nowrap}
+#free-params{flex-wrap:nowrap;gap:6px}
+#free-params button{padding:6px 9px;font-size:12.5px;white-space:nowrap}
+#free-params button>span{display:inline-block;max-width:128px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+#free-params label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#free-params select{max-width:108px;text-overflow:ellipsis}
+#d3-params .row{flex-wrap:nowrap;gap:6px}
+#d3-params label{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#d3-params input[type=range]{width:84px}
+#send-btn{flex:0 0 auto}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row.between{justify-content:space-between}
 .chip{background:var(--accent-soft);color:var(--accent-soft-text);border:1px solid rgba(109,124,255,.28);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
 .chip.ref-none{opacity:.55}
@@ -231,7 +250,7 @@ span:has(> .inmenu){position:relative}
 /* --- V6 additions: playlet （短剧） module --- */
 .pl-drop{border:1.5px dashed var(--border-strong);border-radius:var(--r-xl);padding:34px 18px;text-align:center;background:rgba(255,255,255,.015);transition:border-color .18s var(--ease),background .18s var(--ease)}
 .pl-drop.over{border-color:var(--accent);background:var(--accent-soft)}
-.pl-grid{grid-template-columns:repeat(auto-fill,288px);gap:16px}
+.pl-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;max-width:1265px}
 @media(max-width:700px){.pl-grid{grid-template-columns:1fr}}
 .pl-managebar{position:sticky;bottom:12px;background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 45%),var(--surface);border:1px solid var(--border-strong);border-radius:12px;padding:10px 14px;justify-content:space-between;align-items:center;margin-top:14px;z-index:5;box-shadow:var(--shadow)}
 .pl-stepper{display:flex;gap:8px;margin:14px 0}
@@ -343,7 +362,9 @@ span:has(> .inmenu){position:relative}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 /* --- V22.12: fidelity calibration vs measured original (see CALIBRATION.md) --- */
-#skill-grid{grid-template-columns:repeat(auto-fill,315px);gap:16px}
+#skill-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:17.5px;max-width:1162px;margin-left:auto;margin-right:auto}
+#skill-grid .card .cover{height:95px}
+#skill-grid .card .body p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #visual-groups .grid,#subject-grid{grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:9px}
 #visual-groups .card .cover,#subject-grid .card .cover{height:85px}
 .cp-thumb{flex:0 0 32px;width:32px;height:32px;border-radius:8px}
