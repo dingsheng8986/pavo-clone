@@ -97,7 +97,12 @@ nav.side .logo:hover{background:var(--accent-grad);color:var(--on-accent)}
 nav.side .spacer{flex:1;min-height:40px}
 nav.side .api-btn{background:var(--surface2);color:var(--accent-soft-text);border:1px solid rgba(0,239,179,.35);font-size:10.5px;font-weight:700;letter-spacing:.02em}
 nav.side .api-btn:hover{background:var(--accent-soft);color:var(--accent-soft-text)}
-main{flex:1;margin-left:80px;padding:24px 32px;max-width:1360px}
+/* V22.16 full-width tiling (user instruction): main no longer caps at
+   1360px — content spreads across the whole interface beside the nav rail
+   with 28px side padding; grids below gain columns instead of margins.
+   Recorded deviation: the original caps its container (1328px declared,
+   V22.13 DOM truth); the user's direct instruction overrides that cap. */
+main{flex:1;margin-left:80px;padding:24px 28px}
 .promo{background:linear-gradient(90deg,rgba(0,239,179,.11),rgba(0,239,179,.03));border:1px solid rgba(0,239,179,.22);color:var(--text2);padding:8px 14px;border-radius:12px;text-align:center;font-size:12.5px}
 .promo button{background:transparent;border-color:transparent;color:var(--muted);min-height:24px;padding:1px 9px;margin-left:6px}
 .promo button:hover{background:rgba(255,255,255,.06);color:var(--text)}
@@ -137,7 +142,7 @@ h1.hero{font-size:var(--fs-hero);font-weight:500;letter-spacing:normal;text-alig
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row.between{justify-content:space-between}
 .chip{background:var(--accent-soft);color:var(--accent-soft-text);border:1px solid rgba(0,239,179,.28);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
 .chip.ref-none{opacity:.55}
-.chip .ref-dot{color:var(--success);font-size:9px}
+.chip .ref-dot{color:var(--success)}
 .pl-refnote{margin-left:6px;color:var(--accent-soft-text)}
 .banners{display:grid;grid-template-columns:427fr 427fr 560fr;gap:16px;margin:26px 0}
 .banner{height:240px;border-radius:24px;padding:20px;font-size:19px;font-weight:700;letter-spacing:-.01em;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;position:relative;overflow:hidden;cursor:pointer;box-shadow:var(--inner-hi),var(--shadow-sm);transition:transform .22s var(--ease),box-shadow .22s var(--ease)}
@@ -255,7 +260,8 @@ span:has(> .inmenu){position:relative}
 .d3-obj{position:absolute;min-width:64px;padding:14px 8px;background:rgba(27,34,51,.92);border:1px solid var(--accent);border-radius:var(--r-md);text-align:center;font-size:12px;box-shadow:var(--shadow-sm)}
 #d3-objects{position:absolute;inset:0;pointer-events:none}
 #d3-objects .d3-obj{padding:2px 8px;min-width:0;background:rgba(27,34,51,.85)}
-.node .port{position:absolute;top:50%;transform:translateY(-50%);font-size:11px;color:var(--faint);cursor:pointer;z-index:2}
+.node .port{position:absolute;top:50%;transform:translateY(-50%);width:11px;height:11px;border-radius:50%;background:var(--surface3);border:1.5px solid var(--faint);cursor:pointer;z-index:2}
+.node .port:hover{border-color:var(--accent);background:var(--accent-soft)}
 .node .port.in{left:-7px}.node .port.out{right:-7px}
 .node .port:hover{color:var(--accent)}
 .node.linking{outline:2px solid var(--accent)}
@@ -271,7 +277,7 @@ span:has(> .inmenu){position:relative}
 /* --- V6 additions: playlet （短剧） module --- */
 .pl-drop{border:1.5px dashed var(--border-strong);border-radius:var(--r-xl);padding:34px 18px;text-align:center;background:rgba(255,255,255,.015);transition:border-color .18s var(--ease),background .18s var(--ease)}
 .pl-drop.over{border-color:var(--accent);background:var(--accent-soft)}
-.pl-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;max-width:1265px}
+.pl-grid{grid-template-columns:repeat(auto-fill,minmax(306px,1fr));gap:14px}
 @media(max-width:700px){.pl-grid{grid-template-columns:1fr}}
 .pl-managebar{position:sticky;bottom:12px;background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,0) 45%),var(--surface);border:1px solid var(--border-strong);border-radius:12px;padding:10px 14px;justify-content:space-between;align-items:center;margin-top:14px;z-index:5;box-shadow:var(--shadow)}
 .pl-stepper{display:flex;gap:8px;margin:14px 0}
@@ -382,8 +388,11 @@ span:has(> .inmenu){position:relative}
 @media(max-width:1000px){.plad-layout{grid-template-columns:1fr}.plad-looks{flex-direction:row;flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
-/* --- V22.12: fidelity calibration vs measured original (see CALIBRATION.md) --- */
-#skill-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:17.5px;max-width:1162px;margin-left:auto;margin-right:auto}
+/* --- V22.12: fidelity calibration vs measured original (see CALIBRATION.md) ---
+   V22.16: user-ordered full-width tiling supersedes the capped containers
+   (skills 1162px / playlet 1265px / main 1360px): grids auto-fill at the
+   calibrated card widths (277px / 306px) so wide windows gain columns. */
+#skill-grid{grid-template-columns:repeat(auto-fill,minmax(277px,1fr));gap:17.5px}
 #skill-grid .card .cover{height:95px}
 #skill-grid .card .body p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 #visual-groups .grid,#subject-grid{grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:9px}
@@ -466,3 +475,44 @@ main{min-width:0}
   .contest-hero{height:190px}
   #login-dots{left:20px}
 }
+
+/* --- V22.16 icon system + full-width tiling ---
+   One self-drawn inline SVG set for all chrome: 24x24 grid, 1.8 stroke,
+   round caps/joins, currentColor (selected nav state already paints
+   accent-soft bg + accent-soft-text, so icons inherit the accent).
+   No emoji as UI icons anywhere in chrome after this pass. */
+.ic{width:20px;height:20px;flex:0 0 auto;vertical-align:-4px;pointer-events:none}
+.ic-sm{width:15px;height:15px;vertical-align:-2.5px}
+.ic-lg{width:26px;height:26px;vertical-align:-6px}
+nav.side button{display:flex;align-items:center;justify-content:center}
+nav.side button .ic{width:22px;height:22px;vertical-align:0}
+nav.side .logo .ic{width:23px;height:23px}
+nav.side .api-btn{flex-direction:column;gap:1px}
+nav.side .api-btn .ic{width:16px;height:16px}
+nav.side .api-btn span{font-size:9px;font-weight:700;line-height:1;letter-spacing:.04em}
+.logo-badge .ic{width:16px;height:16px;vertical-align:0}
+h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
+.fav-star{display:flex;align-items:center;justify-content:center;color:#F5D98A}
+.fav-star .ic{width:17px;height:17px;vertical-align:0}
+.player-label .ic{width:22px;height:22px;vertical-align:-5px}
+#player-label .ic{width:34px;height:34px;vertical-align:-10px}
+.cover-play .ic{width:15px;height:15px;vertical-align:-2px}
+.seg-thumb-label .ic{width:11px;height:11px;vertical-align:-1px}
+.chip .ic{vertical-align:-2.5px}
+.plad-imgbtns button{display:inline-flex;align-items:center;justify-content:center}
+.plad-imgbtns .ic{width:16px;height:16px;vertical-align:0}
+.lb-close{display:flex;align-items:center;justify-content:center}
+.lb-close .ic{width:18px;height:18px;vertical-align:0}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--success);margin-right:5px;vertical-align:0}
+.dot.off{background:transparent;border:1.5px solid var(--faint);width:5px;height:5px}
+.chip .ref-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--success);vertical-align:1px;margin-left:2px}
+/* chat composer matches the home composer's calibrated 1000px width;
+   the chat content column itself now stretches with full-width main */
+#view-chat .promptbox{max-width:1000px}
+/* narrow widths: the one-row composer wraps instead of clipping controls
+   (desktop one-row rule from V22.13 is untouched above 800px) */
+@media(max-width:800px){#home-controls,#free-params,#d3-params .row{flex-wrap:wrap}}
+/* chat sidebar empty state stacks in the 240px column instead of squeezing
+   its text beside the thumbnail */
+.chat-side .empty-state{flex-direction:column;align-items:flex-start;gap:10px}
+.chat-side .empty-img{width:100%;height:96px;flex:none}

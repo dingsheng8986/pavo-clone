@@ -211,7 +211,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
 
 // S13: V11 audit alignment (models/home/skills/canvas/visuals/3D/detail/credits/settings)
 {
-  for (const s of ['Seedance2.5 flash 模型正式上线 ✨', '全能图片 G2.6 重磅上线🔥']) ok(js.includes(s) || html.includes(s), 'S13a promo message present: ' + s);
+  for (const s of ['Seedance2.5 flash 模型正式上线', '全能图片 G2.6 重磅上线']) ok(js.includes(s) || html.includes(s), 'S13a promo message present (V22.16: decoration emoji stripped in the chrome icon sweep): ' + s);
   ok(js.includes('function closePromo') && js.includes('function startPromoLoop'), 'S13b promo rotation + close defined');
   ok(!html.includes('contest-banner'), 'S13c standalone contest banner removed from home');
   ok(js.includes('function contestFeedCard') && js.includes("go('contest')"), 'S13d contest is first Pavo.Show card');
@@ -518,8 +518,8 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(html.includes('class="chat-link-row" onclick="openInfoModal(\'使用入门\')"') && css32.includes('.chat-link-row{display:flex;align-items:center;width:100%;text-align:left;background:transparent;border:none'), 'S32g F2 the sidebar bottom 使用入门/创作建议 entries are flat rows like the project rows (were bordered buttons)');
   ok(css32.includes('.editor-layout{display:grid;grid-template-columns:205px 1fr 435px'), 'S32h N2 canvas editor columns: left panel 205px (was 250px), Agent panel 435px (was 400px)');
   ok(css32.includes('.editor-bottombar{display:flex;gap:4px;justify-content:center;align-items:center;width:fit-content') && css32.includes('.editor-bottombar button{min-height:30px;height:30px'), 'S32i N2 canvas editor bottom toolbar is a compact centered pill with ~30px-tall buttons (all tools kept)');
-  ok(css32.includes('#skill-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:17.5px;max-width:1162px'), 'S32j N3 skills grid follows the DOM ground truth (V22.13 supersedes the 315px fixed-column estimate): 4 fluid columns in a 1162px container, gap 17.5px — renders cards of exactly 277.4px at desktop widths, matching the original computed grid');
-  ok(css32.includes('.pl-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;max-width:1265px}') && js.includes("'height:156px;position:relative','pl-epcard'"), 'S32k N4 playlet list is LANDSCAPE cards in a 4-fluid-column grid (V22.13 DOM verdict on the real /playlet/list: card 305.8px wide, cover 16:9 at 156px, gap 14px, container 1265px — supersedes the 288px fixed-column estimate; the portrait-poster claim is refuted)');
+  ok(css32.includes('#skill-grid{grid-template-columns:repeat(auto-fill,minmax(277px,1fr));gap:17.5px}') && !css32.includes('max-width:1162px'), 'S32j N3 skills grid auto-fills at the calibrated 277px card width, gap 17.5px (V22.16 user-ordered full-width tiling supersedes the V22.13 capped 1162px/4-column container: wider windows gain columns instead of side margins; recorded deviation — the original caps its container at 1328px declared)');
+  ok(css32.includes('.pl-grid{grid-template-columns:repeat(auto-fill,minmax(306px,1fr));gap:14px}') && !css32.includes('max-width:1265px') && js.includes("'height:156px;position:relative','pl-epcard'"), 'S32k N4 playlet list is LANDSCAPE cards in a 4-fluid-column grid (V22.13 DOM verdict on the real /playlet/list: card 305.8px wide, cover 16:9 at 156px, gap 14px, container 1265px — supersedes the 288px fixed-column estimate; the portrait-poster claim is refuted; V22.16 auto-fill tiling supersedes the capped container, card min stays the calibrated 306px)');
   ok(css32.includes('#visual-groups .grid,#subject-grid{grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:9px}') && css32.includes('#visual-groups .card .cover,#subject-grid .card .cover{height:85px}') && js.includes('style="width:100%;height:85px;object-fit:cover"'), 'S32l N5 visuals asset grids are dense small thumbs ~102x85 with 9px gap (created + subjects; published work cards untouched)');
   ok(css32.includes('#view-chat .promptbox{padding:10px 16px}') && css32.includes('#chat-prompt{height:40px;min-height:40px}'), 'S32m N6 chat composer box tightened toward the measured ~130px (padding 10/16, textarea fixed height 40px, was min-height 70px rendering ~52px; measured box ~141px at 1440x900 incl. the demo-mode note line the original does not have)');
 }
@@ -592,6 +592,27 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
     && js.includes("distinctCovers(list,p=>(p.result&&p.result.type==='image'")
     && js.includes('distinctCovers(all,x=>SUBJECT_COVERS[x.name]'),
     'S36b V22.15.1 distinctCovers is wired into playlet/feed/skills/canvas/features/projects/subjects surfaces; 61 same-seed items still get 61 distinct covers and reserved covers are honoured');
+}
+
+// S37: V22.16 — SVG nav icon system + full-width tiling (user screenshot:
+// makeshift emoji rail icons; content capped with dead side margins).
+{
+  const css37 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  const navBlock = html.slice(html.indexOf('<nav class="side">'), html.indexOf('</nav>'));
+  const navSvg = (navBlock.match(/<svg class="ic"/g) || []).length;
+  ok(navSvg >= 11 && html.includes('data-nav="home"') && html.includes('data-nav="3dbox"') && html.includes('class="api-btn"'),
+    'S37a V22.16 left nav rail is a self-drawn inline SVG icon set (logo mark, home, skills, playlet, assets, canvas, 3D box, API plug, chat, settings, user fallback; 24x24 grid, 1.8 stroke, currentColor so the selected state inherits the accent); tooltips and handlers unchanged', 'nav svg count=' + navSvg);
+  const emojiChrome = /[🏠🎬📽🗂🎞🧊💬⚙👤🔍🏆🎉🧠🖼🎥💎✨🔥💡📄🔒🗑✎★☆▶⏸●○⬆⬇↻☰✕]/u;
+  ok(!emojiChrome.test(html) && !emojiChrome.test(js) && js.includes('const ICON_PATHS={') && js.includes('function icon(name,cls)'),
+    'S37b V22.16 chrome emoji sweep complete: no emoji-as-icon remains in index.html/app.js (canvas/chat/editor toolbars, fav stars, player glyphs, status dots, headings all on the one SVG system; only typographic glyphs stay — ✦ credits mark, ✓ in text labels, ▾ carets, ←/＋/× in text)');
+  ok(css37.includes('main{flex:1;margin-left:80px;padding:24px 28px}') && !css37.includes('max-width:1360px')
+    && css37.includes('#skill-grid{grid-template-columns:repeat(auto-fill,minmax(277px,1fr));gap:17.5px}')
+    && css37.includes('.pl-grid{grid-template-columns:repeat(auto-fill,minmax(306px,1fr));gap:14px}')
+    && css37.includes('#view-chat .promptbox{max-width:1000px}') && !html.includes('style="max-width:820px">\n        <div id="chat-asset-chip">'),
+    'S37c V22.16 full-width tiling: main cap 1360px removed (28px side padding), skills/playlet grids auto-fill at calibrated card widths 277px/306px, feed/visuals/canvas grids already auto-fill, chat composer widened to the calibrated 1000px; component geometry (banner ratios, nav 70px rendered, composer) untouched');
+  ok(css37.includes('.ic{width:20px;height:20px') && css37.includes('nav.side button .ic{width:22px;height:22px')
+    && css37.includes('nav.side button.active{background:var(--accent-soft);color:var(--accent-soft-text)'),
+    'S37d V22.16 icon sizing for the 70px rail (22px glyphs in 44px targets) and selected state paints accent-soft bg + accent-soft-text, which the currentColor icons inherit');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);
