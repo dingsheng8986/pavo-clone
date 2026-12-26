@@ -395,8 +395,14 @@ span:has(> .inmenu){position:relative}
 #skill-grid{grid-template-columns:repeat(auto-fill,minmax(277px,1fr));gap:17.5px}
 #skill-grid .card .cover{height:95px}
 #skill-grid .card .body p{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-#visual-groups .grid,#subject-grid{grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:9px}
-#visual-groups .card .cover,#subject-grid .card .cover{height:85px}
+/* V22.19: user-ordered bigger asset cards (supersedes the dense 102x85
+   calibrated thumbs): image-forward 220px-min cards, 4:3 covers, one-line
+   ellipsis title/meta — recorded deviation, like the V22.16 tiling ruling. */
+#visual-groups .grid,#subject-grid,#published-list{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+#visual-groups .card .cover,#subject-grid .card .cover,#published-list .card .cover{height:auto;aspect-ratio:4/3}
+#visual-groups .card .body b,#subject-grid .card .body b,#published-list .card .body b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#visual-groups .card .body .muted,#subject-grid .card .body .muted,#published-list .card .body .muted{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.asset-video{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
 .cp-thumb{flex:0 0 32px;width:32px;height:32px;border-radius:8px}
 .cp-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chat-link-row{display:flex;align-items:center;width:100%;text-align:left;background:transparent;border:none;box-shadow:none;padding:7px 8px;min-height:46px;border-radius:var(--r-md);color:var(--text)}
@@ -611,6 +617,20 @@ h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
 .node-bigicon{display:inline-flex;width:42px;height:42px;align-items:center;justify-content:center;border-radius:12px;background:var(--accent-soft);border:1px solid rgba(0,239,179,.28);color:var(--accent-soft-text)}
 .node-bigicon .ic{width:23px;height:23px}
 .node .node-img{height:118px;max-height:118px;margin:0 0 10px}
+/* V22.19: a node with generated media shows it as the card's main body —
+   full card width at natural ratio, icon/shortcut folded away, click opens
+   the stored original in the lightbox (pointer-events were none before,
+   so the click never landed). */
+.node-card.has-media{padding:0;overflow:hidden}
+.node-card.has-media .node-img{width:100%;height:auto;max-height:320px;object-fit:cover;margin:0;border-radius:14px 14px 0 0;pointer-events:auto;cursor:zoom-in;display:block}
+.node-card.has-media .node-body{padding:10px 14px 2px;flex:none}
+.node-card.has-media .node-bigicon,.node-card.has-media .node-shortcut{display:none}
+.node-card.has-media .node-text{-webkit-line-clamp:2}
+.node-params{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:9px}
+.node-param{display:inline-flex;align-items:center;gap:5px;color:var(--muted);font-size:12px;font-weight:600;white-space:nowrap}
+.node-param-model b{color:var(--text2);font-weight:600;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node-param-sel{padding:4px 6px;font-size:12px;min-height:28px;border-radius:8px}
+.node-param-style .node-param-sel{max-width:150px}
 .node-shortcut{align-self:flex-start;margin-top:12px;min-height:28px;padding:3px 10px;border-radius:999px;font-size:12px;color:var(--accent-soft-text);background:rgba(0,239,179,.08);border-color:rgba(0,239,179,.28)}
 .node-shortcut:hover{background:var(--accent-soft);border-color:rgba(0,239,179,.45)}
 .node-del{position:absolute;top:8px;right:8px;width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;background:rgba(8,10,15,.72);border:1px solid var(--border-strong);color:var(--text2);font-size:17px;line-height:1;opacity:0;pointer-events:none;z-index:4;transition:opacity var(--dur) var(--ease),background var(--dur) var(--ease),color var(--dur) var(--ease)}
@@ -626,7 +646,7 @@ h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
 #canvas-edges path.edge.sel,#canvas-edges path.edge.dragging{stroke:url(#wire-grad);stroke-width:2.4;opacity:1}
 #canvas-edges path.edge.live{stroke:#2DD4BF;stroke-width:2;opacity:.95;pointer-events:none}
 #canvas-edges path.edge-hit{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer}
-.wire-disconnect{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;background:#05070B;border:1px solid rgba(45,212,191,.65);color:#2DD4BF;display:flex;align-items:center;justify-content:center;z-index:7;box-shadow:var(--shadow-sm)}
+.wire-disconnect{position:absolute;transform:translate(-50%,-50%);width:30px;height:30px;min-height:30px;cursor:pointer;padding:0;border-radius:50%;background:#05070B;border:1px solid rgba(45,212,191,.65);color:#2DD4BF;display:flex;align-items:center;justify-content:center;z-index:7;box-shadow:var(--shadow-sm)}
 .wire-disconnect:hover{background:#0B2B27;color:#6FF7CF}
 .wire-disconnect .ic{width:14px;height:14px}
 .node-edit{position:absolute;left:0;top:calc(100% + 12px);width:360px;max-width:calc(100vw - 340px);padding:12px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 45%),var(--surface);border:1px solid var(--border-strong);border-radius:14px;box-shadow:var(--shadow);z-index:12;cursor:default}

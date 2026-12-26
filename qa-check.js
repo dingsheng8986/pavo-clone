@@ -520,7 +520,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(css32.includes('.editor-bottombar{display:flex;gap:4px;justify-content:center;align-items:center;width:fit-content') && css32.includes('.editor-bottombar button{min-height:30px;height:30px'), 'S32i N2 canvas editor bottom toolbar is a compact centered pill with ~30px-tall buttons (all tools kept)');
   ok(css32.includes('#skill-grid{grid-template-columns:repeat(auto-fill,minmax(277px,1fr));gap:17.5px}') && !css32.includes('max-width:1162px'), 'S32j N3 skills grid auto-fills at the calibrated 277px card width, gap 17.5px (V22.16 user-ordered full-width tiling supersedes the V22.13 capped 1162px/4-column container: wider windows gain columns instead of side margins; recorded deviation — the original caps its container at 1328px declared)');
   ok(css32.includes('.pl-grid{grid-template-columns:repeat(auto-fill,minmax(306px,1fr));gap:14px}') && !css32.includes('max-width:1265px') && js.includes("'height:156px;position:relative','pl-epcard'"), 'S32k N4 playlet list is LANDSCAPE cards in a 4-fluid-column grid (V22.13 DOM verdict on the real /playlet/list: card 305.8px wide, cover 16:9 at 156px, gap 14px, container 1265px — supersedes the 288px fixed-column estimate; the portrait-poster claim is refuted; V22.16 auto-fill tiling supersedes the capped container, card min stays the calibrated 306px)');
-  ok(css32.includes('#visual-groups .grid,#subject-grid{grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:9px}') && css32.includes('#visual-groups .card .cover,#subject-grid .card .cover{height:85px}') && js.includes('style="width:100%;height:85px;object-fit:cover"'), 'S32l N5 visuals asset grids are dense small thumbs ~102x85 with 9px gap (created + subjects; published work cards untouched)');
+  ok(css32.includes('#visual-groups .grid,#subject-grid,#published-list{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}') && css32.includes('aspect-ratio:4/3') && !css32.includes('minmax(102px,1fr)') && !js.includes('height:85px'), 'S32l N5 visuals asset grids are image-forward 220px-min cards with 4:3 covers (V22.19 user-ordered enlargement supersedes the dense 102x85 calibrated thumbs; recorded deviation)');
   ok(css32.includes('#view-chat .promptbox{padding:10px 16px}') && css32.includes('#chat-prompt{height:40px;min-height:40px}'), 'S32m N6 chat composer box tightened toward the measured ~130px (padding 10/16, textarea fixed height 40px, was min-height 70px rendering ~52px; measured box ~141px at 1440x900 incl. the demo-mode note line the original does not have)');
 }
 
@@ -561,7 +561,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes('const COVER_POOL=') && js.includes('function poolCover(seed)') && js.includes('function distinctCovers(items,preferred,seed,reserved)') && js.includes('function coverHtml(') && js.includes('const SKILL_COVERS=') && js.includes('const WORK_COVERS=') && js.includes('const FEATURE_COVERS=') && js.includes('const SUBJECT_COVERS=') && js.includes('const VISUAL_COVERS=') && js.includes('const PLAYLET_COVERS='), 'S35b V22.15 cover system: 61-image pool + semantic per-surface maps (skills/works/features/subjects/visuals/playlets) + deterministic poolCover + V22.15.1 distinctCovers collision-free surface allocation');
   ok(js.includes('coverHtml(cover||skillCover(s)') && js.includes('coverHtml(cover||workCover(w)') && js.includes('contestFeedCard') && js.includes("coverImg(workCover(w),w.title,'player-img')") && js.includes('emptyStateHtml('), 'S35c V22.15 skill cards, work cards, contest feed card, detail player and empty states render real images (not CSS gradients)');
   ok(js.includes('function rotateAgentSkills()') && js.includes('state.agentRecOffset=(state.agentRecOffset+4)%12') && js.includes('agent-rec-card') && js.includes('coverImg(covers[i],nm,\'agent-rec-img\')'), 'S35d V22.15 Agent recommended skills are image cards and 换一批 really rotates through 12 recommendations in batches of 4');
-  ok(js.includes('const r=new FileReader();r.onload=()=>finish(r.result)') && js.includes('asset-picker-thumb') && js.includes('distinctCovers(items,a=>a.cover||a.src') && js.includes('coverImg(covers[i],a.name'), 'S35e V22.15 canvas editor upload reads the image into the node (FileReader), asset picker shows thumbnails and carries the asset image into the node');
+  ok(js.includes('const r=new FileReader();r.onload=async()=>finish(await compressImageForStore(r.result,{maxDim:1600,budget:900000}))') && js.includes('asset-picker-thumb') && js.includes('distinctCovers(items,a=>a.cover||a.src') && js.includes('coverImg(covers[i],a.name'), 'S35e V22.15 canvas editor upload reads the image into the node (FileReader), asset picker shows thumbnails and carries the asset image into the node');
   ok(js.includes('function set3DGalleryTab(') && js.includes('function addGalleryToScene(') && js.includes('function addRoleToScene(') && html.includes('id="d3-gallery-panel"') && html.includes('id="d3-roles"'), 'S35f V22.15 3D editor gallery/3D-assets tabs and role tab are wired (thumbnail cards add objects/roles to the scene), no placeholder empty text');
   ok(js.includes('function previewPlayletVoice()') && js.includes('speechSynthesis') && !js.includes('Preview voice</button>')===false, 'S35g V22.15 playlet voice Preview is enabled and speaks via speechSynthesis (honest alert when unsupported)');
   ok(js.includes('function toggleEpListBatch()') && js.includes('function deleteSelectedEpisodes()') && js.includes('epListSelectAll()') && !js.includes('批量选择：原站同款入口，本版暂以逐集管理代替'), 'S35h V22.15 episode-list 批量选择 is real (toggle/select-all/delete-selected with confirm); the old disabled placeholder is gone');
@@ -708,6 +708,53 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
     && js.includes('Math.max(8,rect.left+8)') && js.includes('Math.min(vw-8,rect.right-8)')
     && css40.includes('max-width:calc(100vw - 16px)') && css40.includes('overscroll-behavior:contain'),
     'S40c V22.18.2 editor menus measure their real height, bottom-toolbar/zoom menus anchor their bottom edge above the toolbar, port/double-click/right-click menus flip and clamp inside viewport ∩ editor-center with >=8px margin, and over-tall menus cap height with internal scroll');
+}
+
+// S41: V22.19 — visuals bigger cards + all three tabs filled (user screenshot:
+// sample cards ~110px with per-character title wrapping, page mostly empty).
+{
+  const css41 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  const seed = js.slice(js.indexOf('const VISUAL_SEED='), js.indexOf('const VISUAL_SUBCATS'));
+  const kindCount = k => (seed.match(new RegExp("kind:'" + k + "'", 'g')) || []).length;
+  ok(kindCount('image') >= 21 && kindCount('video') >= 21 && kindCount('audio') >= 14 && kindCount('short') >= 14 && kindCount('3d') >= 14,
+    'S41a V22.19 created-assets seed fills every category (image/video>=21 audio/short/3d>=14, date groups of 7 = full rows at 1920) so each filter shows a full grid, not 1-2 items');
+  const subj = js.slice(js.indexOf('const SUBJECT_SEED='), js.indexOf('function allSubjects'));
+  const typeCount = t => (subj.match(new RegExp("type:'" + t + "'", 'g')) || []).length;
+  ok(typeCount('角色') >= 14 && typeCount('场景') >= 12 && typeCount('道具') >= 12,
+    'S41b V22.19 subject seed fills all three subject types (角色>=14 场景>=12 道具>=12)');
+  ok(js.includes('const PUBLISHED_SAMPLES=[') && (js.match(/\{id:11[0-9],title:/g) || []).length >= 5
+    && js.includes('mine.concat(PUBLISHED_SAMPLES.filter') && js.includes('function publishedCard(w,cover,mine)')
+    && js.includes('PUBLISHED_SAMPLES.find(x=>x.id===id)'),
+    'S41c V22.19 published tab shows sample published works alongside the user\'s own published works (own first, deduped), and sample cards open a real detail view');
+  ok(css41.includes('#visual-groups .card .body b,#subject-grid .card .body b,#published-list .card .body b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}')
+    && css41.includes('.asset-video{width:100%;aspect-ratio:4/3'),
+    'S41d V22.19 asset card title/meta are one-line ellipsis (no per-character wrapping) and video media matches the 4:3 cover');
+}
+
+
+// S42: V22.19 canvas follow-ups (hand-tested in the user's Chrome):
+// disconnect midpoint button ignored mouse clicks, text-node typing did not
+// sync the card until blur, image node panel had no ratio/size/style/model
+// selectors, generated image displayed tiny + unclickable, default 1K blur.
+{
+  const css42 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  ok(js.includes('onpointerdown="deleteConnection(') && css42.includes('.wire-disconnect{position:absolute;transform:translate(-50%,-50%);width:30px')
+    && js.includes("if(!(p.connections||[]).some(c=>c.id===id))return;"),
+    'S42a V22.19 wire disconnect fires on pointerdown (mouse click was swallowed; only Enter worked), 30px target, deleteConnection idempotent for the trailing click');
+  ok(js.includes('[data-node-id="') && js.includes('] .node-text')
+    && js.includes('[data-node-row="') && js.includes('] .editor-node-row-text')
+    && js.includes('data-node-row="${esc(n.id)}"'),
+    'S42b V22.19 typing in a node prompt syncs card text + left list row on every input event without rebuilding the textarea');
+  ok(js.includes('function nodeParamsHtml(n,cap)') && js.includes("const NODE_IMG_SIZES=['1K','2K','4K']")
+    && js.includes("nodeParam(n,'size','2K')") && js.includes("nodeParam(n,'ratio','16:9')")
+    && js.includes("nodeParam(n,'duration',5)") && js.includes('STYLE_LIB_FLAT.map')
+    && js.includes("整体视觉风格：'+style"),
+    'S42c V22.19 image/video node panel carries 模型/比例/清晰度（默认2K）/时长/风格 selectors and generation sends ratio+size tier+duration+style directive');
+  ok(js.includes("compressImageForStore(result.url,{maxDim:1600,budget:900000})")
+    && css42.includes('.node-card.has-media .node-img{width:100%;height:auto;max-height:320px')
+    && css42.includes('pointer-events:auto;cursor:zoom-in')
+    && js.includes("function nodeHeight(n){return n&&(n.src||n.resultUrl)?340:150}"),
+    'S42d V22.19 generated media fills the card body full-width, click opens lightbox with the stored original, canvas image storage relaxed to <=1600px q0.85');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

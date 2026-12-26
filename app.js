@@ -4,7 +4,7 @@
 // actually executing before generating (the V22.7 live test verified the
 // SERVED file at ?v=<hash> yet the note proved the EXECUTING tab was a
 // stale build — the stamp closes that gap: read it off the page itself).
-const APP_BUILD='V22.18.2';
+const APP_BUILD='V22.19';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -68,7 +68,7 @@ const SKILL_COVERS={
 'AI漫剧高级运镜':'assets/styles/2d-20.jpg','AI数字人':'assets/styles/real-06.jpg','AI漫剧':'assets/styles/2d-13.jpg','炫酷一镜到底广告':'assets/styles/real-07.jpg','英语课文与绘本动画':'assets/styles/2d-23.jpg','第一视角FPV穿越生':'assets/styles/2d-10.jpg','AI战斗导演':'assets/styles/3d-09.jpg','高转化时尚模特图':'assets/styles/real-08.jpg','韦斯·安德森风格短片':'assets/styles/real-09.jpg','原创潮玩角色设计':'assets/styles/3d-08.jpg','选角导演与角色设定':'assets/styles/real-12.jpg','智能分镜':'assets/styles/2d-11.jpg','漫剧运镜':'assets/styles/2d-01.jpg','角色一致性':'assets/styles/2d-04.jpg','生物机制可视化教学':'assets/styles/2d-22.jpg','一镜到底 12 种相机运镜':'assets/styles/3d-06.jpg','AI动漫风':'assets/styles/2d-09.jpg','AI宠物拟人':'assets/styles/2d-06.jpg','AI写真':'assets/styles/real-05.jpg','换装试衣':'assets/styles/real-14.jpg','短剧分镜生成':'assets/styles/real-11.jpg','音乐MV生成':'assets/styles/2d-05.jpg','英文地理可视化教学':'assets/styles/2d-14.jpg','高燃穿屏创意广告':'assets/styles/2d-08.jpg','产品白底图精修':'assets/styles/3d-10.jpg','品牌故事短片':'assets/styles/real-03.jpg','口播数字人':'assets/styles/real-10.jpg','直播切片混剪':'assets/styles/real-16.jpg','探店短视频':'assets/styles/real-19.jpg','二次元角色立绘':'assets/styles/2d-18.jpg','游戏CG预告':'assets/styles/3d-04.jpg','国风仙侠短片':'assets/styles/3d-01.jpg','霸总短剧片段':'assets/styles/real-13.jpg','悬疑反转短剧':'assets/styles/real-15.jpg','绘本故事视频':'assets/styles/2d-12.jpg','历史事件重现':'assets/styles/real-21.jpg','电影级调色':'assets/styles/real-18.jpg','老照片修复上色':'assets/styles/real-23.jpg','航拍延时大片':'assets/styles/2d-07.jpg','变身特效':'assets/styles/2d-15.jpg','时空穿越转场':'assets/styles/3d-05.jpg','水墨风转场':'assets/styles/2d-21.jpg','国风音乐MV':'assets/styles/2d-02.jpg','美食特写广告':'assets/styles/2d-19.jpg','汽车大片运镜':'assets/styles/real-17.jpg','房产漫游视频':'assets/styles/real-20.jpg','知识卡点视频':'assets/styles/2d-17.jpg','动漫MMD风':'assets/styles/2d-03.jpg','武侠打斗片段':'assets/styles/real-02.jpg','科幻机甲预告':'assets/styles/real-25.jpg'};
 const WORK_COVERS={1:'assets/styles/3d-07.jpg',2:'assets/styles/real-13.jpg',3:'assets/styles/2d-22.jpg',4:'assets/styles/real-14.jpg',5:'assets/styles/2d-09.jpg',6:'assets/styles/2d-08.jpg',7:'assets/styles/2d-21.jpg',8:'assets/styles/real-16.jpg',9:'assets/styles/real-25.jpg',10:'assets/styles/2d-11.jpg',11:'assets/styles/3d-04.jpg',12:'assets/styles/2d-13.jpg',13:'assets/styles/3d-06.jpg',14:'assets/styles/3d-05.jpg'};
 const FEATURE_COVERS={'一镜到底广告':'assets/styles/real-07.jpg','3D预演台':'assets/styles/3d-10.jpg','AI战斗大师':'assets/styles/3d-09.jpg','可视化教学':'assets/styles/2d-23.jpg','选角导演与角色设定':'assets/styles/real-12.jpg','视频编辑':'assets/styles/3d-06.jpg'};
-const SUBJECT_COVERS={'林黛玉':'assets/styles/2d-16.jpg','孙悟空':'assets/styles/2d-22.jpg','哪吒':'assets/styles/3d-07.jpg','白娘子':'assets/styles/3d-01.jpg','花木兰':'assets/styles/real-02.jpg','诸葛亮':'assets/styles/2d-24.jpg','李白':'assets/styles/real-26.jpg','嫦娥':'assets/styles/2d-02.jpg','江南小镇':'assets/styles/2d-11.jpg','竹林深处':'assets/styles/2d-21.jpg','古城街道':'assets/styles/3d-02.jpg','青花瓷瓶':'assets/styles/3d-10.jpg'};
+const SUBJECT_COVERS={'林黛玉':'assets/styles/2d-16.jpg','孙悟空':'assets/styles/2d-22.jpg','哪吒':'assets/styles/3d-07.jpg','白娘子':'assets/styles/3d-01.jpg','花木兰':'assets/styles/real-02.jpg','诸葛亮':'assets/styles/2d-24.jpg','李白':'assets/styles/real-26.jpg','嫦娥':'assets/styles/2d-02.jpg','江南小镇':'assets/styles/2d-11.jpg','竹林深处':'assets/styles/2d-21.jpg','古城街道':'assets/styles/3d-02.jpg','青花瓷瓶':'assets/styles/3d-10.jpg','苏轼':'assets/styles/2d-13.jpg','武松':'assets/styles/2d-20.jpg','貂蝉':'assets/styles/2d-18.jpg','岳飞':'assets/styles/3d-09.jpg','杨贵妃':'assets/styles/real-14.jpg','关羽':'assets/styles/2d-01.jpg','雪山之巅':'assets/styles/2d-07.jpg','海边渔村':'assets/styles/2d-14.jpg','老北京胡同':'assets/styles/real-19.jpg','敦煌石窟':'assets/styles/real-21.jpg','西湖断桥':'assets/styles/2d-12.jpg','长城烽火台':'assets/styles/real-20.jpg','徽州古村':'assets/styles/2d-23.jpg','大漠孤烟':'assets/styles/2d-15.jpg','樱花庭院':'assets/styles/2d-06.jpg','油纸伞':'assets/styles/2d-17.jpg','青铜鼎':'assets/styles/3d-08.jpg','玉簪':'assets/styles/real-05.jpg','折扇':'assets/styles/2d-03.jpg','长剑':'assets/styles/3d-04.jpg','古琴':'assets/styles/2d-05.jpg','红灯笼':'assets/styles/real-03.jpg','酒葫芦':'assets/styles/2d-19.jpg','狼毫毛笔':'assets/styles/2d-10.jpg','罗盘':'assets/styles/3d-06.jpg','绣花鞋':'assets/styles/real-06.jpg'};
 const VISUAL_COVERS={vs1:'assets/styles/real-08.jpg',vs2:'assets/styles/2d-08.jpg',vs3:'assets/styles/2d-05.jpg',vs4:'assets/styles/real-13.jpg',vs5:'assets/styles/3d-11.jpg',vs6:'assets/styles/2d-18.jpg',vs7:'assets/styles/2d-14.jpg'};
 const PLAYLET_COVERS={'裁决少女':'assets/styles/real-15.jpg','绿茶舍友的现形记':'assets/styles/real-11.jpg','小满面馆 - 5集短剧.docx':'assets/styles/real-19.jpg','三顾草庐拉PG':'assets/styles/2d-21.jpg'};
 function poolCoverIndex(seed){const t=String(seed??'pavo');let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return Math.abs(h)%COVER_POOL.length}
@@ -690,7 +690,7 @@ function setFeedTab(t){state.feedTab=t;$$('#feed-tabs button').forEach(b=>b.clas
 let playerTimer=null,playerPct=0,playing=false;
 function nextWork(){const w=state.detailWork||WORKS[0];const i=WORKS.findIndex(x=>x.id===w.id);const n=WORKS[(i+1)%WORKS.length];go('detail',n.id)}
 function renderDetail(id){
-  const w=WORKS.find(x=>x.id===id)||WORKS[0];state.detailWork=w;playerPct=0;playing=false;clearInterval(playerTimer);
+  const w=WORKS.find(x=>x.id===id)||PUBLISHED_SAMPLES.find(x=>x.id===id)||WORKS[0];state.detailWork=w;playerPct=0;playing=false;clearInterval(playerTimer);
   $('#detail-content').innerHTML=`
   <button onclick="go('home')">← 返回首页</button>
   <div class="player has-cover" id="mock-player" style="margin-top:12px">${coverImg(workCover(w),w.title,'player-img')}<span class="cover-shade"></span><span class="player-label" id="player-label">${icon('play')}</span></div>
@@ -710,7 +710,7 @@ function togglePlay(){
 }
 function seekPlayer(e){const r=e.currentTarget.getBoundingClientRect();playerPct=Math.round((e.clientX-r.left)/r.width*100);const bar=$('#player-bar');if(bar)bar.style.width=playerPct+'%'}
 function copyPrompt(){if(state.detailWork&&navigator.clipboard)navigator.clipboard.writeText(state.detailWork.prompt);alert('提示词已复制')}
-function shareWork(id){const w=WORKS.find(x=>x.id===id);if(w)shareText(w.title)}
+function shareWork(id){const w=WORKS.find(x=>x.id===id)||PUBLISHED_SAMPLES.find(x=>x.id===id);if(w)shareText(w.title)}
 function viewWorkCanvas(){let p=LS.get('pavo_projects',[])[0];if(!p)p=createProjectObj((state.detailWork?state.detailWork.title:'作品')+' 画布');editingId=p.id;go('editor',p.id)}
 function renderFavorites(){
   const fw=$('#fav-works'),fs=$('#fav-skills');if(!fw)return;
@@ -896,7 +896,7 @@ const NODE_TYPE_META={
   '导演台':{icon:'bulb',desc:'分镜调度与镜头设计',shortcut:'设计分镜',cap:'llm'}
 };
 function nodeMeta(type){return NODE_TYPE_META[type]||NODE_TYPE_META['文本']}
-function nodeHeight(n){return n&&(n.src||n.resultUrl)?232:150}
+function nodeHeight(n){return n&&(n.src||n.resultUrl)?340:150}
 function nodeCenterY(n){return n.y+nodeHeight(n)/2}
 // V22.18.2 collision-free node placement. A newly added node used to land
 // exactly on an existing card (port add at source.x+320, toolbar add at
@@ -906,7 +906,7 @@ function nodeCenterY(n){return n.y+nodeHeight(n)/2}
 // the nearest clear slot instead of covering a sibling.
 const NODE_CARD_W=220,NODE_TITLE_H=27,NODE_PLACE_PAD=12;
 function nodePlacementRect(x,y,src){
-  const h=src?232:150;
+  const h=src?340:150;
   return{x:x-NODE_PLACE_PAD,y:y-NODE_TITLE_H-NODE_PLACE_PAD,w:NODE_CARD_W+NODE_PLACE_PAD*2,h:h+NODE_TITLE_H+NODE_PLACE_PAD*2};
 }
 function existingNodeRect(n){
@@ -1058,7 +1058,7 @@ function startNodeDrag(e,id){
   if(e.target&&e.target.closest&&e.target.closest('button,input,select,textarea,a,.port,.node-edit'))return;
   const p=currentProject();const n=p&&nodeById(p,id);if(!n)return;
   state.selectedNode=id;state.selectedConn=null;closeEditorMenus();
-  nodeDrag={id,project:p,node:n,startX:e.clientX,startY:e.clientY,origX:n.x,origY:n.y,moved:false,snapped:false,el:e.currentTarget};
+  nodeDrag={id,project:p,node:n,startX:e.clientX,startY:e.clientY,origX:n.x,origY:n.y,moved:false,snapped:false,el:e.currentTarget,startTarget:e.target};
   if(e.currentTarget&&e.currentTarget.setPointerCapture&&e.pointerId!==undefined){try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}}
   $$('.node.sel').forEach(el=>{if(el!==e.currentTarget)el.classList.remove('sel')});
   if(e.currentTarget&&e.currentTarget.classList)e.currentTarget.classList.add('sel');
@@ -1078,8 +1078,14 @@ function moveNodeDrag(e){
 }
 function endNodeDrag(){
   if(!nodeDrag)return;
-  const p=nodeDrag.project;const moved=nodeDrag.moved;nodeDrag=null;
+  const p=nodeDrag.project;const moved=nodeDrag.moved;const startTarget=nodeDrag.startTarget;nodeDrag=null;
   if(moved){suppressNodeClickUntil=Date.now()+250;if(p)saveProject(p);renderEditor()}
+  else if(startTarget&&startTarget.closest&&startTarget.closest('.node-img')&&startTarget.src){
+    // Pointer capture retargets pointerup/click to the node, so the img's
+    // own handlers never fire; a no-move press on the image is a click
+    // asking for the lightbox (stored original, no re-shrink).
+    openImagePreview(startTarget.src);
+  }
 }
 function startWireDrag(e,id){
   if(e.button!==undefined&&e.button!==0)return;
@@ -1207,6 +1213,34 @@ function composedNodePrompt(p,n){
   if(own)parts.push(own);
   return parts.join('\n');
 }
+const NODE_IMG_RATIOS=['1:1','3:4','4:3','9:16','16:9','2:3','3:2','21:9'];
+const NODE_VIDEO_RATIOS=['16:9','9:16','1:1','4:3','3:4','21:9'];
+const NODE_IMG_SIZES=['1K','2K','4K'];
+const NODE_VIDEO_DURATIONS=[4,5,6,8,10,12];
+function nodeParam(n,key,fallback){const v=n?n[key]:undefined;return (v===undefined||v===null||v==='')?fallback:v}
+function updateNodeParam(id,key,value){
+  const p=currentProject();const n=p&&nodeById(p,id);if(!n)return;
+  n[key]=(key==='duration')?Number(value)||5:value;
+  saveProject(p);
+}
+function nodeParamsHtml(n,cap){
+  const cfg=getCfg()[cap]||{};
+  const modelName=cfg.model||'未配置模型（演示）';
+  const ratios=cap==='image'?NODE_IMG_RATIOS:NODE_VIDEO_RATIOS;
+  const ratio=nodeParam(n,'ratio','16:9');
+  const style=nodeParam(n,'style','');
+  const sel=(key,options,current)=>`<select class="node-param-sel" data-node-param="${key}" onchange="updateNodeParam('${n.id}','${key}',this.value)">${options.map(o=>`<option value="${esc(o.value)}"${String(o.value)===String(current)?' selected':''}>${esc(o.label)}</option>`).join('')}</select>`;
+  const styleOpts=[{value:'',label:'无风格'}].concat(STYLE_LIB_FLAT.map(s=>({value:s,label:s})));
+  const mid=cap==='image'
+    ?`<label class="node-param">清晰度${sel('size',NODE_IMG_SIZES.map(s=>({value:s,label:s})),nodeParam(n,'size','2K'))}</label>`
+    :`<label class="node-param">时长${sel('duration',NODE_VIDEO_DURATIONS.map(d=>({value:d,label:d+'秒'})),nodeParam(n,'duration',5))}</label>`;
+  return `<div class="node-params">
+    <span class="node-param node-param-model" title="在 API 配置里修改">模型 <b>${esc(modelName)}</b></span>
+    <label class="node-param">比例${sel('ratio',ratios.map(r=>({value:r,label:r})),ratio)}</label>
+    ${mid}
+    <label class="node-param node-param-style">风格${sel('style',styleOpts,style)}</label>
+  </div>`;
+}
 function nodeEditPanelHtml(p,n){
   const ups=upstreamConnections(p,n.id);
   const chips=ups.map((c,i)=>{
@@ -1215,9 +1249,12 @@ function nodeEditPanelHtml(p,n){
     return `<span class="ref-chip" title="${esc(preview)}">${icon(nodeMeta(up.type).icon,'ic-sm')}<span class="ref-chip-name">${esc(nodeTitle(p,up))}</span><span class="ref-chip-badge">${i+1}</span><button type="button" class="ref-chip-x" title="移除引用（断开连线）" aria-label="移除引用" onclick="deleteConnection('${c.id}');event.stopPropagation()">×</button><span class="ref-chip-preview">${esc(preview||'（上游暂无文本）')}</span></span>`;
   }).join('');
   const own=nodeOwnPrompt(n);
+  const cap=nodeMeta(n.type).cap;
+  const params=(cap==='image'||cap==='video')?nodeParamsHtml(n,cap):'';
   return `<div class="node-edit" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()">
     ${ups.length?`<div class="node-edit-refs"><span class="node-edit-label">引用上游</span>${chips}</div>`:''}
     <textarea class="node-prompt" data-node-prompt="${esc(n.id)}" placeholder="输入${esc(n.type)}提示词${ups.length?'，上游文本会自动带入':''}" oninput="updateNodePrompt('${n.id}',this.value)">${esc(own)}</textarea>
+    ${params}
     ${n.resultText?`<div class="node-result">${esc(n.resultText)}</div>`:''}
     <div class="node-edit-actions">
       <button type="button" class="node-edit-del" onclick="deleteNodeById('${n.id}');event.stopPropagation()">${icon('trash','ic-sm')} 删除节点</button>
@@ -1225,11 +1262,31 @@ function nodeEditPanelHtml(p,n){
     </div>
   </div>`;
 }
+function nodeImgPointerUp(e,src){
+  // startNodeDrag takes pointer capture on the node, so the click after a
+  // press on the image retargets to the node and the img onclick never
+  // fires (same swallow as the wire-disconnect button). Open the lightbox
+  // on pointerup when the press was a click, not a drag.
+  if(nodeDrag&&nodeDrag.moved)return;
+  e.stopPropagation();
+  openImagePreview(src);
+}
 function updateNodePrompt(id,value){
   const p=currentProject();const n=p&&nodeById(p,id);if(!n)return;
   n.prompt=value;
   if(n.type==='文本')n.text=value;
   saveProject(p);
+  // V22.19: sync the card + left list on every keystroke (input event).
+  // A full renderEditor() here would rebuild the textarea and lose focus,
+  // so paint the two text spots directly, mirroring renderEditor's choice
+  // of display text (resultText wins over the prompt).
+  if(!n.resultText){
+    const shown=value||nodeMeta(n.type).desc;
+    const card=document.querySelector('[data-node-id="'+id+'"] .node-text');
+    if(card){card.textContent=shown;card.title=value}
+    const row=document.querySelector('[data-node-row="'+id+'"] .editor-node-row-text');
+    if(row)row.textContent=value||'未命名节点';
+  }
 }
 function focusNodePrompt(id){
   state.selectedNode=id;state.selectedConn=null;renderEditor();
@@ -1241,13 +1298,20 @@ async function generateNode(id){
   const prompt=composedNodePrompt(p,n);
   if(!prompt){alert('先输入提示词，或连一个有文本的上游节点');return}
   const cap=nodeMeta(n.type).cap;
+  const style=nodeParam(n,'style','');
+  const sentPrompt=(style&&!prompt.includes(style))?prompt+'，整体视觉风格：'+style:prompt;
   n.generating=true;saveProject(p);renderEditor();
   try{
     const refImages=upstreamConnections(p,n.id).map(c=>nodeById(p,c.from)).filter(Boolean).map(up=>up.src).filter(src=>typeof src==='string'&&(isHttpUrl(src)||src.startsWith('data:image/')));
-    const {result,real}=await runGeneration(cap,prompt,{refImages,ratio:'16:9',duration:5});
+    const {result,real}=await runGeneration(cap,sentPrompt,{refImages,ratio:nodeParam(n,'ratio','16:9'),size:cap==='image'?nodeParam(n,'size','2K'):undefined,duration:nodeParam(n,'duration',5)});
     const p2=currentProject();const n2=p2&&nodeById(p2,id);if(!n2)return;
     n2.generating=false;
-    if(result&&result.url&&cap==='image'){n2.src=result.url;n2.resultText=real?'':'（演示结果）已按提示词生成占位。'}
+    if(result&&result.url&&cap==='image'){
+      // Canvas node images keep more resolution than playlet portraits:
+      // data-URI results store at <=1600px / JPEG q0.85 (budget-guarded);
+      // http(s) results store as the original URL, uncompressed.
+      n2.src=result.url.startsWith('data:image/')?await compressImageForStore(result.url,{maxDim:1600,budget:900000}):result.url;
+      n2.resultText=real?'':'（演示结果）已按提示词生成占位。'}
     else if(result&&result.url&&cap==='video'){n2.resultUrl=result.url;n2.resultText=real?'':'（演示结果）视频占位。'}
     else n2.resultText=(result&&result.text)||(real?'生成完成。':'（演示结果）围绕“'+prompt+'”的示例结果。配置 API 后显示真实生成。');
     if(n2.type==='文本'&&n2.resultText)n2.text=n2.resultText;
@@ -1290,18 +1354,18 @@ function renderEditor(){
     const disconnects=conns.filter(c=>state.selectedConn===c.id).map(c=>{
       const a=nodeById(p,c.from),b=nodeById(p,c.to);if(!a||!b)return'';
       const m=edgeMidpoint(a,b);
-      return `<button type="button" class="wire-disconnect" data-edge-id="${esc(c.id)}" style="left:${m.x}px;top:${m.y}px" title="断开连线" aria-label="断开连线" onclick="deleteConnection('${c.id}');event.stopPropagation()">${icon('unlink','ic-sm')}</button>`;
+      return `<button type="button" class="wire-disconnect" data-edge-id="${esc(c.id)}" style="left:${m.x}px;top:${m.y}px" title="断开连线" aria-label="断开连线" onpointerdown="deleteConnection('${c.id}');event.stopPropagation();event.preventDefault()" onclick="deleteConnection('${c.id}');event.stopPropagation()">${icon('unlink','ic-sm')}</button>`;
     }).join('');
     area.innerHTML=`<svg id="canvas-edges" width="2400" height="1400" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none"><defs><linearGradient id="wire-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="2400" y2="0"><stop offset="0" stop-color="#00EFB3"/><stop offset="1" stop-color="#2DD4BF"/></linearGradient></defs>${edges}</svg>`+disconnects+shown.map(n=>{
       const selN=state.selectedNode===n.id;
       const meta=nodeMeta(n.type);
       const media=n.resultUrl&&n.type!=='图片'
         ?`<video class="node-img" src="${esc(n.resultUrl)}" controls muted playsinline></video>`
-        :(n.src?`<img class="node-img zoomable" src="${esc(n.src)}" alt="${esc(n.text||n.type)}" onclick="openImagePreview(this.src);event.stopPropagation()">`:'');
+        :(n.src?`<img class="node-img zoomable" src="${esc(n.src)}" alt="${esc(n.text||n.type)}" onpointerup="nodeImgPointerUp(event,this.src)" onclick="openImagePreview(this.src);event.stopPropagation()">`:'');
       return `<div class="node${selN?' sel':''}" data-node-id="${esc(n.id)}" style="left:${n.x}px;top:${n.y}px" onpointerdown="startNodeDrag(event,'${n.id}')" onpointermove="moveNodeDrag(event)" onpointerup="endNodeDrag(event)" onpointercancel="endNodeDrag(event)" onclick="selectNode('${n.id}')" oncontextmenu="openNodeContextMenu(event,'${n.id}')">
         <div class="node-title">${icon(meta.icon,'ic-sm')}<span>${esc(nodeTitle(p,n))}</span></div>
         <button type="button" class="port in" title="输入端口" aria-label="输入端口" onclick="portClick('${n.id}','in',event);event.stopPropagation()">+</button>
-        <div class="node-card">
+        <div class="node-card${media?' has-media':''}">
           <button type="button" class="node-del" title="删除节点" aria-label="删除节点" onclick="deleteNodeById('${n.id}');event.stopPropagation()">×</button>
           ${media}
           <div class="node-body">
@@ -1316,7 +1380,7 @@ function renderEditor(){
     }).join('');
   }
   const list=$('#editor-node-list');
-  if(list)list.innerHTML=shown.length?shown.map(n=>`<button class="editor-node-row${state.selectedNode===n.id?' sel':''}" onclick="centerNode('${n.id}')"><span class="editor-node-row-type">${esc(nodeTitle(p,n))}</span><span class="editor-node-row-text">${esc(n.resultText||nodeOwnPrompt(n)||n.text||'未命名节点')}</span></button>`).join(''):'<div class="editor-node-empty">暂无匹配节点。双击画布，或点下方「添加节点」开始。</div>';
+  if(list)list.innerHTML=shown.length?shown.map(n=>`<button class="editor-node-row${state.selectedNode===n.id?' sel':''}" data-node-row="${esc(n.id)}" onclick="centerNode('${n.id}')"><span class="editor-node-row-type">${esc(nodeTitle(p,n))}</span><span class="editor-node-row-text">${esc(n.resultText||nodeOwnPrompt(n)||n.text||'未命名节点')}</span></button>`).join(''):'<div class="editor-node-empty">暂无匹配节点。双击画布，或点下方「添加节点」开始。</div>';
   const count=$('#editor-node-count');if(count)count.textContent=shown.length+' / '+nodes.length+' 个节点';
   const stats=$('#editor-canvas-stats');if(stats)stats.textContent=nodes.length+' 节点 · '+((p?.connections||[]).length)+' 连线';
   const undo=$('#editor-undo');if(undo)undo.disabled=!(p&&(editorHistory[p.id]||[]).length);
@@ -1369,6 +1433,7 @@ function connectNodes(fromId,toId,opts={}){
 function selectConnection(id){state.selectedConn=id;state.selectedNode=null;closeEditorMenus();renderEditor()}
 function deleteConnection(id){
   const p=currentProject();if(!p)return;
+  if(!(p.connections||[]).some(c=>c.id===id))return;
   snapEditor(p);
   p.connections=(p.connections||[]).filter(c=>c.id!==id);
   if(state.selectedConn===id)state.selectedConn=null;
@@ -1610,11 +1675,11 @@ function editorUpload(e){
       state.selectedNode=n?n.id:null;renderEditor();
     }else addNode('图片',f.name,ctx.x,ctx.y,src,{placementMode:ctx.mode==='toolbar'?'radial':'point'});
   };
-  if(f.type&&f.type.startsWith('image/')){const r=new FileReader();r.onload=()=>finish(r.result);r.readAsDataURL(f)}
+  if(f.type&&f.type.startsWith('image/')){const r=new FileReader();r.onload=async()=>finish(await compressImageForStore(r.result,{maxDim:1600,budget:900000}));r.readAsDataURL(f)}
   else finish(undefined);
   e.target.value='';
 }
-function tidyNodes(){const p=currentProject();if(!p)return;snapEditor(p);(p.nodes||[]).forEach((n,i)=>{n.x=40+(i%3)*300;n.y=60+Math.floor(i/3)*220});state.panX=0;state.panY=0;saveProject(p);renderEditor()}
+function tidyNodes(){const p=currentProject();if(!p)return;snapEditor(p);(p.nodes||[]).forEach((n,i)=>{n.x=40+(i%3)*300;n.y=60+Math.floor(i/3)*380});state.panX=0;state.panY=0;saveProject(p);renderEditor()}
 function renderMinimap(){const m=$('#minimap');if(!m||m.style.display!=='block')return;const p=currentProject();if(!p){m.textContent='小地图';return}m.innerHTML=`小地图<br>${(p.nodes||[]).length} 节点 · ${(p.connections||[]).length} 连线`}
 function toggleMinimap(){const m=$('#minimap');if(m)m.style.display=(m.style.display==='block')?'none':'block';renderMinimap()}
 function setZoomTo(value,clientX,clientY){
@@ -1746,13 +1811,90 @@ function pickAsset(name,target){
 
 // ---------- Visuals /assets -> /visuals ----------
 const VISUAL_SEED=[
-{id:'vs1',kind:'image',name:'海报示例图',date:'2026-12-02',size:'2.3 MB',dur:'',src:'',cover:VISUAL_COVERS.vs1},
-{id:'vs2',kind:'video',name:'城市夜景片段',date:'2026-12-02',size:'18 MB',dur:'0:05',src:'',cover:VISUAL_COVERS.vs2},
-{id:'vs3',kind:'audio',name:'旁白示例音',date:'2026-12-02',size:'1.1 MB',dur:'0:30',src:'',cover:VISUAL_COVERS.vs3},
-{id:'vs4',kind:'short',name:'短剧第1集',date:'2026-12-01',size:'42 MB',dur:'2:19',src:'',cover:VISUAL_COVERS.vs4},
-{id:'vs5',kind:'3d',name:'预演场景A',date:'2026-12-01',size:'6.8 MB',dur:'',src:'',cover:VISUAL_COVERS.vs5},
-{id:'vs6',kind:'image',name:'角色设定图',date:'2026-12-01',size:'3.0 MB',dur:'',src:'',cover:VISUAL_COVERS.vs6},
-{id:'vs7',kind:'video',name:'海边延时',date:'2026-11-30',size:'25 MB',dur:'0:12',src:'',cover:VISUAL_COVERS.vs7}];
+{id:'vs1',kind:'image',name:'海报示例图',date:'2026-12-20',size:'2.3 MB',dur:'',src:'',cover:VISUAL_COVERS.vs1},
+{id:'vs2',kind:'video',name:'城市夜景片段',date:'2026-12-19',size:'18 MB',dur:'0:05',src:'',cover:VISUAL_COVERS.vs2},
+{id:'vs3',kind:'audio',name:'旁白示例音',date:'2026-12-21',size:'1.1 MB',dur:'0:30',src:'',cover:VISUAL_COVERS.vs3},
+{id:'vs4',kind:'short',name:'短剧第1集',date:'2026-12-22',size:'42 MB',dur:'2:19',src:'',cover:VISUAL_COVERS.vs4},
+{id:'vs5',kind:'3d',name:'预演场景A',date:'2026-12-20',size:'6.8 MB',dur:'',src:'',cover:VISUAL_COVERS.vs5},
+{id:'vs6',kind:'image',name:'角色设定图',date:'2026-12-20',size:'3.0 MB',dur:'',src:'',cover:VISUAL_COVERS.vs6},
+{id:'vs7',kind:'video',name:'海边延时',date:'2026-12-19',size:'25 MB',dur:'0:12',src:'',cover:VISUAL_COVERS.vs7},
+{id:'vs8',kind:'image',name:'冬日市集海报',date:'2026-12-26',size:'4.1 MB',dur:'',src:'',cover:'assets/styles/real-19.jpg'},
+{id:'vs9',kind:'image',name:'角色三视图-红衣少女',date:'2026-12-26',size:'5.6 MB',dur:'',src:'',cover:'assets/styles/2d-04.jpg'},
+{id:'vs10',kind:'image',name:'产品白底图-保温杯',date:'2026-12-26',size:'1.8 MB',dur:'',src:'',cover:'assets/styles/3d-10.jpg'},
+{id:'vs11',kind:'image',name:'圣诞氛围插画',date:'2026-12-26',size:'3.9 MB',dur:'',src:'',cover:'assets/styles/2d-12.jpg'},
+{id:'vs12',kind:'image',name:'古风庭院设定',date:'2026-12-26',size:'4.7 MB',dur:'',src:'',cover:'assets/styles/2d-11.jpg'},
+{id:'vs13',kind:'image',name:'时尚模特街拍',date:'2026-12-26',size:'2.6 MB',dur:'',src:'',cover:'assets/styles/real-14.jpg'},
+{id:'vs14',kind:'image',name:'城市天际线夜景',date:'2026-12-24',size:'6.4 MB',dur:'',src:'',cover:'assets/styles/real-20.jpg'},
+{id:'vs15',kind:'image',name:'绘本内页-森林小屋',date:'2026-12-24',size:'3.2 MB',dur:'',src:'',cover:'assets/styles/2d-23.jpg'},
+{id:'vs16',kind:'image',name:'品牌主视觉KV',date:'2026-12-24',size:'5.1 MB',dur:'',src:'',cover:'assets/styles/real-03.jpg'},
+{id:'vs17',kind:'image',name:'水墨山水长卷',date:'2026-12-24',size:'7.3 MB',dur:'',src:'',cover:'assets/styles/2d-21.jpg'},
+{id:'vs18',kind:'image',name:'机甲概念设定',date:'2026-12-24',size:'4.4 MB',dur:'',src:'',cover:'assets/styles/3d-04.jpg'},
+{id:'vs19',kind:'image',name:'美食特写-拉面',date:'2026-12-24',size:'2.9 MB',dur:'',src:'',cover:'assets/styles/2d-19.jpg'},
+{id:'vs20',kind:'image',name:'街头涂鸦墙',date:'2026-12-20',size:'3.6 MB',dur:'',src:'',cover:'assets/styles/2d-03.jpg'},
+{id:'vs21',kind:'image',name:'宠物写真-橘猫',date:'2026-12-20',size:'2.2 MB',dur:'',src:'',cover:'assets/styles/2d-06.jpg'},
+{id:'vs22',kind:'image',name:'雪山星空壁纸',date:'2026-12-20',size:'5.8 MB',dur:'',src:'',cover:'assets/styles/2d-07.jpg'},
+{id:'vs23',kind:'video',name:'跨年倒计时开场',date:'2026-12-26',size:'22 MB',dur:'0:08',src:'',cover:'assets/styles/real-07.jpg'},
+{id:'vs24',kind:'video',name:'无人机环绕大楼',date:'2026-12-26',size:'31 MB',dur:'0:15',src:'',cover:'assets/styles/real-26.jpg'},
+{id:'vs25',kind:'video',name:'雨夜街道跟拍',date:'2026-12-26',size:'18 MB',dur:'0:10',src:'',cover:'assets/styles/real-15.jpg'},
+{id:'vs26',kind:'video',name:'圣诞市集漫游',date:'2026-12-26',size:'27 MB',dur:'0:20',src:'',cover:'assets/styles/real-19.jpg'},
+{id:'vs27',kind:'video',name:'咖啡拉花特写',date:'2026-12-26',size:'12 MB',dur:'0:06',src:'',cover:'assets/styles/2d-19.jpg'},
+{id:'vs28',kind:'video',name:'滑雪第一视角',date:'2026-12-26',size:'35 MB',dur:'0:18',src:'',cover:'assets/styles/2d-10.jpg'},
+{id:'vs29',kind:'video',name:'海浪拍岸慢动作',date:'2026-12-23',size:'29 MB',dur:'0:12',src:'',cover:'assets/styles/real-18.jpg'},
+{id:'vs30',kind:'video',name:'城市车流延时',date:'2026-12-23',size:'24 MB',dur:'0:09',src:'',cover:'assets/styles/real-17.jpg'},
+{id:'vs31',kind:'video',name:'猫咪日常混剪',date:'2026-12-23',size:'16 MB',dur:'0:25',src:'',cover:'assets/styles/2d-06.jpg'},
+{id:'vs32',kind:'video',name:'山间云海航拍',date:'2026-12-23',size:'41 MB',dur:'0:30',src:'',cover:'assets/styles/2d-07.jpg'},
+{id:'vs33',kind:'video',name:'霓虹招牌闪烁',date:'2026-12-23',size:'14 MB',dur:'0:07',src:'',cover:'assets/styles/real-25.jpg'},
+{id:'vs34',kind:'video',name:'街舞动作捕捉',date:'2026-12-19',size:'26 MB',dur:'0:14',src:'',cover:'assets/styles/2d-03.jpg'},
+{id:'vs35',kind:'video',name:'落日公路驾驶',date:'2026-12-19',size:'33 MB',dur:'0:16',src:'',cover:'assets/styles/real-24.jpg'},
+{id:'vs36',kind:'audio',name:'节日氛围钢琴',date:'2026-12-25',size:'3.4 MB',dur:'1:20',src:'',cover:'assets/styles/2d-02.jpg'},
+{id:'vs37',kind:'audio',name:'市集环境音',date:'2026-12-25',size:'2.1 MB',dur:'0:45',src:'',cover:'assets/styles/real-19.jpg'},
+{id:'vs38',kind:'audio',name:'古风笛子独奏',date:'2026-12-25',size:'4.2 MB',dur:'1:48',src:'',cover:'assets/styles/2d-21.jpg'},
+{id:'vs39',kind:'audio',name:'雨声白噪音',date:'2026-12-25',size:'5.6 MB',dur:'2:30',src:'',cover:'assets/styles/2d-12.jpg'},
+{id:'vs40',kind:'audio',name:'悬疑氛围垫乐',date:'2026-12-25',size:'2.8 MB',dur:'1:05',src:'',cover:'assets/styles/real-15.jpg'},
+{id:'vs41',kind:'audio',name:'治愈吉他指弹',date:'2026-12-25',size:'3.9 MB',dur:'1:36',src:'',cover:'assets/styles/2d-16.jpg'},
+{id:'vs42',kind:'audio',name:'城市清晨鸟鸣',date:'2026-12-21',size:'1.6 MB',dur:'0:40',src:'',cover:'assets/styles/2d-07.jpg'},
+{id:'vs43',kind:'audio',name:'电子律动Loop',date:'2026-12-21',size:'2.4 MB',dur:'0:32',src:'',cover:'assets/styles/2d-17.jpg'},
+{id:'vs44',kind:'audio',name:'海浪与海鸥',date:'2026-12-21',size:'3.1 MB',dur:'1:12',src:'',cover:'assets/styles/2d-14.jpg'},
+{id:'vs45',kind:'audio',name:'儿童合唱片段',date:'2026-12-21',size:'2.7 MB',dur:'0:58',src:'',cover:'assets/styles/2d-23.jpg'},
+{id:'vs46',kind:'audio',name:'旁白试音-女声',date:'2026-12-21',size:'0.9 MB',dur:'0:22',src:'',cover:'assets/styles/real-10.jpg'},
+{id:'vs47',kind:'short',name:'巷口的早餐摊 第3集',date:'2026-12-26',size:'58 MB',dur:'1:47',src:'',cover:'assets/styles/real-19.jpg'},
+{id:'vs48',kind:'short',name:'重生后我开了茶馆 第1集',date:'2026-12-26',size:'64 MB',dur:'2:05',src:'',cover:'assets/styles/real-11.jpg'},
+{id:'vs49',kind:'short',name:'县城卤菜摊 第5集',date:'2026-12-26',size:'52 MB',dur:'1:38',src:'',cover:'assets/styles/real-16.jpg'},
+{id:'vs50',kind:'short',name:'她的读心术 第2集',date:'2026-12-26',size:'49 MB',dur:'1:29',src:'',cover:'assets/styles/real-15.jpg'},
+{id:'vs51',kind:'short',name:'山海小妖怪 第4集',date:'2026-12-26',size:'71 MB',dur:'2:16',src:'',cover:'assets/styles/2d-22.jpg'},
+{id:'vs52',kind:'short',name:'奶奶的旧收音机',date:'2026-12-26',size:'45 MB',dur:'1:52',src:'',cover:'assets/styles/real-23.jpg'},
+{id:'vs53',kind:'short',name:'夜班便利店 第6集',date:'2026-12-22',size:'56 MB',dur:'1:44',src:'',cover:'assets/styles/real-21.jpg'},
+{id:'vs54',kind:'short',name:'替嫁新娘 第1集',date:'2026-12-22',size:'68 MB',dur:'2:21',src:'',cover:'assets/styles/real-14.jpg'},
+{id:'vs55',kind:'short',name:'小镇邮差 第2集',date:'2026-12-22',size:'43 MB',dur:'1:31',src:'',cover:'assets/styles/2d-11.jpg'},
+{id:'vs56',kind:'short',name:'雾桥来信 第3集',date:'2026-12-22',size:'61 MB',dur:'2:02',src:'',cover:'assets/styles/2d-20.jpg'},
+{id:'vs57',kind:'short',name:'面馆打烊之后',date:'2026-12-22',size:'39 MB',dur:'1:18',src:'',cover:'assets/styles/real-18.jpg'},
+{id:'vs58',kind:'3d',name:'客厅机位预演',date:'2026-12-24',size:'8.6 MB',dur:'',src:'',cover:'assets/styles/3d-10.jpg'},
+{id:'vs59',kind:'3d',name:'街道追逐走位',date:'2026-12-24',size:'11 MB',dur:'',src:'',cover:'assets/styles/3d-06.jpg'},
+{id:'vs60',kind:'3d',name:'宫殿大殿布局',date:'2026-12-24',size:'14 MB',dur:'',src:'',cover:'assets/styles/3d-02.jpg'},
+{id:'vs61',kind:'3d',name:'森林小屋场景',date:'2026-12-24',size:'7.9 MB',dur:'',src:'',cover:'assets/styles/3d-01.jpg'},
+{id:'vs62',kind:'3d',name:'擂台对决机位',date:'2026-12-24',size:'9.4 MB',dur:'',src:'',cover:'assets/styles/3d-09.jpg'},
+{id:'vs63',kind:'3d',name:'咖啡馆双人对话',date:'2026-12-24',size:'6.2 MB',dur:'',src:'',cover:'assets/styles/3d-08.jpg'},
+{id:'vs64',kind:'3d',name:'天台夜景预演',date:'2026-12-20',size:'8.1 MB',dur:'',src:'',cover:'assets/styles/3d-07.jpg'},
+{id:'vs65',kind:'3d',name:'渡口送别走位',date:'2026-12-20',size:'10 MB',dur:'',src:'',cover:'assets/styles/3d-05.jpg'},
+{id:'vs66',kind:'3d',name:'书房内景搭建',date:'2026-12-20',size:'5.7 MB',dur:'',src:'',cover:'assets/styles/3d-03.jpg'},
+{id:'vs67',kind:'3d',name:'雪原营地预演',date:'2026-12-20',size:'12 MB',dur:'',src:'',cover:'assets/styles/3d-04.jpg'},
+{id:'vs68',kind:'3d',name:'巷战机位测试',date:'2026-12-20',size:'9.8 MB',dur:'',src:'',cover:'assets/styles/2d-24.jpg'},
+{id:'vs69',kind:'image',name:'跨年海报-烟花',date:'2026-12-26',size:'4.8 MB',dur:'',src:'',cover:'assets/styles/real-07.jpg'},
+{id:'vs70',kind:'image',name:'冬装穿搭图',date:'2026-12-24',size:'3.3 MB',dur:'',src:'',cover:'assets/styles/real-06.jpg'},
+{id:'vs71',kind:'image',name:'老街晨光',date:'2026-12-20',size:'4.0 MB',dur:'',src:'',cover:'assets/styles/real-21.jpg'},
+{id:'vs72',kind:'image',name:'角色设定-少年侠客',date:'2026-12-20',size:'5.2 MB',dur:'',src:'',cover:'assets/styles/2d-01.jpg'},
+{id:'vs73',kind:'video',name:'烟花绽放特写',date:'2026-12-26',size:'19 MB',dur:'0:06',src:'',cover:'assets/styles/2d-15.jpg'},
+{id:'vs74',kind:'video',name:'雪地脚印跟拍',date:'2026-12-23',size:'15 MB',dur:'0:11',src:'',cover:'assets/styles/2d-16.jpg'},
+{id:'vs75',kind:'video',name:'旋转木马夜景',date:'2026-12-23',size:'21 MB',dur:'0:13',src:'',cover:'assets/styles/2d-12.jpg'},
+{id:'vs76',kind:'video',name:'渔船归港',date:'2026-12-19',size:'28 MB',dur:'0:17',src:'',cover:'assets/styles/real-21.jpg'},
+{id:'vs77',kind:'video',name:'老茶馆日常',date:'2026-12-19',size:'17 MB',dur:'0:21',src:'',cover:'assets/styles/real-11.jpg'},
+{id:'vs78',kind:'video',name:'山顶日出延时',date:'2026-12-19',size:'36 MB',dur:'0:09',src:'',cover:'assets/styles/real-20.jpg'},
+{id:'vs79',kind:'audio',name:'跨年倒计时音效',date:'2026-12-25',size:'1.2 MB',dur:'0:15',src:'',cover:'assets/styles/2d-08.jpg'},
+{id:'vs80',kind:'audio',name:'雪夜壁炉声',date:'2026-12-21',size:'2.9 MB',dur:'1:40',src:'',cover:'assets/styles/2d-11.jpg'},
+{id:'vs81',kind:'short',name:'跨年夜的饺子馆 第1集',date:'2026-12-26',size:'59 MB',dur:'1:56',src:'',cover:'assets/styles/real-07.jpg'},
+{id:'vs82',kind:'short',name:'雪乡来客 第2集',date:'2026-12-22',size:'47 MB',dur:'1:39',src:'',cover:'assets/styles/2d-07.jpg'},
+{id:'vs83',kind:'3d',name:'跨年舞台走位',date:'2026-12-24',size:'13 MB',dur:'',src:'',cover:'assets/styles/2d-20.jpg'},
+{id:'vs84',kind:'3d',name:'雪村夜景预演',date:'2026-12-20',size:'9.1 MB',dur:'',src:'',cover:'assets/styles/2d-16.jpg'}];
 const VISUAL_SUBCATS=['图片','视频','音频','短片','3D'];
 const KIND_LABEL={image:'图片',video:'视频',audio:'音频',short:'短片','3d':'3D'};
 function allVisualItems(){
@@ -1784,7 +1926,7 @@ function renderVisuals(){
 function visualCard(a,assignedCover){
   const checked=state.visualChecked.includes(a.id);
   const poster=assignedCover||a.cover||poolCover('visual-'+a.name+'-'+a.id);
-  const media=(a.src&&(a.kind==='video'||a.kind==='short'))?`<video src="${a.src}" poster="${esc(poster)}" controls style="width:100%;height:85px;object-fit:cover"></video>`:coverHtml(poster,(a.kind==='video'||a.kind==='short')?`<span class="cover-play">${icon('play')}</span>`:'','','height:85px');
+  const media=(a.src&&(a.kind==='video'||a.kind==='short'))?`<video class="asset-video" src="${a.src}" poster="${esc(poster)}" controls></video>`:coverHtml(poster,(a.kind==='video'||a.kind==='short')?`<span class="cover-play">${icon('play')}${a.dur?' '+esc(a.dur):''}</span>`:'');
   return `<div class="card">${media}<div class="body"><b>${esc(a.name)}</b><div class="muted">${KIND_LABEL[a.kind]||a.kind} · ${esc(a.size||'—')}${a.dur?' · '+esc(a.dur):''}</div>${state.visualMulti?`<label style="margin:6px 0"><input type="checkbox" ${checked?'checked':''} style="width:auto" onchange="toggleAssetCheck('${a.id}',this.checked)"> 选中</label>`:''}</div></div>`;
 }
 function toggleAssetCheck(id,on){state.visualChecked=on?state.visualChecked.concat(id):state.visualChecked.filter(x=>x!==id)}
@@ -1802,13 +1944,29 @@ function downloadAsset(id){const a=allVisualItems().find(x=>x.id===id);if(!a)ret
 function sendAssetToCanvas(id){const a=allVisualItems().find(x=>x.id===id);let p=currentProject()||LS.get('pavo_projects',[])[0];if(!p)p=createProjectObj('未命名项目','画布项目');editingId=p.id;go('editor',p.id);addNode(a&&(a.kind==='video'||a.kind==='short')?'视频':'图片',a?a.name:'资产',undefined,undefined,(a&&a.kind==='image')?a.src:'')}
 function visualUpload(e){const f=e.target.files&&e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const assets=LS.get('pavo_assets',[]);assets.unshift({id:'up'+Date.now(),kind:'image',name:f.name,src:r.result,source:'上传'});LS.set('pavo_assets',assets);renderVisuals()};r.readAsDataURL(f)}
 // Subjects
-const SUBJECT_SEED=[{name:'林黛玉',type:'角色',tag:'角色-古风',count:7},{name:'孙悟空',type:'角色',tag:'角色-神话',count:6},{name:'哪吒',type:'角色',tag:'角色-神话',count:5},{name:'白娘子',type:'角色',tag:'角色-古风',count:4},{name:'花木兰',type:'角色',tag:'角色-古风',count:6},{name:'诸葛亮',type:'角色',tag:'角色-历史',count:5},{name:'李白',type:'角色',tag:'角色-历史',count:4},{name:'嫦娥',type:'角色',tag:'角色-神话',count:3},{name:'江南小镇',type:'场景',tag:'场景-写实',count:5},{name:'竹林深处',type:'场景',tag:'场景-国风',count:4},{name:'古城街道',type:'场景',tag:'场景-古风',count:6},{name:'青花瓷瓶',type:'道具',tag:'道具-器物',count:3}];
+const SUBJECT_SEED=[{name:'林黛玉',type:'角色',tag:'角色-古风',count:7},{name:'孙悟空',type:'角色',tag:'角色-神话',count:6},{name:'哪吒',type:'角色',tag:'角色-神话',count:5},{name:'白娘子',type:'角色',tag:'角色-古风',count:4},{name:'花木兰',type:'角色',tag:'角色-古风',count:6},{name:'诸葛亮',type:'角色',tag:'角色-历史',count:5},{name:'李白',type:'角色',tag:'角色-历史',count:4},{name:'嫦娥',type:'角色',tag:'角色-神话',count:3},{name:'江南小镇',type:'场景',tag:'场景-写实',count:5},{name:'竹林深处',type:'场景',tag:'场景-国风',count:4},{name:'古城街道',type:'场景',tag:'场景-古风',count:6},{name:'青花瓷瓶',type:'道具',tag:'道具-器物',count:3},{name:'苏轼',type:'角色',tag:'角色-历史',count:5},{name:'武松',type:'角色',tag:'角色-古典',count:6},{name:'貂蝉',type:'角色',tag:'角色-古典',count:4},{name:'岳飞',type:'角色',tag:'角色-历史',count:5},{name:'杨贵妃',type:'角色',tag:'角色-古风',count:4},{name:'关羽',type:'角色',tag:'角色-历史',count:6},{name:'雪山之巅',type:'场景',tag:'场景-自然',count:4},{name:'海边渔村',type:'场景',tag:'场景-写实',count:5},{name:'老北京胡同',type:'场景',tag:'场景-写实',count:6},{name:'敦煌石窟',type:'场景',tag:'场景-古风',count:5},{name:'西湖断桥',type:'场景',tag:'场景-国风',count:4},{name:'长城烽火台',type:'场景',tag:'场景-历史',count:5},{name:'徽州古村',type:'场景',tag:'场景-古风',count:4},{name:'大漠孤烟',type:'场景',tag:'场景-自然',count:3},{name:'樱花庭院',type:'场景',tag:'场景-日系',count:5},{name:'油纸伞',type:'道具',tag:'道具-器物',count:3},{name:'青铜鼎',type:'道具',tag:'道具-古器',count:2},{name:'玉簪',type:'道具',tag:'道具-首饰',count:4},{name:'折扇',type:'道具',tag:'道具-器物',count:3},{name:'长剑',type:'道具',tag:'道具-兵器',count:5},{name:'古琴',type:'道具',tag:'道具-乐器',count:3},{name:'红灯笼',type:'道具',tag:'道具-器物',count:4},{name:'酒葫芦',type:'道具',tag:'道具-器物',count:2},{name:'狼毫毛笔',type:'道具',tag:'道具-文房',count:3},{name:'罗盘',type:'道具',tag:'道具-器物',count:2},{name:'绣花鞋',type:'道具',tag:'道具-服饰',count:3}];
 function allSubjects(){return SUBJECT_SEED.concat(LS.get('pavo_subjects',[]))}
 function setSubjectTab(t){state.subjectTab=t;$$('#subject-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.sutab===t));renderSubjects()}
 function renderSubjects(){const el=$('#subject-grid');if(!el)return;const all=allSubjects();const subjectCovers=distinctCovers(all,x=>SUBJECT_COVERS[x.name],x=>'subject-'+x.name);const coverByItem=new Map(all.map((s,i)=>[s,subjectCovers[i]]));const list=all.filter(s=>s.type===state.subjectTab);el.innerHTML=list.length?list.map(s=>`<div class="card">${coverHtml(coverByItem.get(s))}<div class="body"><b>${esc(s.name)}</b><div class="muted">${esc(s.type)} · <span class="badge">${esc(s.tag)}</span>${s.count?` · ${s.count} 张`:''}</div></div></div>`).join(''):emptyStateHtml('assets/styles/2d-16.jpg','暂无该类主体','新建主体后会显示在这里。')}
 function openSubjectModal(){openModal(`<h3>新建主体</h3><label>名称</label><input id="subj-name"><label>类型</label><select id="subj-type"><option>角色</option><option>场景</option><option>道具</option></select><label>标签</label><select id="subj-tag"><option>角色-动漫</option><option>角色-漫剧</option><option>角色-3D</option><option>角色-写实</option></select><div class="row" style="margin-top:12px"><button class="primary" onclick="saveSubject()">保存</button><button onclick="closeModal()">取消</button></div>`)}
 function saveSubject(){const n=$('#subj-name').value.trim();if(!n)return alert('请填名称');const type=$('#subj-type').value||'角色',tag=$('#subj-tag').value||'角色-动漫';const l=LS.get('pavo_subjects',[]);l.push({name:n,type,tag});LS.set('pavo_subjects',l);closeModal();state.subjectTab=type;$$('#subject-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.sutab===type));renderSubjects();alert('主体已保存（本地）')}
-function renderPublished(){const el=$('#published-list');if(!el)return;const ids=LS.get('pavo_published',[]);const works=WORKS.filter(w=>ids.includes(w.id));const workCovers=distinctCovers(WORKS,x=>WORK_COVERS[x.id],x=>'work-'+x.title);const coverById=new Map(WORKS.map((w,i)=>[w.id,workCovers[i]]));el.innerHTML=works.length?works.map(w=>workCard(w,coverById.get(w.id))).join(''):emptyStateHtml(KEY_COVERS.contest,'暂无已发布作品','在作品详情页点「发布」后会显示在这里。')}
+const PUBLISHED_SAMPLES=[
+{id:101,title:'冬日市集的灯',author:'我',time:'2026-12-25 20:14',tag:'短片',cat:'已发布',dur:'01:36',prompt:'冬日市集灯火与人流，温暖纪实短片',desc:'冬日市集的灯火人间，AI 纪实短片。',tags:['市集', '治愈'],views:'1.2万',likes:'386',cover:'assets/styles/real-19.jpg'},
+{id:102,title:'巷口早餐摊',author:'我',time:'2026-12-24 07:30',tag:'短片',cat:'已发布',dur:'01:47',prompt:'清晨巷口早餐摊的烟火气',desc:'巷口早餐摊开张前的半小时。',tags:['短剧', '市井'],views:'8,431',likes:'274',cover:'assets/styles/real-16.jpg'},
+{id:103,title:'雪山来信',author:'我',time:'2026-12-22 21:05',tag:'短片',cat:'已发布',dur:'02:08',prompt:'雪山脚下收到一封远方的信',desc:'雪山来信，悬疑与温情并行。',tags:['悬疑', '风光'],views:'2.3万',likes:'912',cover:'assets/styles/2d-07.jpg'},
+{id:104,title:'茶馆打烊后',author:'我',time:'2026-12-21 22:40',tag:'短片',cat:'已发布',dur:'01:58',prompt:'茶馆打烊后老板娘的独白',desc:'打烊后的茶馆，故事才刚开始。',tags:['短剧', '都市'],views:'6,208',likes:'198',cover:'assets/styles/real-11.jpg'},
+{id:105,title:'无人机看县城',author:'我',time:'2026-12-20 16:12',tag:'短片',cat:'已发布',dur:'00:52',prompt:'无人机航拍县城全景与河道',desc:'一镜看完一座县城。',tags:['航拍', '县城'],views:'3.7万',likes:'1,204',cover:'assets/styles/2d-14.jpg'},
+{id:106,title:'奶奶的收音机',author:'我',time:'2026-12-18 19:26',tag:'短片',cat:'已发布',dur:'01:52',prompt:'旧收音机里传出几十年前的歌',desc:'奶奶和她的收音机。',tags:['亲情', '年代'],views:'1.8万',likes:'640',cover:'assets/styles/real-23.jpg'},
+{id:107,title:'雾桥',author:'我',time:'2026-12-16 06:48',tag:'短片',cat:'已发布',dur:'02:02',prompt:'清晨雾桥上擦肩而过的两个人',desc:'雾桥之上，错过与重逢。',tags:['文艺', '短片'],views:'9,764',likes:'331',cover:'assets/styles/2d-11.jpg'},
+{id:108,title:'樱花庭院四季',author:'我',time:'2026-12-14 15:33',tag:'短片',cat:'已发布',dur:'01:05',prompt:'同一庭院四季流转延时',desc:'樱花庭院的四季延时。',tags:['延时', '自然'],views:'2.9万',likes:'857',cover:'assets/styles/2d-12.jpg'},
+{id:109,title:'夜班便利店',author:'我',time:'2026-12-12 23:58',tag:'短片',cat:'已发布',dur:'01:44',prompt:'深夜便利店里的人生百态',desc:'夜班便利店，收留每个晚归的人。',tags:['短剧', '都市'],views:'1.5万',likes:'502',cover:'assets/styles/real-15.jpg'},
+{id:110,title:'山海小妖怪日常',author:'我',time:'2026-12-10 18:20',tag:'短片',cat:'已发布',dur:'02:16',prompt:'山海经小妖怪的现代日常',desc:'小妖怪下山打工记。',tags:['动漫', '喜剧'],views:'4.6万',likes:'1,733',cover:'assets/styles/2d-22.jpg'},
+{id:111,title:'渡口送别',author:'我',time:'2026-12-08 17:45',tag:'短片',cat:'已发布',dur:'01:29',prompt:'渡口送别，船开人不散',desc:'渡口一别，各自珍重。',tags:['古风', '短片'],views:'7,315',likes:'246',cover:'assets/styles/2d-21.jpg'},
+{id:112,title:'城市跑者·冬',author:'我',time:'2026-12-06 06:30',tag:'短片',cat:'已发布',dur:'01:01',prompt:'冬日清晨城市晨跑跟拍',desc:'跟着跑者穿过冬日的城市。',tags:['运动', '跟拍'],views:'5,902',likes:'187',cover:'assets/styles/real-18.jpg'},
+{id:113,title:'深夜食堂一碗面',author:'我',time:'2026-12-04 23:12',tag:'短片',cat:'已发布',dur:'01:18',prompt:'深夜食堂一碗阳春面的治愈',desc:'一碗面，治愈一整夜。',tags:['美食', '治愈'],views:'2.1万',likes:'689',cover:'assets/styles/2d-19.jpg'},
+{id:114,title:'长城日出',author:'我',time:'2026-12-02 05:56',tag:'短片',cat:'已发布',dur:'00:47',prompt:'长城烽火台日出航拍',desc:'长城日出，云海翻涌。',tags:['航拍', '风光'],views:'3.2万',likes:'998',cover:'assets/styles/3d-02.jpg'}];
+function publishedCard(w,cover,mine){return `<div class="card" style="cursor:pointer" onclick="go('detail',${w.id})">${coverHtml(cover,`<span class="cover-play">${icon('play')}${w.dur?' '+esc(w.dur):''}</span>`)}<div class="body"><b>${esc(w.title)}</b><div class="muted">${mine?'我发布 · ':''}${esc((w.time||'').slice(0,10))}${w.views?' · 播放 '+esc(w.views):''}${w.likes?' · 点赞 '+esc(w.likes):''}</div></div></div>`}
+function renderPublished(){const el=$('#published-list');if(!el)return;const ids=LS.get('pavo_published',[]);const mine=WORKS.filter(w=>ids.includes(w.id));const all=mine.concat(PUBLISHED_SAMPLES.filter(w=>!ids.includes(w.id)));const covers=distinctCovers(all,x=>WORK_COVERS[x.id]||x.cover||'',x=>'published-'+x.title+'-'+x.id);el.innerHTML=all.map((w,i)=>publishedCard(w,covers[i],mine.includes(w))).join('')}
 // compat alias
 function renderAssets(){renderVisuals()}
 

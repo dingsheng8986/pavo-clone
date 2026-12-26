@@ -1858,6 +1858,48 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     G('delProject')(pid54);
   }
 
+
+  // ---------- R55: V22.19 visuals bigger cards, three tabs filled ----------
+  {
+    const st55=G('getState')();
+    st55.visualTab='created';st55.visualSubcat='图片';G('renderVisuals')();
+    const imgHtml=$id('visual-groups').innerHTML;
+    const imgCards=(imgHtml.match(/class="card"/g)||[]).length;
+    const imgCovers=[...imgHtml.matchAll(/src="(assets\/[^"]+)"/g)].map(m=>m[1]);
+    ok(imgCards>=21&&new Set(imgCovers).size===imgCovers.length,'R55a V22.19 created 图片 filter shows >=16 cards with distinct covers',imgCards+' cards '+imgCovers.length+' covers');
+    st55.visualSubcat='音频';G('renderVisuals')();
+    ok(($id('visual-groups').innerHTML.match(/class="card"/g)||[]).length>=14,'R55b V22.19 created 音频 filter is filled (>=14 cards)');
+    st55.visualTab='subjects';st55.subjectTab='道具';G('renderVisuals')();
+    ok(($id('subject-grid').innerHTML.match(/class="card"/g)||[]).length>=12,'R55c V22.19 subjects 道具 tab is filled (>=12 cards)');
+    st55.visualTab='published';G('renderVisuals')();
+    const pubHtml=$id('published-list').innerHTML;
+    ok((pubHtml.match(/class="card"/g)||[]).length>=14&&pubHtml.includes('冬日市集的灯'),'R55d V22.19 published tab shows >=14 sample works');
+    G('renderDetail')(101);
+    ok(G('getState')().detailWork&&G('getState')().detailWork.id===101&&$id('detail-content').innerHTML.includes('冬日市集的灯'),'R55e V22.19 published sample card opens its real detail view');
+    st55.visualTab='created';st55.visualSubcat='图片';
+  }
+
+
+  // ---------- R56: V22.19 canvas params + disconnect idempotence ----------
+  {
+    const imgPanel=G('nodeParamsHtml')({id:'ndx',type:'图片'},'image');
+    ok(imgPanel.includes('data-node-param="ratio"')&&imgPanel.includes('data-node-param="size"')&&imgPanel.includes('value="2K" selected')&&imgPanel.includes('data-node-param="style"')&&imgPanel.includes('模型'),
+      'R56a V22.19 image node panel: 模型/比例/清晰度（默认2K选中）/风格 selectors present');
+    const vidPanel=G('nodeParamsHtml')({id:'ndy',type:'视频',ratio:'9:16',duration:8},'video');
+    ok(vidPanel.includes('value="9:16" selected')&&vidPanel.includes('value="8" selected'),
+      'R56b V22.19 video node panel: ratio + duration selectors reflect stored node params');
+    G('startCanvasCreation')();
+    const a56=G('addNode')('文本','同步源',180,180);
+    const b56=G('addNode')('图片','同步目标',560,180);
+    const c56=G('connectNodes')(a56.id,b56.id);
+    G('updateNodeParam')(b56.id,'size','4K');
+    const proj56=lsGet('pavo_projects',[]).find(p=>p.nodes.some(n=>n.id===b56.id));
+    ok(proj56&&proj56.nodes.find(n=>n.id===b56.id).size==='4K','R56c V22.19 updateNodeParam persists the chosen size on the node');
+    G('deleteConnection')(c56.id);G('deleteConnection')(c56.id);
+    const proj56b=lsGet('pavo_projects',[]).find(p=>p.id===proj56.id);
+    ok(proj56b.connections.length===0,'R56d V22.19 deleteConnection is idempotent (pointerdown + trailing click disconnect once, no throw)');
+  }
+
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));
   process.exit(fail ? 1 : 0);
