@@ -558,15 +558,40 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   const css35 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
   const covers = ['banner-drama.webp','banner-canvas.webp','banner-brand.webp','contest.webp'];
   ok(covers.every(f=>fs.existsSync(path.join(dir,'assets','covers',f))) && js.includes("const KEY_COVERS=") && html.includes('assets/covers/banner-drama.webp') && html.includes('assets/covers/contest.webp'), 'S35a V22.15 four new self-generated key visuals exist under assets/covers/ (drama/canvas/brand banners + contest) and are wired into index.html + KEY_COVERS; no baked-in text, no original media');
-  ok(js.includes('const COVER_POOL=') && js.includes('function poolCover(seed)') && js.includes('function coverHtml(') && js.includes('const SKILL_COVERS=') && js.includes('const WORK_COVERS=') && js.includes('const FEATURE_COVERS=') && js.includes('const SUBJECT_COVERS=') && js.includes('const VISUAL_COVERS=') && js.includes('const PLAYLET_COVERS='), 'S35b V22.15 cover system: 61-image pool + semantic per-surface maps (skills/works/features/subjects/visuals/playlets) + deterministic poolCover for user items');
-  ok(js.includes('coverHtml(skillCover(s)') && js.includes('coverHtml(workCover(w)') && js.includes('contestFeedCard') && js.includes("coverImg(workCover(w),w.title,'player-img')") && js.includes('emptyStateHtml('), 'S35c V22.15 skill cards, work cards, contest feed card, detail player and empty states render real images (not CSS gradients)');
-  ok(js.includes('function rotateAgentSkills()') && js.includes('state.agentRecOffset=(state.agentRecOffset+4)%12') && js.includes('agent-rec-card') && js.includes('coverImg(skillCover(sk)'), 'S35d V22.15 Agent recommended skills are image cards and 换一批 really rotates through 12 recommendations in batches of 4');
-  ok(js.includes('const r=new FileReader();r.onload=()=>addNode(') && js.includes('asset-picker-thumb') && js.includes("(a&&(a.src||a.cover))||poolCover('asset-'+name)"), 'S35e V22.15 canvas editor upload reads the image into the node (FileReader), asset picker shows thumbnails and carries the asset image into the node');
+  ok(js.includes('const COVER_POOL=') && js.includes('function poolCover(seed)') && js.includes('function distinctCovers(items,preferred,seed,reserved)') && js.includes('function coverHtml(') && js.includes('const SKILL_COVERS=') && js.includes('const WORK_COVERS=') && js.includes('const FEATURE_COVERS=') && js.includes('const SUBJECT_COVERS=') && js.includes('const VISUAL_COVERS=') && js.includes('const PLAYLET_COVERS='), 'S35b V22.15 cover system: 61-image pool + semantic per-surface maps (skills/works/features/subjects/visuals/playlets) + deterministic poolCover + V22.15.1 distinctCovers collision-free surface allocation');
+  ok(js.includes('coverHtml(cover||skillCover(s)') && js.includes('coverHtml(cover||workCover(w)') && js.includes('contestFeedCard') && js.includes("coverImg(workCover(w),w.title,'player-img')") && js.includes('emptyStateHtml('), 'S35c V22.15 skill cards, work cards, contest feed card, detail player and empty states render real images (not CSS gradients)');
+  ok(js.includes('function rotateAgentSkills()') && js.includes('state.agentRecOffset=(state.agentRecOffset+4)%12') && js.includes('agent-rec-card') && js.includes('coverImg(covers[i],nm,\'agent-rec-img\')'), 'S35d V22.15 Agent recommended skills are image cards and 换一批 really rotates through 12 recommendations in batches of 4');
+  ok(js.includes('const r=new FileReader();r.onload=()=>addNode(') && js.includes('asset-picker-thumb') && js.includes('distinctCovers(items,a=>a.cover||a.src') && js.includes('coverImg(covers[i],a.name'), 'S35e V22.15 canvas editor upload reads the image into the node (FileReader), asset picker shows thumbnails and carries the asset image into the node');
   ok(js.includes('function set3DGalleryTab(') && js.includes('function addGalleryToScene(') && js.includes('function addRoleToScene(') && html.includes('id="d3-gallery-panel"') && html.includes('id="d3-roles"'), 'S35f V22.15 3D editor gallery/3D-assets tabs and role tab are wired (thumbnail cards add objects/roles to the scene), no placeholder empty text');
   ok(js.includes('function previewPlayletVoice()') && js.includes('speechSynthesis') && !js.includes('Preview voice</button>')===false, 'S35g V22.15 playlet voice Preview is enabled and speaks via speechSynthesis (honest alert when unsupported)');
   ok(js.includes('function toggleEpListBatch()') && js.includes('function deleteSelectedEpisodes()') && js.includes('epListSelectAll()') && !js.includes('批量选择：原站同款入口，本版暂以逐集管理代替'), 'S35h V22.15 episode-list 批量选择 is real (toggle/select-all/delete-selected with confirm); the old disabled placeholder is gone');
   ok(js.includes("onclick=\"toggleFavWork(${w.id})\"") && js.includes("onclick=\"publishWork(${w.id})\"") && js.includes('onclick="copyPrompt()"') && js.includes("onclick=\"shareWork(${w.id})\""), 'S35i V22.15 detail page exposes favorite/publish/copy-prompt/share actions (found missing by the walkthrough; favorites empty-state already promised detail favorite)');
   ok(css35.includes('.cover-img,.banner-img,.player-img') && css35.includes('.empty-state{') && css35.includes('.agent-rec-grid{') && css35.includes('main{min-width:0}'), 'S35j V22.15 image-layer CSS: cover fill + shade legibility, empty-state/agent-card layouts, narrow-viewport main shrink (no clipped composer)');
+}
+
+// S36: V22.15.1 — duplicate sample covers. Evaluate the real cover maps +
+// allocator from app.js (not a reimplementation) and assert uniqueness.
+{
+  const seg = js.slice(js.indexOf('const KEY_COVERS='), js.indexOf('function coverImg('));
+  const api = new Function(seg + ';return {COVER_POOL,SKILL_COVERS,WORK_COVERS,FEATURE_COVERS,SUBJECT_COVERS,VISUAL_COVERS,PLAYLET_COVERS,distinctCovers};')();
+  const uniq = a => new Set(a).size === a.length;
+  const playlets = [...Object.keys(api.PLAYLET_COVERS), '香江风云', '重生九幽', '香江风云']
+    .map((title, i) => ({ title, id: 1900000000001 + i }));
+  const playletCovers = api.distinctCovers(playlets, p => api.PLAYLET_COVERS[p.title], p => 'playlet-' + p.title + '-' + p.id);
+  ok(uniq(playletCovers), 'S36a V22.15.1 playlet surface covers are unique, including 香江风云 / 重生九幽 and a repeated preferred title (hash collision linear-probes to an unused pool image)', playletCovers.join(','));
+  const stress = api.distinctCovers(Array.from({length: 61}, (_, i) => i), null, () => 'same-seed');
+  const reserved = api.distinctCovers([{id:1},{id:2}], null, () => 'same-seed', [stress[0]]);
+  const mapSets = [api.SKILL_COVERS, api.WORK_COVERS, api.FEATURE_COVERS, api.SUBJECT_COVERS, api.VISUAL_COVERS, api.PLAYLET_COVERS]
+    .map(m => api.distinctCovers(Object.keys(m), k => m[k], k => 'seed-' + k));
+  ok(api.COVER_POOL.length === 61 && uniq(stress) && !reserved.includes(stress[0]) && uniq(reserved) && mapSets.every(uniq)
+    && js.includes('distinctCovers(samples,p=>PLAYLET_COVERS[p.title]')
+    && js.includes('distinctCovers(list,p=>PLAYLET_COVERS[p.title]')
+    && js.includes('distinctCovers(WORKS,x=>WORK_COVERS[x.id]')
+    && js.includes('distinctCovers(list,s=>SKILL_COVERS[s.name]')
+    && js.includes('distinctCovers(FEATURES,f=>FEATURE_COVERS[f.name]')
+    && js.includes("distinctCovers(list,p=>(p.result&&p.result.type==='image'")
+    && js.includes('distinctCovers(all,x=>SUBJECT_COVERS[x.name]'),
+    'S36b V22.15.1 distinctCovers is wired into playlet/feed/skills/canvas/features/projects/subjects surfaces; 61 same-seed items still get 61 distinct covers and reserved covers are honoured');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

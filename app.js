@@ -4,7 +4,7 @@
 // actually executing before generating (the V22.7 live test verified the
 // SERVED file at ?v=<hash> yet the note proved the EXECUTING tab was a
 // stale build — the stamp closes that gap: read it off the page itself).
-const APP_BUILD='V22.15';
+const APP_BUILD='V22.15.1';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -27,7 +27,27 @@ const FEATURE_COVERS={'一镜到底广告':'assets/styles/real-07.jpg','3D预演
 const SUBJECT_COVERS={'林黛玉':'assets/styles/2d-16.jpg','孙悟空':'assets/styles/2d-22.jpg','哪吒':'assets/styles/3d-07.jpg','白娘子':'assets/styles/3d-01.jpg','花木兰':'assets/styles/real-02.jpg','诸葛亮':'assets/styles/2d-24.jpg','李白':'assets/styles/real-26.jpg','嫦娥':'assets/styles/2d-02.jpg','江南小镇':'assets/styles/2d-11.jpg','竹林深处':'assets/styles/2d-21.jpg','古城街道':'assets/styles/3d-02.jpg','青花瓷瓶':'assets/styles/3d-10.jpg'};
 const VISUAL_COVERS={vs1:'assets/styles/real-08.jpg',vs2:'assets/styles/2d-08.jpg',vs3:'assets/styles/2d-05.jpg',vs4:'assets/styles/real-13.jpg',vs5:'assets/styles/3d-11.jpg',vs6:'assets/styles/2d-18.jpg',vs7:'assets/styles/2d-14.jpg'};
 const PLAYLET_COVERS={'裁决少女':'assets/styles/real-15.jpg','绿茶舍友的现形记':'assets/styles/real-11.jpg','小满面馆 - 5集短剧.docx':'assets/styles/real-19.jpg','三顾草庐拉PG':'assets/styles/2d-21.jpg'};
-function poolCover(seed){const t=String(seed??'pavo');let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return COVER_POOL[Math.abs(h)%COVER_POOL.length]}
+function poolCoverIndex(seed){const t=String(seed??'pavo');let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return Math.abs(h)%COVER_POOL.length}
+function poolCover(seed){return COVER_POOL[poolCoverIndex(seed)]}
+// V22.15.1: cover assignment is collision-free within a visible surface.
+// Preferred/semantic covers are kept when free; on a collision we linear-probe
+// from the item's deterministic hash slot to the next unused pool image.
+// Actual user media (non-pool URLs) is never replaced, but is reserved so a
+// neighbouring fallback cover cannot reuse it. If a surface ever exceeds the
+// 61-image pool, a fresh cycle starts while avoiding an immediate repeat.
+function distinctCovers(items,preferred,seed,reserved){
+  const keep=(reserved||[]).filter(Boolean);let used=new Set(keep),prev='';
+  const probe=start=>{for(let step=0;step<COVER_POOL.length;step++){const cand=COVER_POOL[(start+step)%COVER_POOL.length];if(!used.has(cand))return cand}return ''};
+  return items.map((item,i)=>{
+    const want=preferred?preferred(item,i):'';
+    if(want&&!used.has(want)){used.add(want);prev=want;return want}
+    if(want&&!COVER_POOL.includes(want)){prev=want;return want}
+    const start=poolCoverIndex(seed?seed(item,i):i);
+    let cover=probe(start);
+    if(!cover){used=new Set(keep);if(prev)used.add(prev);cover=probe(start)||COVER_POOL[start]}
+    used.add(cover);prev=cover;return cover;
+  });
+}
 function coverImg(src,alt='',cls='cover-img'){return src?`<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" onerror="this.remove()">`:''}
 function coverHtml(src,inner='',attrs='',style='',extraClass=''){return `<div class="cover has-cover ${extraClass}" style="${style}" ${attrs}>${coverImg(src)}<span class="cover-shade"></span>${inner}</div>`}
 function skillCover(s){return (s&&SKILL_COVERS[s.name])||poolCover('skill-'+((s&&s.name)||''))}
@@ -540,9 +560,9 @@ function isFavSkill(name){return favSkills().includes(name)}
 function toggleFavSkill(name){let f=favSkills();f=f.includes(name)?f.filter(x=>x!==name):f.concat(name);LS.set('pavo_fav_skills',f);renderSkills();renderFavorites()}
 function setSkillTab(t){state.skillTab=t;$$('#skill-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.stab===t));renderSkills()}
 function setSkillCat(c){state.skillCat=c;renderSkills()}
-function skillCard(s,i){
+function skillCard(s,i,cover){
   const fav=isFavSkill(s.name),idx=skillIdx(s.name);
-  return `<div class="card" style="cursor:pointer" onclick="showSkill(${idx})">${coverHtml(skillCover(s),`<button class="fav-star" title="收藏" onclick="event.stopPropagation();toggleFavSkillIdx(${idx})">${fav?'★':'☆'}</button>`)}<div class="body"><b>${esc(s.name)}</b><p style="margin:6px 0">${esc(s.desc||'')}</p><span class="badge">${esc(s.cat)}</span></div></div>`;
+  return `<div class="card" style="cursor:pointer" onclick="showSkill(${idx})">${coverHtml(cover||skillCover(s),`<button class="fav-star" title="收藏" onclick="event.stopPropagation();toggleFavSkillIdx(${idx})">${fav?'★':'☆'}</button>`)}<div class="body"><b>${esc(s.name)}</b><p style="margin:6px 0">${esc(s.desc||'')}</p><span class="badge">${esc(s.cat)}</span></div></div>`;
 }
 function renderSkills(){
   const catsEl=$('#skill-cats');if(!catsEl)return;
@@ -552,7 +572,7 @@ function renderSkills(){
   if(state.skillTab==='fav')list=list.filter(s=>isFavSkill(s.name));
   if(state.skillTab==='mine')list=customSkills();
   list=list.filter(s=>(state.skillCat==='全部'||s.cat===state.skillCat)&&s.name.toLowerCase().includes(q));
-  $('#skill-grid').innerHTML=list.length?list.map((s,i)=>skillCard(s,i)).join(''):emptyStateHtml('assets/styles/2d-14.jpg',state.skillTab==='fav'?'还没有收藏的 Skill':state.skillTab==='mine'?'还没有自建 Skill':'暂无技能',state.skillTab==='fav'?'去精选里点星标收藏。':state.skillTab==='mine'?'用右上角「新建Skill ▾」创建或导入。':'换个分类或关键词试试。');
+  const covers=distinctCovers(list,s=>SKILL_COVERS[s.name],s=>'skill-'+s.name);$('#skill-grid').innerHTML=list.length?list.map((s,i)=>skillCard(s,i,covers[i])).join(''):emptyStateHtml('assets/styles/2d-14.jpg',state.skillTab==='fav'?'还没有收藏的 Skill':state.skillTab==='mine'?'还没有自建 Skill':'暂无技能',state.skillTab==='fav'?'去精选里点星标收藏。':state.skillTab==='mine'?'用右上角「新建Skill ▾」创建或导入。':'换个分类或关键词试试。');
 }
 function showSkill(i){const s=allSkills()[i];if(!s)return;
   openModal(`${coverHtml(skillCover(s),'','','height:240px;border-radius:12px')}<h3 style="margin-top:14px">${esc(s.name)}</h3><p>${esc(s.desc||'')}</p><p class="muted">分类：${esc(s.cat)}</p>${s.updated?`<p class="muted">最后更新时间：${esc(s.updated)}</p>`:''}<div class="row"><button onclick="shareSkillIdx(${i})">分享</button><button class="primary" onclick="useSkill(${i});closeModal()">去使用 Skill</button><button onclick="closeModal()">关闭</button></div>`)}
@@ -611,13 +631,13 @@ const WORKS=[
 function favWorks(){return LS.get('pavo_fav_works',[])}
 function isFavWork(id){return favWorks().includes(id)}
 function toggleFavWork(id){let f=favWorks();f=f.includes(id)?f.filter(x=>x!==id):f.concat(id);LS.set('pavo_fav_works',f);renderFeed();if(state.detailWork&&state.detailWork.id===id)renderDetail(id);renderFavorites()}
-function workCard(w){return `<div class="card" style="cursor:pointer" onclick="go('detail',${w.id})">${coverHtml(workCover(w))}<div class="body"><b>${esc(w.title)}</b><div class="muted">${esc(w.author)}</div></div></div>`}
+function workCard(w,cover){return `<div class="card" style="cursor:pointer" onclick="go('detail',${w.id})">${coverHtml(cover||workCover(w))}<div class="body"><b>${esc(w.title)}</b><div class="muted">${esc(w.author)}</div></div></div>`}
 function contestFeedCard(){return `<div class="card feed-contest" style="cursor:pointer" onclick="go('contest')">${coverHtml(KEY_COVERS.contest,'<span class="cover-label">🏆 第一镜 AI短片创作大赛</span>')}<div class="body"><b>第一镜 AI短片创作大赛</b><div class="muted">Pavo 官方</div></div></div>`}
 function renderFeed(){
   const grid=$('#feed-grid');if(!grid)return;
   const q=($('#feed-search')?.value||'').toLowerCase();
   const list=WORKS.filter(w=>(state.feedTab==='发现'||w.cat===state.feedTab||w.tag===state.feedTab)&&(w.title.toLowerCase().includes(q)||w.author.toLowerCase().includes(q)));
-  const cards=list.map(workCard);
+  const workCovers=distinctCovers(WORKS,x=>WORK_COVERS[x.id],x=>'work-'+x.title);const coverById=new Map(WORKS.map((w,i)=>[w.id,workCovers[i]]));const cards=list.map(w=>workCard(w,coverById.get(w.id)));
   if(state.feedTab==='发现'&&!q)cards.unshift(contestFeedCard());
   grid.innerHTML=cards.length?cards.join(''):emptyStateHtml('assets/styles/2d-07.jpg','没有匹配的作品','换个关键词或分类试试。');
 }
@@ -635,7 +655,7 @@ function renderDetail(id){
   <h2 style="margin-top:14px">${esc(w.title)}</h2>
   <p class="muted">更新时间：${w.time} <span class="badge">含AI生成内容</span></p>
   <div class="row"><button onclick="toggleFavWork(${w.id})">${isFavWork(w.id)?'★ 已收藏':'☆ 收藏作品'}</button><button onclick="publishWork(${w.id})">发布</button><button onclick="copyPrompt()">复制提示词</button><button onclick="shareWork(${w.id})">分享</button></div>
-  <div class="filmstrip" style="margin-top:18px">${WORKS.map(r=>`<div class="film" onclick="go('detail',${r.id})">${coverHtml(workCover(r),'','','height:80px')}<div style="padding:6px"><b style="font-size:13px">${esc(r.title)}</b><div class="muted">${esc(r.author)}</div></div></div>`).join('')}</div>`;
+  <div class="filmstrip" style="margin-top:18px">${(()=>{const covers=distinctCovers(WORKS,x=>WORK_COVERS[x.id],x=>'work-'+x.title);return WORKS.map((r,i)=>`<div class="film" onclick="go('detail',${r.id})">${coverHtml(covers[i],'','','height:80px')}<div style="padding:6px"><b style="font-size:13px">${esc(r.title)}</b><div class="muted">${esc(r.author)}</div></div></div>`).join('')})()}</div>`;
 }
 function publishWork(id){const l=LS.get('pavo_published',[]);if(!l.includes(id)){l.push(id);LS.set('pavo_published',l)}alert('已发布（本地），可在创作资产 → 已发布 查看');renderDetail(id)}
 function togglePlay(){
@@ -653,7 +673,7 @@ function renderFavorites(){
   const works=WORKS.filter(w=>isFavWork(w.id));
   fw.innerHTML=works.length?works.map(workCard).join(''):emptyStateHtml('assets/styles/2d-04.jpg','还没有收藏作品','在作品详情或首页卡片点收藏。');
   const skills=allSkills().filter(s=>isFavSkill(s.name));
-  fs.innerHTML=skills.length?skills.map((s,i)=>skillCard(s,i)).join(''):emptyStateHtml('assets/styles/2d-13.jpg','还没有收藏的 Skill','去 Skill 广场点星标收藏。');
+  const covers=distinctCovers(skills,s=>SKILL_COVERS[s.name],s=>'skill-'+s.name);fs.innerHTML=skills.length?skills.map((s,i)=>skillCard(s,i,covers[i])).join(''):emptyStateHtml('assets/styles/2d-13.jpg','还没有收藏的 Skill','去 Skill 广场点星标收藏。');
 }
 
 // ---------- Home generation ----------
@@ -692,7 +712,7 @@ const FEATURES=[
 {n:'01',name:'一镜到底广告',desc:'一镜到底运镜的品牌广告片'},{n:'02',name:'3D预演台',desc:'3D 场景预演与机位规划'},{n:'03',name:'AI战斗大师',desc:'战斗场面动作编排与导演'},{n:'04',name:'可视化教学',desc:'学科知识 3D 可视化教学视频'},{n:'05',name:'选角导演与角色设定',desc:'剧本角色选角与形象设定'},{n:'06',name:'视频编辑',desc:'素材剪辑与视频合成'}];
 const FEATURE_SKILL_CHIPS=['AI战斗导演','高转化时尚模特图','第一视角FPV穿越生','韦斯·安德森风格短片','原创潮玩角色设计'];
 function useSkillByName(name){const i=skillIdx(name);if(i>=0)useSkill(i);else go('skills')}
-function renderFeatures(){const el=$('#feature-strip');if(!el)return;el.innerHTML=FEATURES.map((f,i)=>`<div class="card" style="cursor:pointer" onclick="startTypedProject('${f.name}')">${coverHtml(FEATURE_COVERS[f.name]||poolCover('feature-'+f.name),'','','height:90px')}<div class="body"><span class="badge">${f.n}</span> <b>${f.name}</b><div class="muted">${f.desc}</div></div></div>`).join('');
+function renderFeatures(){const el=$('#feature-strip');if(!el)return;const covers=distinctCovers(FEATURES,f=>FEATURE_COVERS[f.name],f=>'feature-'+f.name);el.innerHTML=FEATURES.map((f,i)=>`<div class="card" style="cursor:pointer" onclick="startTypedProject('${f.name}')">${coverHtml(covers[i],'','','height:90px')}<div class="body"><span class="badge">${f.n}</span> <b>${f.name}</b><div class="muted">${f.desc}</div></div></div>`).join('');
   const fs=$('#feature-skills');if(fs)fs.innerHTML=FEATURE_SKILL_CHIPS.map(n=>`<button onclick="useSkillByName('${n}')">${n}</button>`).join('')+`<button onclick="go('skills')">更多Skill →</button>`}
 function startTypedProject(type){const p=createProjectObj(type+' 项目',type);state.chatProjectId=p.id;go('chat');renderChatProjects();const cp=$('#chat-prompt');if(cp)cp.value='用「'+type+'」创作：';alert('已新建「'+type+'」项目，并打开创作工作台')}
 function startCanvasCreation(){const p=createProjectObj('未命名项目','画布项目');editingId=p.id;go('editor',p.id)}
@@ -702,7 +722,7 @@ function renderProjects(){
   renderFeatures();
   const el=$('#project-list');if(!el)return;
   const list=LS.get('pavo_projects',[]);
-  el.innerHTML=list.length?list.map(p=>`<div class="card" style="cursor:pointer" onclick="go('editor',${p.id})">${coverHtml((p.result&&p.result.type==='image'&&p.result.url)?p.result.url:poolCover('project-'+p.title+'-'+p.id))}<div class="body"><div class="row between"><b>${esc(p.title)}</b><span style="position:relative"><button onclick="event.stopPropagation();toggleProjectMenu(event,${p.id})">⋯</button><span id="proj-menu-${p.id}" class="popmenu inmenu"><button onclick="event.stopPropagation();go('editor',${p.id})">打开</button><button onclick="event.stopPropagation();delProject(${p.id})">删除</button></span></span></div><div class="muted">${esc(p.type||'')} · ${esc(p.model||'')} · ${esc(p.created||'')}</div><div id="status-${p.id}" class="muted">${esc(p.status||'')}</div><div class="progress"><i id="prog-${p.id}" style="width:${p.progress||0}%"></i></div>${resultHtml(p)}${p.error?`<div class="muted">错误：${esc(p.error)}</div>`:''}</div></div>`).join(''):emptyStateHtml(KEY_COVERS.canvas,'暂无项目','点上方「开始创作」或选一个玩法开始。');
+  const covers=distinctCovers(list,p=>(p.result&&p.result.type==='image'&&p.result.url)?p.result.url:'',p=>'project-'+p.title+'-'+p.id);el.innerHTML=list.length?list.map((p,i)=>`<div class="card" style="cursor:pointer" onclick="go('editor',${p.id})">${coverHtml(covers[i])}<div class="body"><div class="row between"><b>${esc(p.title)}</b><span style="position:relative"><button onclick="event.stopPropagation();toggleProjectMenu(event,${p.id})">⋯</button><span id="proj-menu-${p.id}" class="popmenu inmenu"><button onclick="event.stopPropagation();go('editor',${p.id})">打开</button><button onclick="event.stopPropagation();delProject(${p.id})">删除</button></span></span></div><div class="muted">${esc(p.type||'')} · ${esc(p.model||'')} · ${esc(p.created||'')}</div><div id="status-${p.id}" class="muted">${esc(p.status||'')}</div><div class="progress"><i id="prog-${p.id}" style="width:${p.progress||0}%"></i></div>${resultHtml(p)}${p.error?`<div class="muted">错误：${esc(p.error)}</div>`:''}</div></div>`).join(''):emptyStateHtml(KEY_COVERS.canvas,'暂无项目','点上方「开始创作」或选一个玩法开始。');
 }
 function delProject(id){LS.set('pavo_projects',LS.get('pavo_projects',[]).filter(p=>p.id!==id));renderProjects()}
 function toggleProjectMenu(e,id){e.stopPropagation();const m=$('#proj-menu-'+id);if(m)m.classList.toggle('open')}
@@ -758,7 +778,7 @@ function openInfoModal(kind){
 function renderChatProjects(){
   const el=$('#chat-projects');if(!el)return;
   const list=LS.get('pavo_projects',[]);
-  el.innerHTML=list.length?list.map(p=>`<button class="chat-proj ${state.chatProjectId===p.id?'active':''}" onclick="state.chatProjectId=${p.id};renderChatProjects();renderChatResults()"><img class="cp-thumb" src="${esc((p.result&&p.result.type==='image'&&p.result.url)?p.result.url:poolCover('project-'+p.title+'-'+p.id))}" alt="" loading="lazy" onerror="this.remove()"><span class="cp-title">${esc(p.title)}</span></button>`).join(''):emptyStateHtml('assets/styles/2d-14.jpg','暂无项目','点上方「+ 新作品」开始。');
+  const covers=distinctCovers(list,p=>(p.result&&p.result.type==='image'&&p.result.url)?p.result.url:'',p=>'project-'+p.title+'-'+p.id);el.innerHTML=list.length?list.map((p,i)=>`<button class="chat-proj ${state.chatProjectId===p.id?'active':''}" onclick="state.chatProjectId=${p.id};renderChatProjects();renderChatResults()"><img class="cp-thumb" src="${esc(covers[i])}" alt="" loading="lazy" onerror="this.remove()"><span class="cp-title">${esc(p.title)}</span></button>`).join(''):emptyStateHtml('assets/styles/2d-14.jpg','暂无项目','点上方「+ 新作品」开始。');
 }
 function newChatWork(){const p=createProjectObj('新作品 '+(LS.get('pavo_projects',[]).length+1));state.chatProjectId=p.id;renderChatProjects();renderChatResults();const cp=$('#chat-prompt');if(cp)cp.focus()}
 function chatResults(){return LS.get('pavo_chat_results',[])}
@@ -863,7 +883,7 @@ function updateSession(s){saveSessions(agentSessions().map(x=>x.id===s.id?s:x))}
 function renderAgent(){
   const panel=$('#agent-panel');if(!panel)return;
   const s=currentSession();
-  const recs=$('#agent-recs');if(recs){const AGENT_REC_SKILLS=['炫酷一镜到底广告','英语课文与绘本动画','AI漫剧高级运镜','第一视角FPV穿越生','AI战斗导演','高转化时尚模特图','原创潮玩角色设计','国风仙侠短片','音乐MV生成','游戏CG预告','航拍延时大片','美食特写广告'];const off=state.agentRecOffset%AGENT_REC_SKILLS.length;const shown=[0,1,2,3].map(k=>AGENT_REC_SKILLS[(off+k)%AGENT_REC_SKILLS.length]);recs.innerHTML='<div class="agent-rec-grid">'+shown.map(nm=>{const sk=allSkills().find(x=>x.name===nm);return `<button class="agent-rec-card" onclick="agentUseSkill(${skillIdx(nm)})">${coverImg(skillCover(sk),nm,'agent-rec-img')}<span>${esc(nm)}</span></button>`}).join('')+'</div>'}
+  const recs=$('#agent-recs');if(recs){const AGENT_REC_SKILLS=['炫酷一镜到底广告','英语课文与绘本动画','AI漫剧高级运镜','第一视角FPV穿越生','AI战斗导演','高转化时尚模特图','原创潮玩角色设计','国风仙侠短片','音乐MV生成','游戏CG预告','航拍延时大片','美食特写广告'];const off=state.agentRecOffset%AGENT_REC_SKILLS.length;const shown=[0,1,2,3].map(k=>AGENT_REC_SKILLS[(off+k)%AGENT_REC_SKILLS.length]);const recSkills=shown.map(nm=>allSkills().find(x=>x.name===nm));const covers=distinctCovers(recSkills,sk=>sk&&SKILL_COVERS[sk.name],(sk,i)=>'skill-'+shown[i]);recs.innerHTML='<div class="agent-rec-grid">'+shown.map((nm,i)=>`<button class="agent-rec-card" onclick="agentUseSkill(${skillIdx(nm)})">${coverImg(covers[i],nm,'agent-rec-img')}<span>${esc(nm)}</span></button>`).join('')+'</div>'}
   const msgs=$('#agent-msgs');if(msgs)msgs.innerHTML=s.msgs.map(m=>`<div class="amsg ${m.r}"><b>${m.r==='user'?'我':'Agent'}：</b>${esc(m.t)}</div>`).join('');
   const nb=$('#agent-new-btn');if(nb)nb.disabled=s.msgs.length===0;
   const sh=$('#agent-share-btn');if(sh)sh.disabled=s.msgs.length===0;
@@ -936,7 +956,7 @@ function openShortcuts(){openModal(`<h3>快捷键</h3>
 // ---------- Assets picker ----------
 function openAssetPicker(target){
   const items=allVisualItems();
-  openModal('<h3>选择资产（@资产）</h3>'+(items.length?items.map(a=>`<button class="asset-picker-item" onclick="pickAsset('${esc(a.name)}','${target}')">${coverImg(a.cover||a.src||poolCover('asset-'+a.name),a.name,'asset-picker-thumb')}<span>${esc(a.name)} <span class="muted">${esc(a.kind)}</span></span></button>`).join(''):emptyStateHtml('assets/styles/2d-11.jpg','暂无资产','先去创作资产上传或生成。'))+'<button onclick="closeModal()">取消</button>');
+  openModal('<h3>选择资产（@资产）</h3>'+(items.length?(()=>{const covers=distinctCovers(items,a=>a.cover||a.src||'',a=>'asset-'+a.name);return items.map((a,i)=>`<button class="asset-picker-item" onclick="pickAsset('${esc(a.name)}','${target}')">${coverImg(covers[i],a.name,'asset-picker-thumb')}<span>${esc(a.name)} <span class="muted">${esc(a.kind)}</span></span></button>`).join('')})():emptyStateHtml('assets/styles/2d-11.jpg','暂无资产','先去创作资产上传或生成。'))+'<button onclick="closeModal()">取消</button>');
 }
 function pickAsset(name,target){
   closeModal();
@@ -979,12 +999,12 @@ function renderVisuals(){
   let list=allVisualItems().filter(a=>KIND_LABEL[a.kind]===state.visualSubcat);
   const groups={};list.forEach(a=>{(groups[a.date]=groups[a.date]||[]).push(a)});
   const bd=$('#batch-delete-btn');if(bd)bd.style.display=state.visualMulti?'':'none';
-  $('#visual-groups').innerHTML=list.length?Object.keys(groups).sort().reverse().map(d=>`<h4>${esc(d)}</h4><div class="grid">${groups[d].map(a=>visualCard(a)).join('')}</div>`).join(''):emptyStateHtml('assets/styles/2d-11.jpg','暂无资产','生成内容后会自动汇入这里。');
+  const visualCovers=distinctCovers(list,x=>x.src||x.cover||'',x=>'visual-'+x.name+'-'+x.id);const coverByItem=new Map(list.map((a,i)=>[a,visualCovers[i]]));$('#visual-groups').innerHTML=list.length?Object.keys(groups).sort().reverse().map(d=>`<h4>${esc(d)}</h4><div class="grid">${groups[d].map(a=>visualCard(a,coverByItem.get(a))).join('')}</div>`).join(''):emptyStateHtml('assets/styles/2d-11.jpg','暂无资产','生成内容后会自动汇入这里。');
 }
-function visualCard(a){
+function visualCard(a,assignedCover){
   const checked=state.visualChecked.includes(a.id);
-  const poster=a.cover||poolCover('visual-'+a.name+'-'+a.id);
-  const media=(a.src&&(a.kind==='video'||a.kind==='short'))?`<video src="${a.src}" poster="${esc(poster)}" controls style="width:100%;height:85px;object-fit:cover"></video>`:coverHtml(a.src||poster,(a.kind==='video'||a.kind==='short')?'<span class="cover-play">▶</span>':'','','height:85px');
+  const poster=assignedCover||a.cover||poolCover('visual-'+a.name+'-'+a.id);
+  const media=(a.src&&(a.kind==='video'||a.kind==='short'))?`<video src="${a.src}" poster="${esc(poster)}" controls style="width:100%;height:85px;object-fit:cover"></video>`:coverHtml(poster,(a.kind==='video'||a.kind==='short')?'<span class="cover-play">▶</span>':'','','height:85px');
   return `<div class="card">${media}<div class="body"><b>${esc(a.name)}</b><div class="muted">${KIND_LABEL[a.kind]||a.kind} · ${esc(a.size||'—')}${a.dur?' · '+esc(a.dur):''}</div>${state.visualMulti?`<label style="margin:6px 0"><input type="checkbox" ${checked?'checked':''} style="width:auto" onchange="toggleAssetCheck('${a.id}',this.checked)"> 选中</label>`:''}</div></div>`;
 }
 function toggleAssetCheck(id,on){state.visualChecked=on?state.visualChecked.concat(id):state.visualChecked.filter(x=>x!==id)}
@@ -1005,10 +1025,10 @@ function visualUpload(e){const f=e.target.files&&e.target.files[0];if(!f)return;
 const SUBJECT_SEED=[{name:'林黛玉',type:'角色',tag:'角色-古风',count:7},{name:'孙悟空',type:'角色',tag:'角色-神话',count:6},{name:'哪吒',type:'角色',tag:'角色-神话',count:5},{name:'白娘子',type:'角色',tag:'角色-古风',count:4},{name:'花木兰',type:'角色',tag:'角色-古风',count:6},{name:'诸葛亮',type:'角色',tag:'角色-历史',count:5},{name:'李白',type:'角色',tag:'角色-历史',count:4},{name:'嫦娥',type:'角色',tag:'角色-神话',count:3},{name:'江南小镇',type:'场景',tag:'场景-写实',count:5},{name:'竹林深处',type:'场景',tag:'场景-国风',count:4},{name:'古城街道',type:'场景',tag:'场景-古风',count:6},{name:'青花瓷瓶',type:'道具',tag:'道具-器物',count:3}];
 function allSubjects(){return SUBJECT_SEED.concat(LS.get('pavo_subjects',[]))}
 function setSubjectTab(t){state.subjectTab=t;$$('#subject-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.sutab===t));renderSubjects()}
-function renderSubjects(){const el=$('#subject-grid');if(!el)return;const list=allSubjects().filter(s=>s.type===state.subjectTab);el.innerHTML=list.length?list.map((s,i)=>`<div class="card">${coverHtml(SUBJECT_COVERS[s.name]||poolCover('subject-'+s.name))}<div class="body"><b>${esc(s.name)}</b><div class="muted">${esc(s.type)} · <span class="badge">${esc(s.tag)}</span>${s.count?` · ${s.count} 张`:''}</div></div></div>`).join(''):emptyStateHtml('assets/styles/2d-16.jpg','暂无该类主体','新建主体后会显示在这里。')}
+function renderSubjects(){const el=$('#subject-grid');if(!el)return;const all=allSubjects();const subjectCovers=distinctCovers(all,x=>SUBJECT_COVERS[x.name],x=>'subject-'+x.name);const coverByItem=new Map(all.map((s,i)=>[s,subjectCovers[i]]));const list=all.filter(s=>s.type===state.subjectTab);el.innerHTML=list.length?list.map(s=>`<div class="card">${coverHtml(coverByItem.get(s))}<div class="body"><b>${esc(s.name)}</b><div class="muted">${esc(s.type)} · <span class="badge">${esc(s.tag)}</span>${s.count?` · ${s.count} 张`:''}</div></div></div>`).join(''):emptyStateHtml('assets/styles/2d-16.jpg','暂无该类主体','新建主体后会显示在这里。')}
 function openSubjectModal(){openModal(`<h3>新建主体</h3><label>名称</label><input id="subj-name"><label>类型</label><select id="subj-type"><option>角色</option><option>场景</option><option>道具</option></select><label>标签</label><select id="subj-tag"><option>角色-动漫</option><option>角色-漫剧</option><option>角色-3D</option><option>角色-写实</option></select><div class="row" style="margin-top:12px"><button class="primary" onclick="saveSubject()">保存</button><button onclick="closeModal()">取消</button></div>`)}
 function saveSubject(){const n=$('#subj-name').value.trim();if(!n)return alert('请填名称');const type=$('#subj-type').value||'角色',tag=$('#subj-tag').value||'角色-动漫';const l=LS.get('pavo_subjects',[]);l.push({name:n,type,tag});LS.set('pavo_subjects',l);closeModal();state.subjectTab=type;$$('#subject-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.sutab===type));renderSubjects();alert('主体已保存（本地）')}
-function renderPublished(){const el=$('#published-list');if(!el)return;const ids=LS.get('pavo_published',[]);const works=WORKS.filter(w=>ids.includes(w.id));el.innerHTML=works.length?works.map(workCard).join(''):emptyStateHtml(KEY_COVERS.contest,'暂无已发布作品','在作品详情页点「发布」后会显示在这里。')}
+function renderPublished(){const el=$('#published-list');if(!el)return;const ids=LS.get('pavo_published',[]);const works=WORKS.filter(w=>ids.includes(w.id));const workCovers=distinctCovers(WORKS,x=>WORK_COVERS[x.id],x=>'work-'+x.title);const coverById=new Map(WORKS.map((w,i)=>[w.id,workCovers[i]]));el.innerHTML=works.length?works.map(w=>workCard(w,coverById.get(w.id))).join(''):emptyStateHtml(KEY_COVERS.contest,'暂无已发布作品','在作品详情页点「发布」后会显示在这里。')}
 // compat alias
 function renderAssets(){renderVisuals()}
 
@@ -1021,7 +1041,7 @@ function createNew3DProject(){const item=new3DItem('未命名 3D 项目','');con
 function create3DFromPrompt(){const prompt=$('#d3-prompt').value.trim();if(!prompt)return;const item=new3DItem(prompt.slice(0,24),prompt);const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);render3D();go('3deditor',item.id)}
 function create3D(){const item=new3DItem('未命名3D项目','');const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);render3D();go('3deditor',item.id);return item}
 function createNew3DProject(){const item=new3DItem('未命名3D项目','');const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);state.editing3dId=item.id;go('3deditor',item.id);render3DEditor()}
-function render3D(){seed3DIfNeeded();const el=$('#d3-list');if(!el)return;const list=LS.get('pavo_3d',[]);const newCard=`<div class="card" style="cursor:pointer" onclick="createNew3DProject()">${coverHtml(KEY_COVERS.canvas,'<span class="cover-plus">＋</span>')}<div class="body"><b>新建3D-BOX</b><div class="muted">从空白场景开始预演</div></div></div>`;el.innerHTML=newCard+list.map(d=>`<div class="card">${coverHtml(poolCover('3d-'+d.name+'-'+d.id),'','onclick="go(\'3deditor\','+d.id+')"','cursor:pointer')}<div class="body"><b>${esc(d.name)}</b><div class="muted">${d.created?esc(d.created)+' · ':''}比例 ${esc(d.ratio)} · 时长 ${esc(d.duration)} · ${(d.objects||[]).length} 个物体</div><div class="row" style="margin-top:8px"><button class="primary" onclick="go('3deditor',${d.id})">打开编辑器</button><button onclick="del3D(${d.id})">删除</button></div></div></div>`).join('')}
+function render3D(){seed3DIfNeeded();const el=$('#d3-list');if(!el)return;const list=LS.get('pavo_3d',[]);const newCard=`<div class="card" style="cursor:pointer" onclick="createNew3DProject()">${coverHtml(KEY_COVERS.canvas,'<span class="cover-plus">＋</span>')}<div class="body"><b>新建3D-BOX</b><div class="muted">从空白场景开始预演</div></div></div>`;const covers=distinctCovers(list,null,d=>'3d-'+d.name+'-'+d.id,[KEY_COVERS.canvas]);el.innerHTML=newCard+list.map((d,i)=>`<div class="card">${coverHtml(covers[i],'','onclick="go(\'3deditor\','+d.id+')"','cursor:pointer')}<div class="body"><b>${esc(d.name)}</b><div class="muted">${d.created?esc(d.created)+' · ':''}比例 ${esc(d.ratio)} · 时长 ${esc(d.duration)} · ${(d.objects||[]).length} 个物体</div><div class="row" style="margin-top:8px"><button class="primary" onclick="go('3deditor',${d.id})">打开编辑器</button><button onclick="del3D(${d.id})">删除</button></div></div></div>`).join('')}
 function del3D(id){LS.set('pavo_3d',LS.get('pavo_3d',[]).filter(x=>x.id!==id));render3D()}
 function current3D(){return LS.get('pavo_3d',[]).find(x=>x.id===state.editing3dId)}
 function save3DItem(item){LS.set('pavo_3d',LS.get('pavo_3d',[]).map(x=>x.id===item.id?item:x))}
@@ -1795,19 +1815,19 @@ function renderPlaylet(){
   const b1=$('#pl-list-tab-mine'),b2=$('#pl-list-tab-featured');if(b1)b1.classList.toggle('active',state.playletListTab==='mine');if(b2)b2.classList.toggle('active',state.playletListTab==='featured');
   renderPlayletGrid();renderPlayletManageBar();
 }
-function playletCardHtml(p){
+function playletCardHtml(p,cover){
   const manage=state.playletManage&&state.playletListTab==='mine'&&!p.seedTpl;
   const checked=state.playletChecked.includes(p.id);
-  return `<div class="card">${coverHtml(PLAYLET_COVERS[p.title]||poolCover('playlet-'+p.title+'-'+p.id),(p.sample?'<span class="badge cover-badge">示例</span>':p.seedTpl?'<span class="badge cover-badge">样板</span>':'')+(manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''),'onclick="playletCardClick('+p.id+')"','height:156px;position:relative','pl-epcard')}
+  return `<div class="card">${coverHtml(cover||PLAYLET_COVERS[p.title]||poolCover('playlet-'+p.title+'-'+p.id),(p.sample?'<span class="badge cover-badge">示例</span>':p.seedTpl?'<span class="badge cover-badge">样板</span>':'')+(manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''),'onclick="playletCardClick('+p.id+')"','height:156px;position:relative','pl-epcard')}
   <div class="body"><div class="row between"><b>${esc(p.title)}</b>${(p.sample||p.seedTpl)?'':`<span class="row" style="gap:2px"><button title="重命名" onclick="openRenamePlaylet(${p.id})">✎</button><span style="position:relative"><button onclick="event.stopPropagation();this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button onclick="openRenamePlaylet(${p.id})">重命名</button><button style="color:var(--danger)" onclick="deletePlaylet(${p.id})">删除</button></span></span></span>`}</div>
   <div class="muted">${(p.episodes||[]).length}集 · ${esc(p.created||'')}</div></div></div>`;
 }
 function renderPlayletGrid(){
   const el=$('#pl-project-grid');if(!el)return;
   const fh=$('#pl-featured-head');if(fh)fh.style.display=state.playletListTab==='featured'?'':'none';
-  if(state.playletListTab==='featured'){el.innerHTML=samplePlaylets().map(playletCardHtml).join('');return}
+  if(state.playletListTab==='featured'){const samples=samplePlaylets();const covers=distinctCovers(samples,p=>PLAYLET_COVERS[p.title],p=>'playlet-'+p.title+'-'+p.id);el.innerHTML=samples.map((p,i)=>playletCardHtml(p,covers[i])).join('');return}
   const list=[templatePlaylet(),...playlets()];
-  el.innerHTML=list.length?list.map(playletCardHtml).join(''):'<p class="muted">暂无短剧项目。在上方上传剧本或输入创意，创建你的第一部短剧。</p>';
+  const covers=distinctCovers(list,p=>PLAYLET_COVERS[p.title],p=>'playlet-'+p.title+'-'+p.id);el.innerHTML=list.length?list.map((p,i)=>playletCardHtml(p,covers[i])).join(''):'<p class="muted">暂无短剧项目。在上方上传剧本或输入创意，创建你的第一部短剧。</p>';
 }
 function playletCardClick(id){
   if(state.playletManage&&state.playletListTab==='mine'){togglePlayletCheck(id,!state.playletChecked.includes(id));return}
