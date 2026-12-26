@@ -244,7 +244,7 @@
       </div>
     </aside>
     <div class="editor-center">
-      <div id="canvas-area" class="canvas-area" ondblclick="addNodeAt(event)" onpointerdown="startCanvasPan(event)" onpointermove="moveCanvasPan(event)" onpointerup="endCanvasPan(event)" onpointercancel="endCanvasPan(event)">
+      <div id="canvas-area" class="canvas-area" ondblclick="addNodeAt(event)" onpointerdown="startCanvasPan(event)" onpointermove="moveCanvasPan(event)" onpointerup="endCanvasPan(event)" onpointercancel="endCanvasPan(event)" onwheel="canvasWheel(event)">
         <div id="canvas-nodes"></div>
         <div id="canvas-empty" class="canvas-empty">双击画布自由生成节点</div>
         <div id="quick-cards" class="quick-cards">
@@ -254,20 +254,12 @@
         </div>
         <div id="minimap" class="minimap" style="display:none">小地图</div>
       </div>
+      <div id="node-add-menu" class="editor-menu" role="menu" aria-label="添加节点菜单"></div>
+      <div id="node-context-menu" class="editor-menu" role="menu" aria-label="节点右键菜单"></div>
+      <div id="zoom-menu" class="editor-menu zoom-menu" role="menu" aria-label="缩放菜单"></div>
+      <input type="file" id="editor-upload" accept="image/*" style="display:none" onchange="editorUpload(event)">
       <div class="editor-bottombar">
-        <span style="position:relative"><button class="primary" onclick="toggleAddNodeMenu(event)">＋ 添加节点</button>
-        <span id="add-node-menu" class="popmenu inmenu up">
-          <button onclick="addNode('文本');hideMenus()">文本</button>
-          <button onclick="addNode('图片');hideMenus()">图片</button>
-          <button onclick="addNode('视频');hideMenus()">视频</button>
-          <button onclick="addNode('音频');hideMenus()">音频</button>
-          <button onclick="addNode('视频合成');hideMenus()">视频合成</button>
-          <button onclick="addNode('视频编辑');hideMenus()">视频编辑</button>
-          <button onclick="addNode('导演台');hideMenus()">导演台</button>
-          <b style="padding:6px 10px;display:block">添加资源</b>
-          <label style="margin:0"><input type="file" id="editor-upload" style="display:none" onchange="editorUpload(event)"><span style="display:block;padding:8px 10px;cursor:pointer">上传</span></label>
-          <button onclick="openAssetPicker('editor');hideMenus()">从资产库添加</button>
-        </span></span>
+        <button class="primary" onclick="openToolbarAddMenu(event)">＋ 添加节点</button>
         <button onclick="openAssetPicker('editor')">历史资产</button>
         <button onclick="openShortcuts()">快捷键</button>
         <button onclick="go('visuals');setVisualTab('subjects')">人物素材</button>
@@ -276,7 +268,7 @@
         <button onclick="tidyNodes()" title="整理画布 Alt+Shift+F">整理画布</button>
         <button onclick="toggleMinimap()">画布小地图</button>
         <label style="margin:0"><input type="checkbox" id="grid-snap" style="width:auto" onchange="state.gridSnap=this.checked"> 网格吸附</label>
-        <span class="row" style="gap:4px"><button onclick="setZoom(-10)">−</button><span id="zoom-val">100%</span><button onclick="setZoom(10)">+</button></span>
+        <span class="row" style="gap:4px"><button onclick="setZoom(-10)">−</button><button type="button" id="zoom-val" class="zoom-val-btn" title="缩放菜单" aria-label="缩放菜单" onclick="toggleZoomMenu(event)">100%</button><button onclick="setZoom(10)">+</button></span>
         <span id="conn-actions" class="row" style="gap:4px"></span>
       </div>
     </div>

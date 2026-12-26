@@ -561,7 +561,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes('const COVER_POOL=') && js.includes('function poolCover(seed)') && js.includes('function distinctCovers(items,preferred,seed,reserved)') && js.includes('function coverHtml(') && js.includes('const SKILL_COVERS=') && js.includes('const WORK_COVERS=') && js.includes('const FEATURE_COVERS=') && js.includes('const SUBJECT_COVERS=') && js.includes('const VISUAL_COVERS=') && js.includes('const PLAYLET_COVERS='), 'S35b V22.15 cover system: 61-image pool + semantic per-surface maps (skills/works/features/subjects/visuals/playlets) + deterministic poolCover + V22.15.1 distinctCovers collision-free surface allocation');
   ok(js.includes('coverHtml(cover||skillCover(s)') && js.includes('coverHtml(cover||workCover(w)') && js.includes('contestFeedCard') && js.includes("coverImg(workCover(w),w.title,'player-img')") && js.includes('emptyStateHtml('), 'S35c V22.15 skill cards, work cards, contest feed card, detail player and empty states render real images (not CSS gradients)');
   ok(js.includes('function rotateAgentSkills()') && js.includes('state.agentRecOffset=(state.agentRecOffset+4)%12') && js.includes('agent-rec-card') && js.includes('coverImg(covers[i],nm,\'agent-rec-img\')'), 'S35d V22.15 Agent recommended skills are image cards and 换一批 really rotates through 12 recommendations in batches of 4');
-  ok(js.includes('const r=new FileReader();r.onload=()=>addNode(') && js.includes('asset-picker-thumb') && js.includes('distinctCovers(items,a=>a.cover||a.src') && js.includes('coverImg(covers[i],a.name'), 'S35e V22.15 canvas editor upload reads the image into the node (FileReader), asset picker shows thumbnails and carries the asset image into the node');
+  ok(js.includes('const r=new FileReader();r.onload=()=>finish(r.result)') && js.includes('asset-picker-thumb') && js.includes('distinctCovers(items,a=>a.cover||a.src') && js.includes('coverImg(covers[i],a.name'), 'S35e V22.15 canvas editor upload reads the image into the node (FileReader), asset picker shows thumbnails and carries the asset image into the node');
   ok(js.includes('function set3DGalleryTab(') && js.includes('function addGalleryToScene(') && js.includes('function addRoleToScene(') && html.includes('id="d3-gallery-panel"') && html.includes('id="d3-roles"'), 'S35f V22.15 3D editor gallery/3D-assets tabs and role tab are wired (thumbnail cards add objects/roles to the scene), no placeholder empty text');
   ok(js.includes('function previewPlayletVoice()') && js.includes('speechSynthesis') && !js.includes('Preview voice</button>')===false, 'S35g V22.15 playlet voice Preview is enabled and speaks via speechSynthesis (honest alert when unsupported)');
   ok(js.includes('function toggleEpListBatch()') && js.includes('function deleteSelectedEpisodes()') && js.includes('epListSelectAll()') && !js.includes('批量选择：原站同款入口，本版暂以逐集管理代替'), 'S35h V22.15 episode-list 批量选择 is real (toggle/select-all/delete-selected with confirm); the old disabled placeholder is gone');
@@ -630,12 +630,12 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
     && js.includes("classList.add('agent-open')") && js.includes("classList.remove('agent-open')")
     && !html.includes('id="agent-reopen" class="accent"'),
     'S38b V22.17 Agent collapsed state is a slim 44px vertical rail (never the giant full-width green bar); expanded panel is full-height 435px with a scrolling body and bottom input');
-  ok(css38.includes('.node{width:220px;min-height:96px')
+  ok(css38.includes('.node{width:220px;min-height:150px')
     && css38.includes('.node-text{display:-webkit-box')
     && css38.includes('font-size:13.5px;line-height:1.55')
     && js.includes('zoom:100,panX:0,panY:0')
-    && html.includes('id="zoom-val">100%'),
-    'S38c V22.17 nodes render readable at the 100% default zoom: 220px wide, structured head/type/delete, 13.5px clamped body text (was 180px at 60% = 108px rendered with crammed text)');
+    && html.includes('id="zoom-val" class="zoom-val-btn"') && html.includes('onclick="toggleZoomMenu(event)">100%'),
+    'S38c V22.17/V22.18 nodes render readable at the 100% default zoom: 220px wide, 150px card, title above card, 13.5px clamped body text (was 180px at 60% = 108px rendered with crammed text); zoom percentage is a menu button');
   ok(js.includes('function startNodeDrag(e,id)') && js.includes('function moveNodeDrag(e)') && js.includes('function endNodeDrag()')
     && js.includes('nodeDrag={id,project:p,node:n') && js.includes('const p=nodeDrag.project;const n=nodeDrag.node')
     && js.includes('function startCanvasPan(e)') && js.includes('function centerNode(id)')
@@ -647,6 +647,39 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
     && css38.includes('.editor-bottombar{position:absolute;left:50%;bottom:18px')
     && css38.includes('.editor-bottomleft{position:absolute;left:16px;bottom:18px'),
     'S38e V22.17 left rail is a working panel (rename, wired type/state/search filters, clickable node list, stats, undo/redo) and both toolbars anchor inside the canvas bottom instead of floating in dead space');
+}
+
+// S39: V22.18 — canvas wiring/deletion matched to the original's real
+// hand gestures (operated hands-on on app.pavo-ai.cn/canvas).
+{
+  const css39 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  ok(js.includes('function startWireDrag(e,id)') && js.includes('function moveWireDrag(e)') && js.includes('function endWireDrag(e)')
+    && js.includes("live.setAttribute('class','edge live')") && js.includes('wireTargetAt(e,wireDrag.fromId)')
+    && js.includes("targetEl.classList.add('wire-target')") && js.includes('end={x:target.x,y:nodeCenterY(target)}'),
+    'S39a V22.18 press-drag wiring: live teal bezier follows cursor, target outline highlights, wire end snaps to left-edge midpoint, release on port or body connects');
+  ok(css39.includes('.node .port{width:20px;height:20px') && css39.includes('background:var(--accent)')
+    && css39.includes('.node:hover .port.out,.node.sel .port') && js.includes('class="port out"') && js.includes('>+</button>'),
+    'S39b V22.18 ports are green circular "+" buttons (~20px) at edge midpoints; hover shows right port, selected shows both');
+  ok(js.includes('function openPortAddMenu(fromId,e)') && js.includes("const PORT_ADD_TYPES=['文本','图片','视频','音频']")
+    && js.includes('connectNodes(ctx.fromId,n.id') && js.includes('function addNodeAt(e)') && js.includes('openNodeAddMenu({x:Math.round(pt.x-110)'),
+    'S39c V22.18 click right "+" opens add menu （文本/图片/视频/音频） and the chosen node is created already connected; double-click canvas opens the add menu at that point');
+  ok(css39.includes('#canvas-edges path.edge{fill:none;stroke:#C7CEDD') && css39.includes('path.edge.sel,#canvas-edges path.edge.dragging{stroke:url(#wire-grad)')
+    && js.includes('class="wire-disconnect"') && js.includes('function edgeMidpoint(a,b)'),
+    'S39d V22.18 wires are horizontal S-beziers, light gray at rest, teal gradient when selected or while dragging its node; selected wire gets a midpoint disconnect button');
+  ok(js.includes('function deleteNodeById(id)') && js.includes('function openNodeContextMenu(e,id)')
+    && js.includes('创建副本') && js.includes('添加到工具箱') && js.includes('另存为资产')
+    && css39.includes('.node:hover .node-del,.node.sel .node-del{opacity:1'),
+    'S39e V22.18 node deletion: Backspace/Delete, right-click menu （创建副本/复制/粘贴/删除/添加到工具箱/另存为资产/下载）, plus a visible delete button on the selected node (deliberate user-favoring deviation — the user could not find deletion)');
+  ok(js.includes('function nodeEditPanelHtml(p,n)') && js.includes('ref-chip-badge') && js.includes('ref-chip-preview')
+    && js.includes('function composedNodePrompt(p,n)') && js.includes('const prompt=composedNodePrompt(p,n)')
+    && js.includes("onclick=\"deleteConnection('${c.id}');event.stopPropagation()\""),
+    'S39f V22.18 downstream edit panel below the selected node: reference chips with badge count, hover preview of upstream text, × disconnects; upstream text feeds the downstream generation prompt');
+  ok(js.includes('function toggleZoomMenu(e)') && js.includes('适合屏幕') && js.includes('setZoomTo(50)')
+    && js.includes('function canvasWheel(e)') && js.includes('e.ctrlKey||e.metaKey') && html.includes('onwheel="canvasWheel(event)"'),
+    'S39g V22.18 zoom percentage opens a menu （放大/缩小/适合屏幕/100%/50%) and Ctrl+wheel zooms around the cursor');
+  ok(js.includes('function nodeTitle(p,n)') && js.includes('class="node-title"') && js.includes('node-bigicon')
+    && js.includes('const ADD_NODE_TYPES=') && js.includes('add-node-item'),
+    'S39h V22.18 node form: title outside above the card (icon + type + number), big icon + shortcut entry inside; add-menu items carry icon+name+one-line description');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

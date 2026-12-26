@@ -598,6 +598,70 @@ h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
   .node{width:200px}
   .quick-cards{flex-direction:column;width:min(320px,calc(100% - 32px))}
 }
+
+/* --- V22.18 canvas wiring + deletion (original hand gestures) ---
+   Green circular "+" ports, live teal bezier, gray S-wires at rest,
+   title above the card, downstream reference chips, visible selected-node
+   delete affordance (deliberate user-favoring deviation, see QA.md). */
+.node{width:220px;min-height:150px;padding:0;background:transparent;border:none;box-shadow:none;overflow:visible}
+.node-card{position:relative;min-height:150px;padding:16px 16px 14px;background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,0) 50%),var(--surface2);border:1px solid var(--border-strong);border-radius:14px;box-shadow:var(--inner-hi),var(--shadow-sm);display:flex;flex-direction:column}
+.node.sel{outline:none}
+.node.sel .node-card{outline:2px solid var(--accent);outline-offset:1px}
+.node.wire-target .node-card{outline:2px solid #2DD4BF;outline-offset:2px}
+.node-title{position:absolute;left:2px;top:-27px;display:flex;align-items:center;gap:6px;color:var(--text2);font-size:12.5px;font-weight:600;white-space:nowrap;pointer-events:none}
+.node-title .ic{width:15px;height:15px;color:var(--accent-soft-text)}
+.node-body{display:flex;flex-direction:column;align-items:flex-start;gap:10px;flex:1;min-height:0}
+.node-bigicon{display:inline-flex;width:42px;height:42px;align-items:center;justify-content:center;border-radius:12px;background:var(--accent-soft);border:1px solid rgba(0,239,179,.28);color:var(--accent-soft-text)}
+.node-bigicon .ic{width:23px;height:23px}
+.node .node-img{height:118px;max-height:118px;margin:0 0 10px}
+.node-shortcut{align-self:flex-start;margin-top:12px;min-height:28px;padding:3px 10px;border-radius:999px;font-size:12px;color:var(--accent-soft-text);background:rgba(0,239,179,.08);border-color:rgba(0,239,179,.28)}
+.node-shortcut:hover{background:var(--accent-soft);border-color:rgba(0,239,179,.45)}
+.node-del{position:absolute;top:8px;right:8px;width:28px;height:28px;min-height:28px;padding:0;border-radius:50%;background:rgba(8,10,15,.72);border:1px solid var(--border-strong);color:var(--text2);font-size:17px;line-height:1;opacity:0;pointer-events:none;z-index:4;transition:opacity var(--dur) var(--ease),background var(--dur) var(--ease),color var(--dur) var(--ease)}
+.node:hover .node-del,.node.sel .node-del{opacity:1;pointer-events:auto}
+.node-del:hover{background:rgba(240,113,111,.18);border-color:rgba(240,113,111,.5);color:var(--danger)}
+.node .port{width:20px;height:20px;min-height:20px;padding:0;top:50%;transform:translateY(-50%);border-radius:50%;background:var(--accent);border:2px solid #0B3D31;color:var(--on-accent);font-size:15px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;cursor:crosshair;opacity:0;pointer-events:none;z-index:6;box-shadow:0 2px 8px rgba(3,5,12,.5);transition:opacity var(--dur) var(--ease),background var(--dur) var(--ease)}
+.node .port.in{left:-10px}
+.node .port.out{right:-10px}
+.node:hover .port.out,.node.sel .port,.node:focus-within .port,#canvas-nodes.wiring .node .port.in{opacity:1;pointer-events:auto}
+.node .port:hover{background:var(--accent-hover)}
+.node .port:active{cursor:grabbing}
+#canvas-edges path.edge{fill:none;stroke:#C7CEDD;stroke-width:1.6;opacity:.82;pointer-events:none}
+#canvas-edges path.edge.sel,#canvas-edges path.edge.dragging{stroke:url(#wire-grad);stroke-width:2.4;opacity:1}
+#canvas-edges path.edge.live{stroke:#2DD4BF;stroke-width:2;opacity:.95;pointer-events:none}
+#canvas-edges path.edge-hit{fill:none;stroke:transparent;stroke-width:16;pointer-events:stroke;cursor:pointer}
+.wire-disconnect{position:absolute;transform:translate(-50%,-50%);width:26px;height:26px;min-height:26px;padding:0;border-radius:50%;background:#05070B;border:1px solid rgba(45,212,191,.65);color:#2DD4BF;display:flex;align-items:center;justify-content:center;z-index:7;box-shadow:var(--shadow-sm)}
+.wire-disconnect:hover{background:#0B2B27;color:#6FF7CF}
+.wire-disconnect .ic{width:14px;height:14px}
+.node-edit{position:absolute;left:0;top:calc(100% + 12px);width:360px;max-width:calc(100vw - 340px);padding:12px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 45%),var(--surface);border:1px solid var(--border-strong);border-radius:14px;box-shadow:var(--shadow);z-index:12;cursor:default}
+.node-edit-refs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:9px}
+.node-edit-label{color:var(--muted);font-size:12px;font-weight:600}
+.ref-chip{position:relative;display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 6px 4px 8px;border-radius:999px;background:var(--accent-soft);border:1px solid rgba(0,239,179,.32);color:var(--accent-soft-text);font-size:12px;font-weight:600}
+.ref-chip-name{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ref-chip-badge{display:inline-flex;min-width:17px;height:17px;align-items:center;justify-content:center;border-radius:999px;background:var(--accent);color:var(--on-accent);font-size:10.5px;font-weight:800}
+.ref-chip-x{width:19px;height:19px;min-height:19px;padding:0;border-radius:50%;border:none;background:rgba(8,10,15,.35);color:var(--accent-soft-text);font-size:13px;line-height:1}
+.ref-chip-x:hover{background:rgba(240,113,111,.22);color:var(--danger)}
+.ref-chip-preview{display:none;position:absolute;left:0;bottom:calc(100% + 8px);width:280px;max-height:150px;overflow:auto;padding:10px 12px;border-radius:10px;background:var(--surface2);border:1px solid var(--border-strong);color:var(--text2);font-size:12.5px;font-weight:400;line-height:1.55;box-shadow:var(--shadow);z-index:20;white-space:pre-wrap;overflow-wrap:anywhere}
+.ref-chip:hover .ref-chip-preview,.ref-chip:focus-within .ref-chip-preview{display:block}
+.node-prompt{min-height:76px;resize:vertical}
+.node-result{margin-top:9px;padding:9px 11px;border-radius:10px;background:rgba(255,255,255,.035);border:1px solid var(--border);color:var(--text2);font-size:12.5px;line-height:1.55;max-height:130px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.node-edit-actions{display:flex;justify-content:space-between;gap:8px;margin-top:10px}
+.node-edit-del{display:inline-flex;align-items:center;gap:5px;color:var(--danger);border-color:rgba(240,113,111,.38);background:rgba(240,113,111,.08)}
+.node-edit-del:hover{background:rgba(240,113,111,.16);border-color:rgba(240,113,111,.55)}
+.editor-menu{position:absolute;display:none;width:272px;max-height:calc(100% - 16px);overflow:auto;padding:6px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 45%),var(--surface2);border:1px solid var(--border-strong);border-radius:14px;box-shadow:var(--shadow);z-index:60}
+.editor-menu.open{display:block}
+.editor-menu-title{padding:7px 10px 5px;color:var(--muted);font-size:12px;font-weight:700}
+.editor-menu-sep{margin:6px 4px;padding:7px 6px 3px;border-top:1px solid var(--border);color:var(--muted);font-size:12px;font-weight:600}
+.editor-menu>button{display:flex;width:100%;align-items:center;text-align:left;border:none;background:transparent;padding:8px 10px;border-radius:9px;min-height:36px;box-shadow:none}
+.editor-menu>button:hover{background:var(--surface3)}
+.editor-menu>button.danger{color:var(--danger)}
+.add-node-item{gap:11px}
+.add-node-ic{display:inline-flex;width:34px;height:34px;flex:0 0 34px;align-items:center;justify-content:center;border-radius:10px;background:var(--accent-soft);color:var(--accent-soft-text)}
+.add-node-copy{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+.add-node-copy b{font-size:13.5px}
+.add-node-copy small{color:var(--muted);font-size:12px;white-space:normal}
+.zoom-menu{width:170px}
+.zoom-val-btn{min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
+@media(max-width:800px){.node{width:220px}.node-edit{width:min(330px,calc(100vw - 210px));max-width:calc(100vw - 210px)}}
 </style></head>
 <body><div class="layout">
 <nav class="side">
@@ -842,7 +906,7 @@ h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
       </div>
     </aside>
     <div class="editor-center">
-      <div id="canvas-area" class="canvas-area" ondblclick="addNodeAt(event)" onpointerdown="startCanvasPan(event)" onpointermove="moveCanvasPan(event)" onpointerup="endCanvasPan(event)" onpointercancel="endCanvasPan(event)">
+      <div id="canvas-area" class="canvas-area" ondblclick="addNodeAt(event)" onpointerdown="startCanvasPan(event)" onpointermove="moveCanvasPan(event)" onpointerup="endCanvasPan(event)" onpointercancel="endCanvasPan(event)" onwheel="canvasWheel(event)">
         <div id="canvas-nodes"></div>
         <div id="canvas-empty" class="canvas-empty">双击画布自由生成节点</div>
         <div id="quick-cards" class="quick-cards">
@@ -852,20 +916,12 @@ h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
         </div>
         <div id="minimap" class="minimap" style="display:none">小地图</div>
       </div>
+      <div id="node-add-menu" class="editor-menu" role="menu" aria-label="添加节点菜单"></div>
+      <div id="node-context-menu" class="editor-menu" role="menu" aria-label="节点右键菜单"></div>
+      <div id="zoom-menu" class="editor-menu zoom-menu" role="menu" aria-label="缩放菜单"></div>
+      <input type="file" id="editor-upload" accept="image/*" style="display:none" onchange="editorUpload(event)">
       <div class="editor-bottombar">
-        <span style="position:relative"><button class="primary" onclick="toggleAddNodeMenu(event)">＋ 添加节点</button>
-        <span id="add-node-menu" class="popmenu inmenu up">
-          <button onclick="addNode('文本');hideMenus()">文本</button>
-          <button onclick="addNode('图片');hideMenus()">图片</button>
-          <button onclick="addNode('视频');hideMenus()">视频</button>
-          <button onclick="addNode('音频');hideMenus()">音频</button>
-          <button onclick="addNode('视频合成');hideMenus()">视频合成</button>
-          <button onclick="addNode('视频编辑');hideMenus()">视频编辑</button>
-          <button onclick="addNode('导演台');hideMenus()">导演台</button>
-          <b style="padding:6px 10px;display:block">添加资源</b>
-          <label style="margin:0"><input type="file" id="editor-upload" style="display:none" onchange="editorUpload(event)"><span style="display:block;padding:8px 10px;cursor:pointer">上传</span></label>
-          <button onclick="openAssetPicker('editor');hideMenus()">从资产库添加</button>
-        </span></span>
+        <button class="primary" onclick="openToolbarAddMenu(event)">＋ 添加节点</button>
         <button onclick="openAssetPicker('editor')">历史资产</button>
         <button onclick="openShortcuts()">快捷键</button>
         <button onclick="go('visuals');setVisualTab('subjects')">人物素材</button>
@@ -874,7 +930,7 @@ h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
         <button onclick="tidyNodes()" title="整理画布 Alt+Shift+F">整理画布</button>
         <button onclick="toggleMinimap()">画布小地图</button>
         <label style="margin:0"><input type="checkbox" id="grid-snap" style="width:auto" onchange="state.gridSnap=this.checked"> 网格吸附</label>
-        <span class="row" style="gap:4px"><button onclick="setZoom(-10)">−</button><span id="zoom-val">100%</span><button onclick="setZoom(10)">+</button></span>
+        <span class="row" style="gap:4px"><button onclick="setZoom(-10)">−</button><button type="button" id="zoom-val" class="zoom-val-btn" title="缩放菜单" aria-label="缩放菜单" onclick="toggleZoomMenu(event)">100%</button><button onclick="setZoom(10)">+</button></span>
         <span id="conn-actions" class="row" style="gap:4px"></span>
       </div>
     </div>
@@ -1111,7 +1167,7 @@ h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
 // actually executing before generating (the V22.7 live test verified the
 // SERVED file at ?v=<hash> yet the note proved the EXECUTING tab was a
 // stale build — the stamp closes that gap: read it off the page itself).
-const APP_BUILD='V22.17';
+const APP_BUILD='V22.18';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -1153,7 +1209,10 @@ const ICON_PATHS={
  pause:'<path d="M8.5 5.5v13M15.5 5.5v13" stroke-width="2.6"/>',
  x:'<path d="m6 6 12 12M18 6 6 18"/>',
  trash:'<path d="M4.5 6.5h15M9.5 6V4.5A1.5 1.5 0 0 1 11 3h2a1.5 1.5 0 0 1 1.5 1.5V6M6.5 6.5l.8 12A2 2 0 0 0 9.3 20.3h5.4a2 2 0 0 0 2-1.8l.8-12M10 10.5v6M14 10.5v6"/>',
- arrowL:'<path d="M19.5 12h-14M11 6l-6 6 6 6"/>'
+ arrowL:'<path d="M19.5 12h-14M11 6l-6 6 6 6"/>',
+ music:'<path d="M9 18.5V6l10-2v11.5"/><circle cx="6.5" cy="18.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/>',
+ copy:'<rect x="8" y="8" width="11" height="12" rx="2"/><path d="M16 8V6.5A1.5 1.5 0 0 0 14.5 5h-8A1.5 1.5 0 0 0 5 6.5v8A1.5 1.5 0 0 0 6.5 16H8"/>',
+ unlink:'<path d="m9 15 6-6"/><path d="M11 6.5 13.5 4a3.5 3.5 0 0 1 5 5L16 11.5M13 17.5 10.5 20a3.5 3.5 0 0 1-5-5L8 12.5"/>'
 };
 function icon(name,cls){return `<svg class="ic${cls?' '+cls:''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name]||''}</svg>`}
 
@@ -1525,7 +1584,7 @@ function openImagePreview(src){if(!src)return;const lb=$('#img-lightbox'),im=$('
 function closeImagePreview(){const lb=$('#img-lightbox');if(lb)lb.classList.remove('open');const im=$('#lb-img');if(im){if(typeof im.removeAttribute==='function')im.removeAttribute('src');else im.src=''}}
 document.addEventListener('keydown',e=>{
   if(!e)return;
-  if(e.key==='Escape'||e.keyCode===27){closeImagePreview();return}
+  if(e.key==='Escape'||e.keyCode===27){closeImagePreview();closeEditorMenus();return}
   // Editor shortcuts (V11): only on the canvas editor, not while typing in a field, not over an open modal.
   const inEditor=(location.hash||'').startsWith('#/editor');
   const tag=((e.target&&e.target.tagName)||'').toLowerCase();
@@ -1969,14 +2028,14 @@ function snapEditor(p){if(!p)return;(editorHistory[p.id]=editorHistory[p.id]||[]
 function applyEditorSnap(p,snap){const s=JSON.parse(snap);p.nodes=s.nodes;p.connections=s.connections;state.selectedConn=null;state.pendingPort=null;state.selectedNode=null;saveProject(p);renderEditor()}
 function undoEditor(){const p=currentProject();if(!p)return;const h=editorHistory[p.id]||[];if(!h.length)return;(editorFuture[p.id]=editorFuture[p.id]||[]).push(JSON.stringify({nodes:p.nodes||[],connections:p.connections||[]}));applyEditorSnap(p,h.pop())}
 function redoEditor(){const p=currentProject();if(!p)return;const f=editorFuture[p.id]||[];if(!f.length)return;(editorHistory[p.id]=editorHistory[p.id]||[]).push(JSON.stringify({nodes:p.nodes||[],connections:p.connections||[]}));applyEditorSnap(p,f.pop())}
-function selectNode(id){if(Date.now()<suppressNodeClickUntil)return;state.selectedNode=(state.selectedNode===id)?null:id;renderEditor()}
-function duplicateNode(){const p=currentProject();if(!p||!state.selectedNode)return;const n=nodeById(p,state.selectedNode);if(!n)return;snapEditor(p);const c=Object.assign({},n,{id:'nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),x:n.x+24,y:n.y+24});p.nodes.push(c);state.selectedNode=c.id;saveProject(p);renderEditor()}
+function selectNode(id){if(Date.now()<suppressNodeClickUntil)return;state.selectedNode=id;state.selectedConn=null;renderEditor()}
+function duplicateNode(id){const p=currentProject();const srcId=id||state.selectedNode;if(!p||!srcId)return null;const n=nodeById(p,srcId);if(!n)return null;snapEditor(p);const c=JSON.parse(JSON.stringify(n));c.id='nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);c.x=n.x+28;c.y=n.y+28;delete c.generating;p.nodes.push(c);state.selectedNode=c.id;state.selectedConn=null;saveProject(p);renderEditor();return c}
 function fitCanvas(){
   const p=currentProject();const nodes=p?(p.nodes||[]):[];
   if(!nodes.length){state.zoom=100;state.panX=0;state.panY=0;renderEditor();return}
   const areaEl=$('#canvas-area');const vw=(areaEl&&areaEl.clientWidth)||900,vh=(areaEl&&areaEl.clientHeight)||520;
   let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
-  nodes.forEach(n=>{minX=Math.min(minX,n.x);minY=Math.min(minY,n.y);maxX=Math.max(maxX,n.x+220);maxY=Math.max(maxY,n.y+150)});
+  nodes.forEach(n=>{minX=Math.min(minX,n.x);minY=Math.min(minY,n.y);maxX=Math.max(maxX,n.x+220);maxY=Math.max(maxY,n.y+nodeHeight(n))});
   const bw=Math.max(220,maxX-minX),bh=Math.max(150,maxY-minY);
   const scale=Math.max(.2,Math.min(1,(vw-64)/bw,(vh-150)/bh));
   state.zoom=Math.round(scale*100);
@@ -1984,22 +2043,74 @@ function fitCanvas(){
   state.panY=Math.round((vh-bh*scale)/2-minY*scale);
   renderEditor();
 }
-function editorEdgeD(a,b){const x1=a.x+220,y1=a.y+28,x2=b.x,y2=b.y+28,mx=(x1+x2)/2;return `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`}
+// ---------- V22.18 canvas wiring (original hand gestures) ----------
+// Original interaction measured hands-on: green circular "+" ports,
+// press-drag from the right port with a live teal bezier, target outline
+// highlight + snap to the left-edge midpoint, release on the port OR the
+// target body to connect; click (no drag) on the right "+" opens the
+// add-node menu and the chosen node is created already connected.
+const NODE_TYPE_META={
+  '文本':{icon:'doc',desc:'输入或生成文本内容',shortcut:'写提示词',cap:'llm'},
+  '图片':{icon:'image',desc:'文生图或参考图生成',shortcut:'文生图',cap:'image'},
+  '视频':{icon:'video',desc:'文生视频或图生视频',shortcut:'生成视频',cap:'video'},
+  '音频':{icon:'music',desc:'配音、音乐与音效',shortcut:'生成音频文案',cap:'llm'},
+  '视频合成':{icon:'clapper',desc:'把多个片段合成为成片',shortcut:'合成片段',cap:'video'},
+  '视频编辑':{icon:'screen',desc:'剪辑与调整已有视频',shortcut:'编辑视频',cap:'video'},
+  '导演台':{icon:'bulb',desc:'分镜调度与镜头设计',shortcut:'设计分镜',cap:'llm'}
+};
+function nodeMeta(type){return NODE_TYPE_META[type]||NODE_TYPE_META['文本']}
+function nodeHeight(n){return n&&(n.src||n.resultUrl)?232:150}
+function nodeCenterY(n){return n.y+nodeHeight(n)/2}
+function nodeTitle(p,n){
+  if(n.title)return n.title;
+  let count=0;for(const x of (p.nodes||[])){if(x.type===n.type)count++;if(x.id===n.id)break}
+  return n.type+'节点 '+Math.max(1,count);
+}
+function bezierD(x1,y1,x2,y2){
+  const dx=Math.max(48,Math.abs(x2-x1)*0.5);
+  return `M ${x1} ${y1} C ${x1+dx} ${y1}, ${x2-dx} ${y2}, ${x2} ${y2}`;
+}
+function editorEdgeD(a,b){return bezierD(a.x+220,nodeCenterY(a),b.x,nodeCenterY(b))}
+function edgeMidpoint(a,b){
+  const x1=a.x+220,y1=nodeCenterY(a),x2=b.x,y2=nodeCenterY(b);
+  const dx=Math.max(48,Math.abs(x2-x1)*0.5);
+  const cx1=x1+dx,cy1=y1,cx2=x2-dx,cy2=y2,t=0.5,u=1-t;
+  return{x:u*u*u*x1+3*u*u*t*cx1+3*u*t*t*cx2+t*t*t*x2,
+         y:u*u*u*y1+3*u*u*t*cy1+3*u*t*t*cy2+t*t*t*y2};
+}
 function updateConnectedEdges(nodeId){
   const p=currentProject();if(!p)return;
-  $$('#canvas-edges path').forEach(path=>{
+  $$('#canvas-edges path[data-edge-id]').forEach(path=>{
     const c=(p.connections||[]).find(x=>x.id===path.dataset.edgeId);
-    if(c&&(c.from===nodeId||c.to===nodeId)){const a=nodeById(p,c.from),b=nodeById(p,c.to);if(a&&b)path.setAttribute('d',editorEdgeD(a,b))}
+    if(c&&(c.from===nodeId||c.to===nodeId)){
+      const a=nodeById(p,c.from),b=nodeById(p,c.to);
+      if(a&&b){path.setAttribute('d',editorEdgeD(a,b));path.classList.toggle('dragging',!!nodeDrag)}
+    }
+  });
+  $$('.wire-disconnect').forEach(btn=>{
+    const c=(p.connections||[]).find(x=>x.id===btn.dataset.edgeId);
+    if(c&&(c.from===nodeId||c.to===nodeId)){
+      const a=nodeById(p,c.from),b=nodeById(p,c.to);
+      if(a&&b){const m=edgeMidpoint(a,b);btn.style.left=m.x+'px';btn.style.top=m.y+'px'}
+    }
   });
 }
-let nodeDrag=null,canvasPan=null,suppressNodeClickUntil=0;
+function canvasPointFromClient(clientX,clientY){
+  const areaEl=$('#canvas-area');
+  const rect=areaEl&&areaEl.getBoundingClientRect?areaEl.getBoundingClientRect():{left:0,top:0};
+  const scale=Math.max(.2,(state.zoom||100)/100);
+  return{x:(clientX-rect.left-(state.panX||0))/scale,y:(clientY-rect.top-(state.panY||0))/scale};
+}
+let nodeDrag=null,canvasPan=null,wireDrag=null,suppressNodeClickUntil=0,suppressPortClickUntil=0;
+let editorAddContext=null,nodeClipboard=null;
 function startNodeDrag(e,id){
   if(e.button!==undefined&&e.button!==0)return;
-  if(e.target&&e.target.closest&&e.target.closest('button,input,select,textarea,a,.port'))return;
+  if(e.target&&e.target.closest&&e.target.closest('button,input,select,textarea,a,.port,.node-edit'))return;
   const p=currentProject();const n=p&&nodeById(p,id);if(!n)return;
-  state.selectedNode=id;
+  state.selectedNode=id;state.selectedConn=null;closeEditorMenus();
   nodeDrag={id,project:p,node:n,startX:e.clientX,startY:e.clientY,origX:n.x,origY:n.y,moved:false,snapped:false,el:e.currentTarget};
   if(e.currentTarget&&e.currentTarget.setPointerCapture&&e.pointerId!==undefined){try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}}
+  $$('.node.sel').forEach(el=>{if(el!==e.currentTarget)el.classList.remove('sel')});
   if(e.currentTarget&&e.currentTarget.classList)e.currentTarget.classList.add('sel');
 }
 function moveNodeDrag(e){
@@ -2020,10 +2131,70 @@ function endNodeDrag(){
   const p=nodeDrag.project;const moved=nodeDrag.moved;nodeDrag=null;
   if(moved){suppressNodeClickUntil=Date.now()+250;if(p)saveProject(p);renderEditor()}
 }
+function startWireDrag(e,id){
+  if(e.button!==undefined&&e.button!==0)return;
+  e.stopPropagation();e.preventDefault();
+  const p=currentProject();const n=p&&nodeById(p,id);if(!n)return;
+  state.selectedNode=id;state.selectedConn=null;closeEditorMenus();
+  wireDrag={fromId:id,project:p,node:n,startX:e.clientX,startY:e.clientY,moved:false,targetId:null,el:e.currentTarget};
+  if(e.currentTarget&&e.currentTarget.setPointerCapture&&e.pointerId!==undefined){try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}}
+  const nodesEl=$('#canvas-nodes');if(nodesEl&&nodesEl.classList)nodesEl.classList.add('wiring');
+  const svg=$('#canvas-edges');
+  if(svg&&document.createElementNS){
+    let live=svg.querySelector('#wire-live');
+    if(!live){live=document.createElementNS('http://www.w3.org/2000/svg','path');live.setAttribute('id','wire-live');live.setAttribute('class','edge live');svg.appendChild(live)}
+    live.setAttribute('d',bezierD(n.x+220,nodeCenterY(n),n.x+220,nodeCenterY(n)));
+  }
+}
+function wireTargetAt(e,fromId){
+  if(!document.elementFromPoint)return null;
+  const hit=document.elementFromPoint(e.clientX,e.clientY);
+  const nodeEl=hit&&hit.closest?hit.closest('.node'):null;
+  if(!nodeEl||nodeEl.dataset.nodeId===fromId)return null;
+  return nodeEl;
+}
+function moveWireDrag(e){
+  if(!wireDrag)return;
+  e.stopPropagation();
+  const dx=e.clientX-wireDrag.startX,dy=e.clientY-wireDrag.startY;
+  if(Math.hypot(dx,dy)>=4)wireDrag.moved=true;
+  if(!wireDrag.moved)return;
+  const p=wireDrag.project;const src=wireDrag.node;
+  const targetEl=wireTargetAt(e,wireDrag.fromId);
+  $$('.node.wire-target').forEach(el=>{if(el!==targetEl)el.classList.remove('wire-target')});
+  let end=canvasPointFromClient(e.clientX,e.clientY);
+  wireDrag.targetId=null;
+  if(targetEl){
+    targetEl.classList.add('wire-target');
+    const target=nodeById(p,targetEl.dataset.nodeId);
+    if(target){wireDrag.targetId=target.id;end={x:target.x,y:nodeCenterY(target)}}
+  }
+  const live=document.querySelector('#wire-live');
+  if(live)live.setAttribute('d',bezierD(src.x+220,nodeCenterY(src),end.x,end.y));
+}
+function endWireDrag(e){
+  if(!wireDrag)return;
+  e.stopPropagation();
+  const drag=wireDrag;wireDrag=null;
+  suppressPortClickUntil=Date.now()+350;
+  const nodesEl=$('#canvas-nodes');if(nodesEl&&nodesEl.classList)nodesEl.classList.remove('wiring');
+  $$('.node.wire-target').forEach(el=>el.classList.remove('wire-target'));
+  const live=document.querySelector('#wire-live');if(live)live.remove();
+  if(!drag.moved){openPortAddMenu(drag.fromId,e);return}
+  if(drag.targetId){
+    state.selectedNode=drag.targetId;
+    connectNodes(drag.fromId,drag.targetId);
+  }else renderEditor();
+}
+function portClick(nodeId,kind,e){
+  if(Date.now()<suppressPortClickUntil)return;
+  if(kind==='out'){openPortAddMenu(nodeId,e);return}
+  state.selectedNode=nodeId;state.selectedConn=null;renderEditor();
+}
 function startCanvasPan(e){
   if(e.button!==undefined&&e.button!==0)return;
-  if(e.target&&e.target.closest&&e.target.closest('.node,button,input,select,textarea,a,.qcard,.minimap'))return;
-  canvasPan={startX:e.clientX,startY:e.clientY,origX:state.panX||0,origY:state.panY||0,el:e.currentTarget};
+  if(e.target&&e.target.closest&&e.target.closest('.node,button,input,select,textarea,a,.qcard,.minimap,.editor-menu,.edge-hit,.wire-disconnect'))return;
+  canvasPan={startX:e.clientX,startY:e.clientY,origX:state.panX||0,origY:state.panY||0,moved:false,el:e.currentTarget};
   if(e.currentTarget&&e.currentTarget.setPointerCapture&&e.pointerId!==undefined){try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}}
   if(e.currentTarget&&e.currentTarget.classList)e.currentTarget.classList.add('panning');
 }
@@ -2035,13 +2206,29 @@ function applyCanvasTransform(){
 }
 function moveCanvasPan(e){
   if(!canvasPan)return;
+  if(Math.hypot(e.clientX-canvasPan.startX,e.clientY-canvasPan.startY)>=3)canvasPan.moved=true;
   state.panX=Math.round(canvasPan.origX+e.clientX-canvasPan.startX);
   state.panY=Math.round(canvasPan.origY+e.clientY-canvasPan.startY);
   applyCanvasTransform();
 }
 function endCanvasPan(){
-  if(canvasPan&&canvasPan.el&&canvasPan.el.classList)canvasPan.el.classList.remove('panning');
+  if(!canvasPan)return;
+  const moved=canvasPan.moved;
+  if(canvasPan.el&&canvasPan.el.classList)canvasPan.el.classList.remove('panning');
   canvasPan=null;
+  if(!moved){state.selectedNode=null;state.selectedConn=null;closeEditorMenus();renderEditor()}
+}
+function canvasWheel(e){
+  if(!(location.hash||'').startsWith('#/editor'))return;
+  e.preventDefault();
+  if(e.ctrlKey||e.metaKey){
+    const factor=e.deltaY<0?1.1:1/1.1;
+    setZoomTo((state.zoom||100)*factor,e.clientX,e.clientY);
+  }else{
+    state.panX=Math.round((state.panX||0)-(e.deltaX||0));
+    state.panY=Math.round((state.panY||0)-(e.deltaY||0));
+    applyCanvasTransform();
+  }
 }
 function centerNode(id){
   const p=currentProject();const n=p&&nodeById(p,id);if(!n)return;
@@ -2051,6 +2238,74 @@ function centerNode(id){
   state.panX=Math.round(vw/2-(n.x+110)*scale);
   state.panY=Math.round(vh/2-(n.y+64)*scale);
   renderEditor();
+}
+function upstreamConnections(p,nodeId){return (p.connections||[]).filter(c=>c.to===nodeId)}
+function nodeOwnPrompt(n){
+  if(n.prompt!==undefined&&n.prompt!==null)return n.prompt;
+  const generic=['文本节点','图片节点','视频节点','音频节点','视频合成节点','视频编辑节点','导演台节点',n.type+' 节点'];
+  return generic.includes(n.text)?'':(n.text||'');
+}
+function nodeUpstreamText(p,n){
+  return upstreamConnections(p,n.id).map(c=>{
+    const up=nodeById(p,c.from);if(!up)return'';
+    return (up.resultText||nodeOwnPrompt(up)||up.text||'').trim();
+  }).filter(Boolean);
+}
+function composedNodePrompt(p,n){
+  const parts=nodeUpstreamText(p,n);
+  const own=(nodeOwnPrompt(n)||'').trim();
+  if(own)parts.push(own);
+  return parts.join('\n');
+}
+function nodeEditPanelHtml(p,n){
+  const ups=upstreamConnections(p,n.id);
+  const chips=ups.map((c,i)=>{
+    const up=nodeById(p,c.from);if(!up)return'';
+    const preview=(up.resultText||nodeOwnPrompt(up)||up.text||nodeTitle(p,up)).trim();
+    return `<span class="ref-chip" title="${esc(preview)}">${icon(nodeMeta(up.type).icon,'ic-sm')}<span class="ref-chip-name">${esc(nodeTitle(p,up))}</span><span class="ref-chip-badge">${i+1}</span><button type="button" class="ref-chip-x" title="移除引用（断开连线）" aria-label="移除引用" onclick="deleteConnection('${c.id}');event.stopPropagation()">×</button><span class="ref-chip-preview">${esc(preview||'（上游暂无文本）')}</span></span>`;
+  }).join('');
+  const own=nodeOwnPrompt(n);
+  return `<div class="node-edit" onpointerdown="event.stopPropagation()" onclick="event.stopPropagation()">
+    ${ups.length?`<div class="node-edit-refs"><span class="node-edit-label">引用上游</span>${chips}</div>`:''}
+    <textarea class="node-prompt" data-node-prompt="${esc(n.id)}" placeholder="输入${esc(n.type)}提示词${ups.length?'，上游文本会自动带入':''}" oninput="updateNodePrompt('${n.id}',this.value)">${esc(own)}</textarea>
+    ${n.resultText?`<div class="node-result">${esc(n.resultText)}</div>`:''}
+    <div class="node-edit-actions">
+      <button type="button" class="node-edit-del" onclick="deleteNodeById('${n.id}');event.stopPropagation()">${icon('trash','ic-sm')} 删除节点</button>
+      <button type="button" class="primary" ${n.generating?'disabled':''} onclick="generateNode('${n.id}');event.stopPropagation()">${n.generating?'生成中…':'生成'}</button>
+    </div>
+  </div>`;
+}
+function updateNodePrompt(id,value){
+  const p=currentProject();const n=p&&nodeById(p,id);if(!n)return;
+  n.prompt=value;
+  if(n.type==='文本')n.text=value;
+  saveProject(p);
+}
+function focusNodePrompt(id){
+  state.selectedNode=id;state.selectedConn=null;renderEditor();
+  const ta=document.querySelector('[data-node-prompt="'+id+'"]');
+  if(ta&&ta.focus)ta.focus();
+}
+async function generateNode(id){
+  const p=currentProject();const n=p&&nodeById(p,id);if(!n||n.generating)return;
+  const prompt=composedNodePrompt(p,n);
+  if(!prompt){alert('先输入提示词，或连一个有文本的上游节点');return}
+  const cap=nodeMeta(n.type).cap;
+  n.generating=true;saveProject(p);renderEditor();
+  try{
+    const refImages=upstreamConnections(p,n.id).map(c=>nodeById(p,c.from)).filter(Boolean).map(up=>up.src).filter(src=>typeof src==='string'&&(isHttpUrl(src)||src.startsWith('data:image/')));
+    const {result,real}=await runGeneration(cap,prompt,{refImages,ratio:'16:9',duration:5});
+    const p2=currentProject();const n2=p2&&nodeById(p2,id);if(!n2)return;
+    n2.generating=false;
+    if(result&&result.url&&cap==='image'){n2.src=result.url;n2.resultText=real?'':'（演示结果）已按提示词生成占位。'}
+    else if(result&&result.url&&cap==='video'){n2.resultUrl=result.url;n2.resultText=real?'':'（演示结果）视频占位。'}
+    else n2.resultText=(result&&result.text)||(real?'生成完成。':'（演示结果）围绕“'+prompt+'”的示例结果。配置 API 后显示真实生成。');
+    if(n2.type==='文本'&&n2.resultText)n2.text=n2.resultText;
+    saveProject(p2);renderEditor();
+  }catch(err){
+    const p2=currentProject();const n2=p2&&nodeById(p2,id);
+    if(n2){n2.generating=false;n2.resultText='生成失败：'+err.message;saveProject(p2);renderEditor()}
+  }
 }
 function renderEditor(){
   const p=currentProject();
@@ -2071,30 +2326,47 @@ function renderEditor(){
     if(scope==='connected'&&!connectedIds.has(n.id))return false;
     if(scope==='unconnected'&&connectedIds.has(n.id))return false;
     if(scope==='image'&&!n.src)return false;
-    return !q||(n.type+' '+(n.text||'')).toLowerCase().includes(q);
+    return !q||(n.type+' '+(n.text||'')+' '+(n.prompt||'')).toLowerCase().includes(q);
   });
   if(area){
     const shownIds=new Set(shown.map(n=>n.id));
-    const edges=(p?.connections||[]).filter(c=>shownIds.has(c.from)&&shownIds.has(c.to)).map(c=>{
+    const conns=(p?.connections||[]).filter(c=>shownIds.has(c.from)&&shownIds.has(c.to));
+    const edges=conns.map(c=>{
       const a=nodeById(p,c.from),b=nodeById(p,c.to);if(!a||!b)return'';
       const sel=state.selectedConn===c.id;
-      return `<path data-edge-id="${esc(c.id)}" d="${editorEdgeD(a,b)}" class="edge${sel?' sel':''}" onclick="selectConnection('${c.id}');event.stopPropagation()"><title>连线：点击选中后可删除</title></path>`;
+      const d=editorEdgeD(a,b);
+      return `<path data-edge-id="${esc(c.id)}" d="${d}" class="edge-hit" onpointerdown="selectConnection('${c.id}');event.stopPropagation()" onclick="event.stopPropagation()"><title>连线：点击选中，点中点按钮或按 Backspace 删除</title></path><path data-edge-id="${esc(c.id)}" d="${d}" class="edge${sel?' sel':''}"></path>`;
     }).join('');
-    area.innerHTML=`<svg id="canvas-edges" width="2400" height="1400" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none">${edges}</svg>`+shown.map(n=>{
-      const i=nodes.indexOf(n);const pending=state.pendingPort===n.id;const selN=state.selectedNode===n.id;
-      return `<div class="node${pending?' linking':''}${selN?' sel':''}" data-node-id="${esc(n.id)}" style="left:${n.x}px;top:${n.y}px" onpointerdown="startNodeDrag(event,'${n.id}')" onpointermove="moveNodeDrag(event)" onpointerup="endNodeDrag(event)" onpointercancel="endNodeDrag(event)" onclick="selectNode('${n.id}')">
-        <button type="button" class="port in" title="输入端口" aria-label="输入端口" onclick="portClick('${n.id}','in');event.stopPropagation()"></button>
-        <div class="node-head"><span class="node-type">${esc(n.type)}</span><button type="button" class="node-del" title="删除节点" aria-label="删除节点" onclick="delNode(${i});event.stopPropagation()">×</button></div>
-        ${n.src?`<img class="node-img zoomable" src="${esc(n.src)}" alt="${esc(n.text||n.type)}" onclick="openImagePreview(this.src);event.stopPropagation()">`:''}
-        <div class="node-text" title="${esc(n.text||'')}">${esc(n.text||'')}</div>
-        <button type="button" class="port out" title="输出端口：先点这里，再点另一节点的输入端口连线" aria-label="输出端口" onclick="portClick('${n.id}','out');event.stopPropagation()"></button>
+    const disconnects=conns.filter(c=>state.selectedConn===c.id).map(c=>{
+      const a=nodeById(p,c.from),b=nodeById(p,c.to);if(!a||!b)return'';
+      const m=edgeMidpoint(a,b);
+      return `<button type="button" class="wire-disconnect" data-edge-id="${esc(c.id)}" style="left:${m.x}px;top:${m.y}px" title="断开连线" aria-label="断开连线" onclick="deleteConnection('${c.id}');event.stopPropagation()">${icon('unlink','ic-sm')}</button>`;
+    }).join('');
+    area.innerHTML=`<svg id="canvas-edges" width="2400" height="1400" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none"><defs><linearGradient id="wire-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00EFB3"/><stop offset="1" stop-color="#2DD4BF"/></linearGradient></defs>${edges}</svg>`+disconnects+shown.map(n=>{
+      const selN=state.selectedNode===n.id;
+      const meta=nodeMeta(n.type);
+      const media=n.resultUrl&&n.type!=='图片'
+        ?`<video class="node-img" src="${esc(n.resultUrl)}" controls muted playsinline></video>`
+        :(n.src?`<img class="node-img zoomable" src="${esc(n.src)}" alt="${esc(n.text||n.type)}" onclick="openImagePreview(this.src);event.stopPropagation()">`:'');
+      return `<div class="node${selN?' sel':''}" data-node-id="${esc(n.id)}" style="left:${n.x}px;top:${n.y}px" onpointerdown="startNodeDrag(event,'${n.id}')" onpointermove="moveNodeDrag(event)" onpointerup="endNodeDrag(event)" onpointercancel="endNodeDrag(event)" onclick="selectNode('${n.id}')" oncontextmenu="openNodeContextMenu(event,'${n.id}')">
+        <div class="node-title">${icon(meta.icon,'ic-sm')}<span>${esc(nodeTitle(p,n))}</span></div>
+        <button type="button" class="port in" title="输入端口" aria-label="输入端口" onclick="portClick('${n.id}','in',event);event.stopPropagation()">+</button>
+        <div class="node-card">
+          <button type="button" class="node-del" title="删除节点" aria-label="删除节点" onclick="deleteNodeById('${n.id}');event.stopPropagation()">×</button>
+          ${media}
+          <div class="node-body">
+            <span class="node-bigicon">${icon(meta.icon)}</span>
+            <div class="node-text" title="${esc(n.resultText||n.text||'')}">${esc(n.resultText||nodeOwnPrompt(n)||n.text||meta.desc)}</div>
+          </div>
+          <button type="button" class="node-shortcut" onclick="focusNodePrompt('${n.id}');event.stopPropagation()">${esc(meta.shortcut)}</button>
+        </div>
+        <button type="button" class="port out" title="拖到另一节点连线，或点击添加下游节点" aria-label="输出端口：拖拽连线或点击添加节点" onpointerdown="startWireDrag(event,'${n.id}')" onpointermove="moveWireDrag(event)" onpointerup="endWireDrag(event)" onpointercancel="endWireDrag(event)" onclick="portClick('${n.id}','out',event);event.stopPropagation()">+</button>
+        ${selN?nodeEditPanelHtml(p,n):''}
       </div>`;
     }).join('');
-    const svg=$('#canvas-edges');if(svg)svg.style.pointerEvents='none';
-    $$('#canvas-edges path').forEach(pth=>pth.style.pointerEvents='stroke');
   }
   const list=$('#editor-node-list');
-  if(list)list.innerHTML=shown.length?shown.map(n=>`<button class="editor-node-row${state.selectedNode===n.id?' sel':''}" onclick="centerNode('${n.id}')"><span class="editor-node-row-type">${esc(n.type)}</span><span class="editor-node-row-text">${esc(n.text||'未命名节点')}</span></button>`).join(''):'<div class="editor-node-empty">暂无匹配节点。双击画布，或点下方「添加节点」开始。</div>';
+  if(list)list.innerHTML=shown.length?shown.map(n=>`<button class="editor-node-row${state.selectedNode===n.id?' sel':''}" onclick="centerNode('${n.id}')"><span class="editor-node-row-type">${esc(nodeTitle(p,n))}</span><span class="editor-node-row-text">${esc(n.resultText||nodeOwnPrompt(n)||n.text||'未命名节点')}</span></button>`).join(''):'<div class="editor-node-empty">暂无匹配节点。双击画布，或点下方「添加节点」开始。</div>';
   const count=$('#editor-node-count');if(count)count.textContent=shown.length+' / '+nodes.length+' 个节点';
   const stats=$('#editor-canvas-stats');if(stats)stats.textContent=nodes.length+' 节点 · '+((p?.connections||[]).length)+' 连线';
   const undo=$('#editor-undo');if(undo)undo.disabled=!(p&&(editorHistory[p.id]||[]).length);
@@ -2105,44 +2377,258 @@ function renderEditor(){
   applyCanvasTransform();
   renderMinimap();
 }
-function addNode(type,text,x,y,src){const p=currentProject();if(!p)return alert('先创建一个项目');ensureNodeIds(p);snapEditor(p);const n={id:'nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type,text:text||(type+' 节点'),x:x??(40+(p.nodes.length%3)*260),y:y??(40+Math.floor(p.nodes.length/3)*170)};if(src)n.src=src;if(state.gridSnap){n.x=Math.round(n.x/20)*20;n.y=Math.round(n.y/20)*20}p.nodes.push(n);saveProject(p);renderEditor();return n}
-function connectNodes(fromId,toId){const p=currentProject();if(!p||fromId===toId)return null;ensureNodeIds(p);if(!nodeById(p,fromId)||!nodeById(p,toId))return null;if(p.connections.some(c=>c.from===fromId&&c.to===toId))return p.connections.find(c=>c.from===fromId&&c.to===toId);snapEditor(p);const c={id:'cn'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),from:fromId,to:toId};p.connections.push(c);saveProject(p);renderEditor();return c}
-function portClick(nodeId,kind){const p=currentProject();if(!p)return;
-  if(kind==='out'){state.pendingPort=(state.pendingPort===nodeId)?null:nodeId;renderEditor();return}
-  if(state.pendingPort&&state.pendingPort!==nodeId){connectNodes(state.pendingPort,nodeId);state.pendingPort=null;renderEditor()}
-  else if(state.pendingPort===nodeId){state.pendingPort=null;renderEditor()}
+function addNode(type,text,x,y,src,opts={}){
+  const p=currentProject();if(!p){alert('先创建一个项目');return null}
+  ensureNodeIds(p);
+  if(!opts.skipSnap)snapEditor(p);
+  const n={id:'nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type,text:text||(type+' 节点'),x:x??(40+(p.nodes.length%3)*300),y:y??(40+Math.floor(p.nodes.length/3)*220)};
+  if(src)n.src=src;
+  if(state.gridSnap){n.x=Math.round(n.x/20)*20;n.y=Math.round(n.y/20)*20}
+  p.nodes.push(n);
+  if(opts.select!==false){state.selectedNode=n.id;state.selectedConn=null}
+  saveProject(p);
+  if(!opts.skipRender)renderEditor();
+  return n;
 }
-function selectConnection(id){state.selectedConn=(state.selectedConn===id)?null:id;renderEditor()}
-function deleteConnection(id){const p=currentProject();if(!p)return;snapEditor(p);p.connections=(p.connections||[]).filter(c=>c.id!==id);if(state.selectedConn===id)state.selectedConn=null;saveProject(p);renderEditor()}
+function connectNodes(fromId,toId,opts={}){
+  const p=currentProject();if(!p||fromId===toId)return null;
+  ensureNodeIds(p);
+  if(!nodeById(p,fromId)||!nodeById(p,toId))return null;
+  const existing=p.connections.find(c=>c.from===fromId&&c.to===toId);
+  if(existing)return existing;
+  if(!opts.skipSnap)snapEditor(p);
+  const c={id:'cn'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),from:fromId,to:toId};
+  p.connections.push(c);saveProject(p);
+  if(!opts.skipRender)renderEditor();
+  return c;
+}
+function selectConnection(id){state.selectedConn=id;state.selectedNode=null;closeEditorMenus();renderEditor()}
+function deleteConnection(id){
+  const p=currentProject();if(!p)return;
+  snapEditor(p);
+  p.connections=(p.connections||[]).filter(c=>c.id!==id);
+  if(state.selectedConn===id)state.selectedConn=null;
+  saveProject(p);renderEditor();
+}
 function deleteSelectedConnection(){if(state.selectedConn)deleteConnection(state.selectedConn)}
-function clearConnections(){const p=currentProject();if(!p)return;snapEditor(p);p.connections=[];state.selectedConn=null;state.pendingPort=null;saveProject(p);renderEditor()}
-function addNodeAt(e){
-  if(e.target&&e.target.closest&&e.target.closest('.node,button,input,select,textarea,a,.qcard,.minimap'))return;
-  const rect=e.currentTarget&&e.currentTarget.getBoundingClientRect?e.currentTarget.getBoundingClientRect():{left:0,top:0};
-  const scale=Math.max(.2,(state.zoom||100)/100);
-  const px=(e.clientX!==undefined?e.clientX-rect.left:(e.offsetX??0));
-  const py=(e.clientY!==undefined?e.clientY-rect.top:(e.offsetY??0));
-  const x=(px-(state.panX||0))/scale,y=(py-(state.panY||0))/scale;
-  addNode('文本','文本节点',Math.round(x-60),Math.round(y-24));
+function clearConnections(){
+  const p=currentProject();if(!p)return;
+  snapEditor(p);p.connections=[];state.selectedConn=null;saveProject(p);renderEditor();
 }
-function delNode(i){const p=currentProject();if(!p)return;snapEditor(p);const removed=p.nodes[i];p.nodes.splice(i,1);if(removed&&removed.id){p.connections=(p.connections||[]).filter(c=>c.from!==removed.id&&c.to!==removed.id);if(state.selectedNode===removed.id)state.selectedNode=null}saveProject(p);renderEditor()}
+function deleteNodeById(id){
+  const p=currentProject();if(!p||!id)return;
+  const idx=(p.nodes||[]).findIndex(n=>n.id===id);if(idx<0)return;
+  snapEditor(p);
+  p.nodes.splice(idx,1);
+  p.connections=(p.connections||[]).filter(c=>c.from!==id&&c.to!==id);
+  if(state.selectedNode===id)state.selectedNode=null;
+  closeEditorMenus();
+  saveProject(p);renderEditor();
+}
+function delNode(i){
+  const p=currentProject();if(!p)return;
+  const removed=p.nodes[i];if(removed)deleteNodeById(removed.id);
+}
+// ----- add-node menus (toolbar / double-click point / right "+" port) -----
+const ADD_NODE_TYPES=['文本','图片','视频','音频','视频合成','导演台'];
+const PORT_ADD_TYPES=['文本','图片','视频','音频'];
+function closeEditorMenus(){
+  ['node-add-menu','node-context-menu','zoom-menu'].forEach(id=>{
+    const el=$('#'+id);
+    if(el&&el.classList)el.classList.remove('open');
+  });
+}
+function positionEditorMenu(el,clientX,clientY){
+  const center=document.querySelector('.editor-center');
+  const rect=center&&center.getBoundingClientRect?center.getBoundingClientRect():{left:0,top:0,width:1200,height:800};
+  const menuW=272,menuH=430;
+  let x=clientX-rect.left+10,y=clientY-rect.top+10;
+  x=Math.max(8,Math.min(x,rect.width-menuW-8));
+  y=Math.max(8,Math.min(y,rect.height-menuH-8));
+  el.style.left=x+'px';el.style.top=y+'px';
+}
+function renderAddMenu(types,showResources){
+  const el=$('#node-add-menu');if(!el)return;
+  const items=types.map(type=>{
+    const meta=nodeMeta(type);
+    return `<button type="button" class="add-node-item" onclick="chooseAddNode('${type}')"><span class="add-node-ic">${icon(meta.icon)}</span><span class="add-node-copy"><b>${type}</b><small>${esc(meta.desc)}</small></span></button>`;
+  }).join('');
+  const resources=showResources?`<div class="editor-menu-sep">添加资源</div>
+    <button type="button" class="add-node-item" onclick="chooseAddUpload()"><span class="add-node-ic">${icon('upload')}</span><span class="add-node-copy"><b>上传</b><small>上传图片作为节点</small></span></button>
+    <button type="button" class="add-node-item" onclick="chooseAddAsset()"><span class="add-node-ic">${icon('folder')}</span><span class="add-node-copy"><b>从资产添加</b><small>从创作资产库选择</small></span></button>`:'';
+  el.innerHTML=`<div class="editor-menu-title">${editorAddContext&&editorAddContext.fromId?'添加下游节点':'添加节点'}</div>${items}${resources}`;
+}
+function openNodeAddMenu(context,clientX,clientY){
+  editorAddContext=context||{};
+  closeEditorMenus();
+  const el=$('#node-add-menu');if(!el)return;
+  renderAddMenu(context&&context.fromId?PORT_ADD_TYPES:ADD_NODE_TYPES,!(context&&context.fromId));
+  positionEditorMenu(el,clientX,clientY);
+  el.classList.add('open');
+}
+function openPortAddMenu(fromId,e){
+  const p=currentProject();const n=p&&nodeById(p,fromId);if(!n)return;
+  state.selectedNode=fromId;state.selectedConn=null;
+  const areaEl=$('#canvas-area');
+  const rect=areaEl&&areaEl.getBoundingClientRect?areaEl.getBoundingClientRect():{left:0,top:0};
+  const scale=Math.max(.2,(state.zoom||100)/100);
+  const fallbackX=rect.left+(state.panX||0)+(n.x+220)*scale;
+  const fallbackY=rect.top+(state.panY||0)+nodeCenterY(n)*scale;
+  openNodeAddMenu({fromId,x:n.x+320,y:n.y},e&&e.clientX!==undefined?e.clientX:fallbackX,e&&e.clientY!==undefined?e.clientY:fallbackY);
+  renderEditor();
+  const el=$('#node-add-menu');if(el)el.classList.add('open');
+}
+function openToolbarAddMenu(e){
+  if(e)e.stopPropagation();
+  const areaEl=$('#canvas-area');
+  const rect=areaEl&&areaEl.getBoundingClientRect?areaEl.getBoundingClientRect():{left:0,top:0,width:1200,height:800};
+  const center=canvasPointFromClient(rect.left+rect.width/2,rect.top+rect.height/2);
+  openNodeAddMenu({x:Math.round(center.x-110),y:Math.round(center.y-75)},
+    e&&e.clientX!==undefined?e.clientX:rect.left+rect.width/2,
+    e&&e.clientY!==undefined?e.clientY-440:rect.top+rect.height-470);
+}
+function toggleAddNodeMenu(e){openToolbarAddMenu(e)}
+function chooseAddNode(type){
+  const ctx=editorAddContext||{};editorAddContext=null;closeEditorMenus();
+  const p=currentProject();if(!p)return null;
+  if(ctx.fromId){
+    snapEditor(p);
+    const n=addNode(type,undefined,ctx.x,ctx.y,undefined,{skipSnap:true,skipRender:true});
+    if(n)connectNodes(ctx.fromId,n.id,{skipSnap:true,skipRender:true});
+    state.selectedNode=n?n.id:null;state.selectedConn=null;
+    renderEditor();
+    return n;
+  }
+  return addNode(type,undefined,ctx.x,ctx.y);
+}
+function chooseAddUpload(){
+  closeEditorMenus();
+  const input=$('#editor-upload');if(input)input.click();
+}
+function chooseAddAsset(){
+  closeEditorMenus();
+  openAssetPicker('editor');
+}
+function addNodeAt(e){
+  if(e.target&&e.target.closest&&e.target.closest('.node,button,input,select,textarea,a,.qcard,.minimap,.editor-menu,.edge-hit,.wire-disconnect'))return;
+  const rect=e.currentTarget&&e.currentTarget.getBoundingClientRect?e.currentTarget.getBoundingClientRect():{left:0,top:0};
+  const clientX=e.clientX!==undefined?e.clientX:rect.left+(e.offsetX??0);
+  const clientY=e.clientY!==undefined?e.clientY:rect.top+(e.offsetY??0);
+  const pt=canvasPointFromClient(clientX,clientY);
+  openNodeAddMenu({x:Math.round(pt.x-110),y:Math.round(pt.y-75)},clientX,clientY);
+}
+// ----- node right-click menu -----
+function openNodeContextMenu(e,id){
+  e.preventDefault();e.stopPropagation();
+  state.selectedNode=id;state.selectedConn=null;
+  closeEditorMenus();renderEditor();
+  const el=$('#node-context-menu');if(!el)return;
+  const hasClip=!!nodeClipboard;
+  el.innerHTML=`
+    <button type="button" onclick="duplicateNode('${id}');closeEditorMenus()">创建副本</button>
+    <button type="button" onclick="copyNode('${id}')">复制</button>
+    <button type="button" ${hasClip?'':'disabled'} onclick="pasteNode()">粘贴</button>
+    <button type="button" class="danger" onclick="deleteNodeById('${id}')">删除</button>
+    <div class="editor-menu-sep"></div>
+    <button type="button" onclick="addNodeToToolbox('${id}')">添加到工具箱</button>
+    <button type="button" onclick="saveNodeAsAsset('${id}')">另存为资产</button>
+    <button type="button" onclick="downloadNode('${id}')">下载</button>`;
+  positionEditorMenu(el,e.clientX,e.clientY);
+  el.classList.add('open');
+}
+function copyNode(id){
+  const p=currentProject();const n=p&&nodeById(p,id);if(!n)return;
+  nodeClipboard=JSON.parse(JSON.stringify(n));
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(nodeOwnPrompt(n)||n.text||'').catch(()=>{});
+  closeEditorMenus();
+}
+function pasteNode(){
+  if(!nodeClipboard)return;
+  const p=currentProject();if(!p)return;
+  snapEditor(p);
+  const c=JSON.parse(JSON.stringify(nodeClipboard));
+  c.id='nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  c.x=(c.x||40)+32;c.y=(c.y||40)+32;delete c.generating;
+  p.nodes.push(c);state.selectedNode=c.id;state.selectedConn=null;
+  closeEditorMenus();saveProject(p);renderEditor();
+}
+function addNodeToToolbox(id){
+  const p=currentProject();const n=p&&nodeById(p,id);if(!n)return;
+  const list=LS.get('pavo_node_toolbox',[]);
+  list.unshift({type:n.type,text:nodeOwnPrompt(n)||n.text||'',savedAt:new Date().toISOString()});
+  LS.set('pavo_node_toolbox',list.slice(0,50));
+  closeEditorMenus();alert('已添加到工具箱（本地）');
+}
+function saveNodeAsAsset(id){
+  const p=currentProject();const n=p&&nodeById(p,id);if(!n)return;
+  const list=LS.get('pavo_visual_extra',[]);
+  list.unshift({id:'node'+Date.now(),kind:n.type==='视频'||n.type==='视频合成'?'video':n.type==='音频'?'audio':'image',name:nodeTitle(p,n),date:new Date().toISOString().slice(0,10),size:'—',dur:'',src:n.src||n.resultUrl||'',cover:n.src||''});
+  LS.set('pavo_visual_extra',list);
+  closeEditorMenus();alert('已另存为资产（本地创作资产）');
+}
+function downloadNode(id){
+  const p=currentProject();const n=p&&nodeById(p,id);if(!n)return;
+  closeEditorMenus();
+  const a=document.createElement('a');
+  if(n.src||n.resultUrl){a.href=n.src||n.resultUrl;a.download=nodeTitle(p,n);a.target='_blank'}
+  else{
+    const blob=new Blob([nodeTitle(p,n)+'\n\n'+(n.resultText||nodeOwnPrompt(n)||n.text||'')],{type:'text/plain'});
+    a.href=URL.createObjectURL(blob);a.download=nodeTitle(p,n)+'.txt';
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
+  a.click();
+}
 function quickCard(name){const map={'角色四视图':'图片','参考生视频':'视频','音色克隆':'音频'};addNode(map[name]||'文本',name)}
-function toggleAddNodeMenu(e){e.stopPropagation();$('#add-node-menu').classList.toggle('open')}
-function editorUpload(e){const f=e.target.files&&e.target.files[0];if(!f)return;if(f.type&&f.type.startsWith('image/')){const r=new FileReader();r.onload=()=>addNode('图片',f.name,undefined,undefined,r.result);r.readAsDataURL(f)}else addNode('图片',f.name)}
-function tidyNodes(){const p=currentProject();if(!p)return;snapEditor(p);(p.nodes||[]).forEach((n,i)=>{n.x=40+(i%3)*260;n.y=40+Math.floor(i/3)*170});state.panX=0;state.panY=0;saveProject(p);renderEditor()}
+function editorUpload(e){
+  const f=e.target.files&&e.target.files[0];if(!f)return;
+  const ctx=editorAddContext||{};editorAddContext=null;
+  const finish=src=>{
+    if(ctx.fromId){
+      const p=currentProject();if(!p)return;
+      snapEditor(p);
+      const n=addNode('图片',f.name,ctx.x,ctx.y,src,{skipSnap:true,skipRender:true});
+      if(n)connectNodes(ctx.fromId,n.id,{skipSnap:true,skipRender:true});
+      state.selectedNode=n?n.id:null;renderEditor();
+    }else addNode('图片',f.name,ctx.x,ctx.y,src);
+  };
+  if(f.type&&f.type.startsWith('image/')){const r=new FileReader();r.onload=()=>finish(r.result);r.readAsDataURL(f)}
+  else finish(undefined);
+  e.target.value='';
+}
+function tidyNodes(){const p=currentProject();if(!p)return;snapEditor(p);(p.nodes||[]).forEach((n,i)=>{n.x=40+(i%3)*300;n.y=60+Math.floor(i/3)*220});state.panX=0;state.panY=0;saveProject(p);renderEditor()}
 function renderMinimap(){const m=$('#minimap');if(!m||m.style.display!=='block')return;const p=currentProject();if(!p){m.textContent='小地图';return}m.innerHTML=`小地图<br>${(p.nodes||[]).length} 节点 · ${(p.connections||[]).length} 连线`}
 function toggleMinimap(){const m=$('#minimap');if(m)m.style.display=(m.style.display==='block')?'none':'block';renderMinimap()}
-function setZoom(d){
+function setZoomTo(value,clientX,clientY){
   const oldScale=Math.max(.2,(state.zoom||100)/100);
-  state.zoom=Math.max(20,Math.min(200,state.zoom+d));
+  state.zoom=Math.max(20,Math.min(200,Math.round(value)));
   const newScale=Math.max(.2,state.zoom/100);
   const areaEl=$('#canvas-area');
   if(areaEl&&areaEl.clientWidth&&areaEl.clientHeight){
-    const cx=areaEl.clientWidth/2,cy=areaEl.clientHeight/2;
+    const rect=areaEl.getBoundingClientRect?areaEl.getBoundingClientRect():{left:0,top:0};
+    const cx=clientX!==undefined?clientX-rect.left:areaEl.clientWidth/2;
+    const cy=clientY!==undefined?clientY-rect.top:areaEl.clientHeight/2;
     state.panX=Math.round(cx-((cx-(state.panX||0))/oldScale)*newScale);
     state.panY=Math.round(cy-((cy-(state.panY||0))/oldScale)*newScale);
   }
   renderEditor();
+}
+function setZoom(d){setZoomTo((state.zoom||100)+d)}
+function toggleZoomMenu(e){
+  if(e)e.stopPropagation();
+  const el=$('#zoom-menu');if(!el)return;
+  const wasOpen=el.classList.contains('open');
+  closeEditorMenus();
+  if(wasOpen)return;
+  el.innerHTML=`
+    <button type="button" onclick="setZoom(10);closeEditorMenus()">放大</button>
+    <button type="button" onclick="setZoom(-10);closeEditorMenus()">缩小</button>
+    <button type="button" onclick="fitCanvas();closeEditorMenus()">适合屏幕</button>
+    <button type="button" onclick="setZoomTo(100);closeEditorMenus()">100%</button>
+    <button type="button" onclick="setZoomTo(50);closeEditorMenus()">50%</button>`;
+  const areaEl=$('#canvas-area');
+  const rect=areaEl&&areaEl.getBoundingClientRect?areaEl.getBoundingClientRect():{left:0,top:0,height:800};
+  positionEditorMenu(el,e&&e.clientX!==undefined?e.clientX:rect.left+180,e&&e.clientY!==undefined?e.clientY-250:rect.top+rect.height-320);
+  el.classList.add('open');
 }
 // Agent sessions
 function agentSessions(){return LS.get('pavo_agent_sessions',[])}
@@ -2234,7 +2720,7 @@ function openAssetPicker(target){
 function pickAsset(name,target){
   closeModal();
   if(target==='chat'){state.chatAsset=name;const chip=$('#chat-asset-chip');if(chip)chip.innerHTML=`<span class="chip">@${esc(name)} ${icon('x','ic-sm')}</span>`;alert('已引用资产 @'+name)}
-  else{const a=allVisualItems().find(x=>x.name===name);addNode('图片','@'+name,undefined,undefined,(a&&(a.src||a.cover))||poolCover('asset-'+name))}
+  else{const a=allVisualItems().find(x=>x.name===name);const ctx=editorAddContext||{};editorAddContext=null;const src=(a&&(a.src||a.cover))||poolCover('asset-'+name);if(ctx.fromId){const p=currentProject();if(p){snapEditor(p);const n=addNode('图片','@'+name,ctx.x,ctx.y,src,{skipSnap:true,skipRender:true});if(n)connectNodes(ctx.fromId,n.id,{skipSnap:true,skipRender:true});state.selectedNode=n?n.id:null;renderEditor()}}else addNode('图片','@'+name,ctx.x,ctx.y,src)}
 }
 
 // ---------- Visuals /assets -> /visuals ----------
