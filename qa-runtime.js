@@ -210,7 +210,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok($id('node-add-menu')._classes.has('open') && $id('node-add-menu').innerHTML.includes('视频合成'), 'R10c2a double-click canvas opens the add-node menu at that point (V22.18 original gesture)');
   G('chooseAddNode')('文本');
   const nodesAfterDbl = lsGet('pavo_projects', []).find(p => p.id === pid).nodes;
-  ok(nodesAfterDbl.length === 2 && nodesAfterDbl[1].type === '文本' && nodesAfterDbl[1].x === 40, 'R10c2 choosing from the double-click menu adds the node at the spot', JSON.stringify(nodesAfterDbl[1]));
+  ok(nodesAfterDbl.length === 2 && nodesAfterDbl[1].type === '文本' && nodesAfterDbl[1].x === 40 && nodesAfterDbl[1].y === 255, 'R10c2 choosing from the double-click menu adds near the spot but nudges clear instead of covering the existing node (V22.18.2)', JSON.stringify(nodesAfterDbl[1]));
   G('quickCard')('音色克隆');
   ok(lsGet('pavo_projects', []).find(p => p.id === pid).nodes.some(n => n.type === '音频'), 'R10c3 quick card 音色克隆 creates audio node');
   G('tidyNodes')();
@@ -1785,6 +1785,77 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(G('getState')().zoom === 50 && $id('zoom-val').textContent === '50%', 'R53h zoom menu target 50% applies');
     G('setZoomTo')(100);
     G('delProject')(pid53);
+  }
+
+  // R54: V22.18.2 collision-free placement on port/toolbar/double-click
+  // adds + editor-menu viewport clamping (bottom menu opens upward).
+  {
+    G('startCanvasCreation')();
+    const pid54 = lsGet('pavo_projects', [])[0].id;
+    G('route')();
+    const st54 = G('getState')();
+    st54.zoom = 100; st54.panX = 0; st54.panY = 0; st54.gridSnap = false;
+    const area54 = $id('canvas-area');
+    area54.clientWidth = 1591; area54.clientHeight = 834;
+    area54.getBoundingClientRect = () => ({ left: 285, top: 85, width: 1591, height: 834, right: 1876, bottom: 919 });
+    const a54 = G('addNode')('文本', '落点起点', 180, 180);
+    const b54 = G('addNode')('图片', '已有下游', 560, 180);
+    G('connectNodes')(a54.id, b54.id);
+    const clear54 = proj => proj.nodes.every(n => !G('nodePlacementBlocked')(proj, n.x, n.y, n.src, n.id));
+
+    G('openPortAddMenu')(a54.id, { clientX: 685, clientY: 260 });
+    const c54 = G('chooseAddNode')('图片');
+    let proj54 = lsGet('pavo_projects', []).find(p => p.id === pid54);
+    ok(proj54.nodes.length === 3 && c54.x >= 500 && clear54(proj54),
+      'R54a port-menu downstream add lands right of the source in clear space instead of covering the existing downstream node',
+      JSON.stringify(proj54.nodes.map(n => [n.type, n.x, n.y])));
+
+    G('openToolbarAddMenu')({
+      stopPropagation() {}, clientX: 960, clientY: 850,
+      currentTarget: { getBoundingClientRect: () => ({ left: 900, top: 850, width: 120, height: 38 }) },
+    });
+    const d54 = G('chooseAddNode')('文本');
+    proj54 = lsGet('pavo_projects', []).find(p => p.id === pid54);
+    ok(proj54.nodes.length === 4 && d54 && clear54(proj54),
+      'R54b toolbar add searches radially from canvas center to the nearest clear slot',
+      JSON.stringify(proj54.nodes.map(n => [n.type, n.x, n.y])));
+
+    G('addNodeAt')({
+      clientX: 285 + d54.x + 110, clientY: 85 + d54.y + 75,
+      target: { closest: () => null },
+      currentTarget: { getBoundingClientRect: () => ({ left: 285, top: 85, width: 1591, height: 834 }) },
+    });
+    const e54 = G('chooseAddNode')('文本');
+    proj54 = lsGet('pavo_projects', []).find(p => p.id === pid54);
+    ok(proj54.nodes.length === 5 && e54 && G('getState')().selectedNode === e54.id && clear54(proj54),
+      'R54c double-click add on an occupied spot nudges to clear space; all five nodes are visibly distinct and the new node is selected',
+      JSON.stringify(proj54.nodes.map(n => [n.type, n.x, n.y])));
+
+    const doc54 = G('document');
+    const origQuery54 = doc54.querySelector;
+    doc54.querySelector = sel => sel === '.editor-center'
+      ? { getBoundingClientRect: () => ({ left: 285, top: 85, width: 1591, height: 834, right: 1876, bottom: 919 }) }
+      : origQuery54(sel);
+    G('window').innerWidth = 1920; G('window').innerHeight = 919;
+    const menu54 = {
+      id: 'node-add-menu', style: {}, offsetWidth: 272, scrollHeight: 560,
+      classList: { add() {}, remove() {} },
+    };
+    const above54 = G('positionEditorMenu')(menu54, 960, 850, {
+      anchorAbove: true,
+      anchorRect: { left: 900, top: 850, width: 120, height: 38 },
+    });
+    ok(above54.y + above54.height === 840 && above54.height === 560 && menu54.style.maxHeight === '560px',
+      'R54d bottom-toolbar menu opens upward with its bottom anchored 10px above the toolbar at full measured height',
+      JSON.stringify(above54));
+    const clamped54 = G('positionEditorMenu')(menu54, 1910, 910);
+    ok(clamped54.x >= 293 && clamped54.y >= 93
+      && clamped54.x + clamped54.width <= 1868 && clamped54.y + clamped54.height <= 911,
+      'R54e generic editor menu flips/clamps inside the viewport with >=8px margin at the bottom-right corner',
+      JSON.stringify(clamped54));
+    doc54.querySelector = origQuery54;
+    delete area54.clientWidth; delete area54.clientHeight;
+    G('delProject')(pid54);
   }
 
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);

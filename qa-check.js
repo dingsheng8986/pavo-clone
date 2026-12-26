@@ -683,6 +683,33 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
     'S39h V22.18 node form: title outside above the card (icon + type + number), big icon + shortcut entry inside; add-menu items carry icon+name+one-line description');
 }
 
+// S40: V22.18.2 — collision-free node placement + editor menus that never
+// spill past the viewport (user: clicking "+" looked like it added nothing
+// because the new node landed on top of an existing one; the bottom add
+// menu's 上传/从资产添加 items were clipped by the viewport bottom).
+{
+  const css40 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  ok(js.includes('function findNodePlacement(p,preferred,opts={})')
+    && js.includes('function nodePlacementBlocked(p,x,y,src,ignoreId)')
+    && js.includes('const NODE_CARD_W=220,NODE_TITLE_H=27,NODE_PLACE_PAD=12')
+    && js.includes("mode==='downstream'") && js.includes('source.x+320')
+    && js.includes('function ensureNodeVisible(n)'),
+    'S40a V22.18.2 placement resolver tests actual 220px card + title rects: downstream adds stay right of the source and nudge vertically, toolbar/default adds search radially from center, double-click adds nudge minimally from the point, and the new node is panned into the visible viewport');
+  ok(js.includes("placementMode:'downstream',sourceId:ctx.fromId")
+    && js.includes("placementMode:ctx.mode==='toolbar'?'radial':'point'")
+    && js.includes("mode:'toolbar'") && js.includes("mode:'point'")
+    && js.includes('findNodePlacement(p,{x:n.x+28,y:n.y+28}')
+    && js.includes('findNodePlacement(p,{x:(c.x||40)+32,y:(c.y||40)+32}'),
+    'S40b V22.18.2 every add path routes through the resolver: port menu, toolbar menu, double-click, upload, asset pick, duplicate and paste — none can land covering an existing node');
+  ok(js.includes('function positionEditorMenu(el,clientX,clientY,opts={})')
+    && js.includes('el.scrollHeight||el.offsetHeight||430')
+    && js.includes('opts.anchorAbove&&opts.anchorRect')
+    && js.includes('opts.anchorBottom') && js.includes('anchorBottom:toolbarRect.top')
+    && js.includes('Math.max(8,rect.left+8)') && js.includes('Math.min(vw-8,rect.right-8)')
+    && css40.includes('max-width:calc(100vw - 16px)') && css40.includes('overscroll-behavior:contain'),
+    'S40c V22.18.2 editor menus measure their real height, bottom-toolbar/zoom menus anchor their bottom edge above the toolbar, port/double-click/right-click menus flip and clamp inside viewport ∩ editor-center with >=8px margin, and over-tall menus cap height with internal scroll');
+}
+
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);
 if (fails.length) { console.log('FAILURES:\n- ' + fails.join('\n- ')); }
 process.exit(fail ? 1 : 0);

@@ -644,7 +644,7 @@ h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
 .node-edit-actions{display:flex;justify-content:space-between;gap:8px;margin-top:10px}
 .node-edit-del{display:inline-flex;align-items:center;gap:5px;color:var(--danger);border-color:rgba(240,113,111,.38);background:rgba(240,113,111,.08)}
 .node-edit-del:hover{background:rgba(240,113,111,.16);border-color:rgba(240,113,111,.55)}
-.editor-menu{position:absolute;display:none;width:272px;max-height:calc(100% - 16px);overflow:auto;padding:6px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 45%),var(--surface2);border:1px solid var(--border-strong);border-radius:14px;box-shadow:var(--shadow);z-index:60}
+.editor-menu{position:absolute;display:none;width:272px;max-width:calc(100vw - 16px);max-height:calc(100% - 16px);overflow:auto;overscroll-behavior:contain;padding:6px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 45%),var(--surface2);border:1px solid var(--border-strong);border-radius:14px;box-shadow:var(--shadow);z-index:60}
 .editor-menu.open{display:block}
 .editor-menu-title{padding:7px 10px 5px;color:var(--muted);font-size:12px;font-weight:700}
 .editor-menu-sep{margin:6px 4px;padding:7px 6px 3px;border-top:1px solid var(--border);color:var(--muted);font-size:12px;font-weight:600}

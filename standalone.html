@@ -647,7 +647,7 @@ h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
 .node-edit-actions{display:flex;justify-content:space-between;gap:8px;margin-top:10px}
 .node-edit-del{display:inline-flex;align-items:center;gap:5px;color:var(--danger);border-color:rgba(240,113,111,.38);background:rgba(240,113,111,.08)}
 .node-edit-del:hover{background:rgba(240,113,111,.16);border-color:rgba(240,113,111,.55)}
-.editor-menu{position:absolute;display:none;width:272px;max-height:calc(100% - 16px);overflow:auto;padding:6px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 45%),var(--surface2);border:1px solid var(--border-strong);border-radius:14px;box-shadow:var(--shadow);z-index:60}
+.editor-menu{position:absolute;display:none;width:272px;max-width:calc(100vw - 16px);max-height:calc(100% - 16px);overflow:auto;overscroll-behavior:contain;padding:6px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 45%),var(--surface2);border:1px solid var(--border-strong);border-radius:14px;box-shadow:var(--shadow);z-index:60}
 .editor-menu.open{display:block}
 .editor-menu-title{padding:7px 10px 5px;color:var(--muted);font-size:12px;font-weight:700}
 .editor-menu-sep{margin:6px 4px;padding:7px 6px 3px;border-top:1px solid var(--border);color:var(--muted);font-size:12px;font-weight:600}
@@ -1167,7 +1167,7 @@ h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
 // actually executing before generating (the V22.7 live test verified the
 // SERVED file at ?v=<hash> yet the note proved the EXECUTING tab was a
 // stale build — the stamp closes that gap: read it off the page itself).
-const APP_BUILD='V22.18.1';
+const APP_BUILD='V22.18.2';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -2029,7 +2029,7 @@ function applyEditorSnap(p,snap){const s=JSON.parse(snap);p.nodes=s.nodes;p.conn
 function undoEditor(){const p=currentProject();if(!p)return;const h=editorHistory[p.id]||[];if(!h.length)return;(editorFuture[p.id]=editorFuture[p.id]||[]).push(JSON.stringify({nodes:p.nodes||[],connections:p.connections||[]}));applyEditorSnap(p,h.pop())}
 function redoEditor(){const p=currentProject();if(!p)return;const f=editorFuture[p.id]||[];if(!f.length)return;(editorHistory[p.id]=editorHistory[p.id]||[]).push(JSON.stringify({nodes:p.nodes||[],connections:p.connections||[]}));applyEditorSnap(p,f.pop())}
 function selectNode(id){if(Date.now()<suppressNodeClickUntil)return;state.selectedNode=id;state.selectedConn=null;renderEditor()}
-function duplicateNode(id){const p=currentProject();const srcId=id||state.selectedNode;if(!p||!srcId)return null;const n=nodeById(p,srcId);if(!n)return null;snapEditor(p);const c=JSON.parse(JSON.stringify(n));c.id='nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);c.x=n.x+28;c.y=n.y+28;delete c.generating;p.nodes.push(c);state.selectedNode=c.id;state.selectedConn=null;saveProject(p);renderEditor();return c}
+function duplicateNode(id){const p=currentProject();const srcId=id||state.selectedNode;if(!p||!srcId)return null;const n=nodeById(p,srcId);if(!n)return null;snapEditor(p);const c=JSON.parse(JSON.stringify(n));c.id='nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);const placed=findNodePlacement(p,{x:n.x+28,y:n.y+28},{mode:'point',src:c.src});c.x=placed.x;c.y=placed.y;delete c.generating;p.nodes.push(c);state.selectedNode=c.id;state.selectedConn=null;ensureNodeVisible(c);saveProject(p);renderEditor();return c}
 function fitCanvas(){
   const p=currentProject();const nodes=p?(p.nodes||[]):[];
   if(!nodes.length){state.zoom=100;state.panX=0;state.panY=0;renderEditor();return}
@@ -2061,6 +2061,119 @@ const NODE_TYPE_META={
 function nodeMeta(type){return NODE_TYPE_META[type]||NODE_TYPE_META['文本']}
 function nodeHeight(n){return n&&(n.src||n.resultUrl)?232:150}
 function nodeCenterY(n){return n.y+nodeHeight(n)/2}
+// V22.18.2 collision-free node placement. A newly added node used to land
+// exactly on an existing card (port add at source.x+320, toolbar add at
+// canvas center, double-click add at the point), so a successful add looked
+// like nothing happened. Every add path now resolves its preferred point
+// against the actual visual rects (220px card + title above it) and takes
+// the nearest clear slot instead of covering a sibling.
+const NODE_CARD_W=220,NODE_TITLE_H=27,NODE_PLACE_PAD=12;
+function nodePlacementRect(x,y,src){
+  const h=src?232:150;
+  return{x:x-NODE_PLACE_PAD,y:y-NODE_TITLE_H-NODE_PLACE_PAD,w:NODE_CARD_W+NODE_PLACE_PAD*2,h:h+NODE_TITLE_H+NODE_PLACE_PAD*2};
+}
+function existingNodeRect(n){
+  return{x:n.x-NODE_PLACE_PAD,y:n.y-NODE_TITLE_H-NODE_PLACE_PAD,w:NODE_CARD_W+NODE_PLACE_PAD*2,h:nodeHeight(n)+NODE_TITLE_H+NODE_PLACE_PAD*2};
+}
+function rectsOverlap(a,b){
+  return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+}
+function nodePlacementBlocked(p,x,y,src,ignoreId){
+  const r=nodePlacementRect(x,y,src);
+  return (p.nodes||[]).some(n=>n.id!==ignoreId&&rectsOverlap(r,existingNodeRect(n)));
+}
+function canvasViewportRect(){
+  const areaEl=$('#canvas-area');
+  if(!areaEl||!areaEl.clientWidth||!areaEl.clientHeight)return null;
+  const scale=Math.max(.2,(state.zoom||100)/100);
+  return{
+    left:-(state.panX||0)/scale,top:-(state.panY||0)/scale,
+    right:(areaEl.clientWidth-(state.panX||0))/scale,
+    bottom:(areaEl.clientHeight-(state.panY||0))/scale,
+    width:areaEl.clientWidth,height:areaEl.clientHeight,scale
+  };
+}
+function placementViewportPenalty(x,y,src){
+  const view=canvasViewportRect();if(!view)return 0;
+  const r=nodePlacementRect(x,y,src);
+  return (r.x<view.left||r.y<view.top||r.x+r.w>view.right||r.y+r.h>view.bottom)?5000:0;
+}
+function findNodePlacement(p,preferred,opts={}){
+  const mode=opts.mode||'point';
+  const src=opts.src;
+  let px=Math.round(Number.isFinite(preferred.x)?preferred.x:40);
+  let py=Math.round(Number.isFinite(preferred.y)?preferred.y:40);
+  if(state.gridSnap){px=Math.round(px/20)*20;py=Math.round(py/20)*20}
+  const candidates=[];
+  const seen=new Set();
+  const push=(x,y,score)=>{
+    if(state.gridSnap){x=Math.round(x/20)*20;y=Math.round(y/20)*20}
+    const key=x+','+y;if(seen.has(key))return;seen.add(key);
+    candidates.push({x,y,score});
+  };
+  if(mode==='downstream'){
+    const source=opts.sourceId?nodeById(p,opts.sourceId):null;
+    const baseX=source?Math.max(px,source.x+320):px;
+    const baseY=source?source.y:py;
+    // Stay downstream of the source: search the first clear vertical slot
+    // in the downstream column, then step further right only if that whole
+    // column is occupied. Downward wins ties so the edit panel has room.
+    for(let col=0;col<=12;col++){
+      for(let row=0;row<=80;row++){
+        const offsets=row===0?[0]:[row*20,-row*20];
+        for(const dy of offsets){
+          const x=baseX+col*280,y=baseY+dy;
+          push(x,y,col*10000+Math.abs(dy)+(dy<0?1:0)+placementViewportPenalty(x,y,src));
+        }
+      }
+    }
+  }else{
+    // Toolbar/default adds search radially from canvas center; double-click
+    // adds search radially from the click point. A finer step for point
+    // adds keeps the nudge minimal when the exact point is occupied.
+    const step=mode==='point'?20:40;
+    const range=mode==='point'?1200:1600;
+    for(let dx=-range;dx<=range;dx+=step){
+      for(let dy=-range;dy<=range;dy+=step){
+        const x=px+dx,y=py+dy;
+        let score=Math.hypot(dx,dy)+(dx<0?40:0)+(dy<0?80:0);
+        if(mode!=='point')score+=placementViewportPenalty(x,y,src);
+        push(x,y,score);
+      }
+    }
+  }
+  candidates.sort((a,b)=>a.score-b.score||a.y-b.y||a.x-b.x);
+  for(const c of candidates){
+    if(!nodePlacementBlocked(p,c.x,c.y,src,opts.ignoreId))return c;
+  }
+  // Extremely crowded canvas fallback: park to the right of everything and
+  // walk down until clear. This guarantees termination with a visible slot.
+  const nodes=p.nodes||[];
+  let fx=nodes.length?Math.max(...nodes.map(n=>n.x+NODE_CARD_W))+80:px;
+  let fy=py;
+  if(state.gridSnap){fx=Math.round(fx/20)*20;fy=Math.round(fy/20)*20}
+  for(let i=0;i<1000&&nodePlacementBlocked(p,fx,fy,src,opts.ignoreId);i++)fy+=20;
+  return{x:fx,y:fy};
+}
+function ensureNodeVisible(n){
+  const areaEl=$('#canvas-area');
+  if(!areaEl||!areaEl.clientWidth||!areaEl.clientHeight)return;
+  const vw=areaEl.clientWidth,vh=areaEl.clientHeight;
+  const scale=Math.max(.2,(state.zoom||100)/100);
+  const margin=16,bottomReserve=Math.min(88,Math.max(48,Math.round(vh*.12)));
+  let left=(state.panX||0)+(n.x-NODE_PLACE_PAD)*scale;
+  let right=(state.panX||0)+(n.x+NODE_CARD_W+NODE_PLACE_PAD)*scale;
+  let top=(state.panY||0)+(n.y-NODE_TITLE_H-NODE_PLACE_PAD)*scale;
+  let bottom=(state.panY||0)+(n.y+nodeHeight(n)+NODE_PLACE_PAD)*scale;
+  if(left<margin)state.panX=Math.round((state.panX||0)+margin-left);
+  else if(right>vw-margin)state.panX=Math.round((state.panX||0)-(right-(vw-margin)));
+  if(top<margin)state.panY=Math.round((state.panY||0)+margin-top);
+  else if(bottom>vh-bottomReserve)state.panY=Math.round((state.panY||0)-(bottom-(vh-bottomReserve)));
+  left=(state.panX||0)+(n.x-NODE_PLACE_PAD)*scale;
+  top=(state.panY||0)+(n.y-NODE_TITLE_H-NODE_PLACE_PAD)*scale;
+  if(left<margin)state.panX=Math.round((state.panX||0)+margin-left);
+  if(top<margin)state.panY=Math.round((state.panY||0)+margin-top);
+}
 function nodeTitle(p,n){
   if(n.title)return n.title;
   let count=0;for(const x of (p.nodes||[])){if(x.type===n.type)count++;if(x.id===n.id)break}
@@ -2099,7 +2212,7 @@ function canvasPointFromClient(clientX,clientY){
   const areaEl=$('#canvas-area');
   const rect=areaEl&&areaEl.getBoundingClientRect?areaEl.getBoundingClientRect():{left:0,top:0};
   const scale=Math.max(.2,(state.zoom||100)/100);
-  return{x:(clientX-rect.left-(state.panX||0))/scale,y:(clientY-rect.top-(state.panY||0))/scale};
+  return{x:(clientX-(rect.left||0)-(state.panX||0))/scale,y:(clientY-(rect.top||0)-(state.panY||0))/scale};
 }
 let nodeDrag=null,canvasPan=null,wireDrag=null,suppressNodeClickUntil=0,suppressPortClickUntil=0;
 let editorAddContext=null,nodeClipboard=null;
@@ -2381,11 +2494,25 @@ function addNode(type,text,x,y,src,opts={}){
   const p=currentProject();if(!p){alert('先创建一个项目');return null}
   ensureNodeIds(p);
   if(!opts.skipSnap)snapEditor(p);
-  const n={id:'nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type,text:text||(type+' 节点'),x:x??(40+(p.nodes.length%3)*300),y:y??(40+Math.floor(p.nodes.length/3)*220)};
+  let preferred;
+  if(x!==undefined&&x!==null&&y!==undefined&&y!==null){
+    preferred={x,y};
+  }else{
+    const view=canvasViewportRect();
+    preferred=view
+      ?{x:Math.round((view.left+view.right)/2-NODE_CARD_W/2),y:Math.round((view.top+view.bottom)/2-75)}
+      :{x:40+(p.nodes.length%3)*300,y:40+Math.floor(p.nodes.length/3)*220};
+  }
+  const placed=findNodePlacement(p,preferred,{
+    mode:opts.placementMode||((x===undefined||x===null||y===undefined||y===null)?'radial':'point'),
+    sourceId:opts.sourceId||opts.fromId,
+    src
+  });
+  const n={id:'nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type,text:text||(type+' 节点'),x:placed.x,y:placed.y};
   if(src)n.src=src;
-  if(state.gridSnap){n.x=Math.round(n.x/20)*20;n.y=Math.round(n.y/20)*20}
   p.nodes.push(n);
   if(opts.select!==false){state.selectedNode=n.id;state.selectedConn=null}
+  if(opts.ensureVisible!==false)ensureNodeVisible(n);
   saveProject(p);
   if(!opts.skipRender)renderEditor();
   return n;
@@ -2438,14 +2565,58 @@ function closeEditorMenus(){
     if(el&&el.classList)el.classList.remove('open');
   });
 }
-function positionEditorMenu(el,clientX,clientY){
+function positionEditorMenu(el,clientX,clientY,opts={}){
+  // V22.18.2: position from the menu's REAL rendered size, not an assumed
+  // 430px height (the full add menu is taller, so the bottom toolbar menu
+  // used to spill past the viewport and clip 上传/从资产添加）. Toolbar/zoom
+  // menus anchor their bottom edge above the toolbar; every menu flips and
+  // clamps inside the viewport ∩ editor-center bounds with >=8px margin,
+  // capping height with internal scroll when space is short.
   const center=document.querySelector('.editor-center');
-  const rect=center&&center.getBoundingClientRect?center.getBoundingClientRect():{left:0,top:0,width:1200,height:800};
-  const menuW=272,menuH=430;
-  let x=clientX-rect.left+10,y=clientY-rect.top+10;
-  x=Math.max(8,Math.min(x,rect.width-menuW-8));
-  y=Math.max(8,Math.min(y,rect.height-menuH-8));
-  el.style.left=x+'px';el.style.top=y+'px';
+  const raw=center&&center.getBoundingClientRect?center.getBoundingClientRect():{};
+  const rect={
+    left:raw.left||0,top:raw.top||0,
+    width:raw.width||1200,height:raw.height||800
+  };
+  rect.right=raw.right!==undefined?raw.right:rect.left+rect.width;
+  rect.bottom=raw.bottom!==undefined?raw.bottom:rect.top+rect.height;
+  const vw=(typeof window!=='undefined'&&window.innerWidth)||rect.right||1280;
+  const vh=(typeof window!=='undefined'&&window.innerHeight)||rect.bottom||800;
+  const minX=Math.max(8,rect.left+8),maxX=Math.min(vw-8,rect.right-8);
+  const minY=Math.max(8,rect.top+8),maxY=Math.min(vh-8,rect.bottom-8);
+  const availableW=Math.max(80,maxX-minX),availableH=Math.max(80,maxY-minY);
+
+  el.style.width='';el.style.maxHeight='';el.style.left='0px';el.style.top='0px';
+  el.style.visibility='hidden';
+  if(el.classList)el.classList.add('open');
+  const fallbackW=el.id==='zoom-menu'?170:272;
+  const menuW=Math.min(el.offsetWidth||fallbackW,availableW);
+  const naturalH=el.scrollHeight||el.offsetHeight||430;
+  el.style.width=menuW+'px';
+
+  let x,y,menuH;
+  if(opts.anchorAbove&&opts.anchorRect){
+    const a=opts.anchorRect;
+    const anchor={left:a.left||0,top:a.top||0,width:a.width||0,height:a.height||0};
+    const bottomLimit=Math.min(maxY,(opts.anchorBottom!==undefined?opts.anchorBottom:anchor.top)-10);
+    const maxH=Math.max(80,bottomLimit-minY);
+    menuH=Math.min(naturalH,maxH);
+    x=anchor.left+anchor.width/2-menuW/2;
+    y=bottomLimit-menuH;
+  }else{
+    menuH=Math.min(naturalH,availableH);
+    x=(clientX||minX)+10;
+    y=(clientY||minY)+10;
+    if(x+menuW>maxX)x=(clientX||maxX)-menuW-10;
+    if(y+menuH>maxY)y=(clientY||maxY)-menuH-10;
+  }
+  x=Math.max(minX,Math.min(x,maxX-menuW));
+  y=Math.max(minY,Math.min(y,maxY-menuH));
+  el.style.maxHeight=menuH+'px';
+  el.style.left=(x-rect.left)+'px';
+  el.style.top=(y-rect.top)+'px';
+  el.style.visibility='';
+  return{x,y,width:menuW,height:menuH};
 }
 function renderAddMenu(types,showResources){
   const el=$('#node-add-menu');if(!el)return;
@@ -2458,12 +2629,12 @@ function renderAddMenu(types,showResources){
     <button type="button" class="add-node-item" onclick="chooseAddAsset()"><span class="add-node-ic">${icon('folder')}</span><span class="add-node-copy"><b>从资产添加</b><small>从创作资产库选择</small></span></button>`:'';
   el.innerHTML=`<div class="editor-menu-title">${editorAddContext&&editorAddContext.fromId?'添加下游节点':'添加节点'}</div>${items}${resources}`;
 }
-function openNodeAddMenu(context,clientX,clientY){
+function openNodeAddMenu(context,clientX,clientY,menuOpts){
   editorAddContext=context||{};
   closeEditorMenus();
   const el=$('#node-add-menu');if(!el)return;
   renderAddMenu(context&&context.fromId?PORT_ADD_TYPES:ADD_NODE_TYPES,!(context&&context.fromId));
-  positionEditorMenu(el,clientX,clientY);
+  positionEditorMenu(el,clientX,clientY,menuOpts);
   el.classList.add('open');
 }
 function openPortAddMenu(fromId,e){
@@ -2474,18 +2645,28 @@ function openPortAddMenu(fromId,e){
   const scale=Math.max(.2,(state.zoom||100)/100);
   const fallbackX=rect.left+(state.panX||0)+(n.x+220)*scale;
   const fallbackY=rect.top+(state.panY||0)+nodeCenterY(n)*scale;
-  openNodeAddMenu({fromId,x:n.x+320,y:n.y},e&&e.clientX!==undefined?e.clientX:fallbackX,e&&e.clientY!==undefined?e.clientY:fallbackY);
+  openNodeAddMenu({fromId,mode:'downstream',x:n.x+320,y:n.y},e&&e.clientX!==undefined?e.clientX:fallbackX,e&&e.clientY!==undefined?e.clientY:fallbackY);
   renderEditor();
   const el=$('#node-add-menu');if(el)el.classList.add('open');
 }
 function openToolbarAddMenu(e){
   if(e)e.stopPropagation();
   const areaEl=$('#canvas-area');
-  const rect=areaEl&&areaEl.getBoundingClientRect?areaEl.getBoundingClientRect():{left:0,top:0,width:1200,height:800};
+  const raw=areaEl&&areaEl.getBoundingClientRect?areaEl.getBoundingClientRect():{};
+  const rect={left:raw.left||0,top:raw.top||0,width:raw.width||1200,height:raw.height||800};
   const center=canvasPointFromClient(rect.left+rect.width/2,rect.top+rect.height/2);
-  openNodeAddMenu({x:Math.round(center.x-110),y:Math.round(center.y-75)},
-    e&&e.clientX!==undefined?e.clientX:rect.left+rect.width/2,
-    e&&e.clientY!==undefined?e.clientY-440:rect.top+rect.height-470);
+  const anchorEl=(e&&e.currentTarget)||document.querySelector('.editor-bottombar');
+  const anchorRect=anchorEl&&anchorEl.getBoundingClientRect?anchorEl.getBoundingClientRect():{
+    left:rect.left+rect.width/2-60,top:rect.top+rect.height-56,width:120,height:38
+  };
+  const toolbarEl=document.querySelector('.editor-bottombar');
+  const toolbarRect=toolbarEl&&toolbarEl.getBoundingClientRect?toolbarEl.getBoundingClientRect():anchorRect;
+  openNodeAddMenu(
+    {mode:'toolbar',x:Math.round(center.x-110),y:Math.round(center.y-75)},
+    anchorRect.left+anchorRect.width/2,
+    anchorRect.top,
+    {anchorAbove:true,anchorRect,anchorBottom:toolbarRect.top}
+  );
 }
 function toggleAddNodeMenu(e){openToolbarAddMenu(e)}
 function chooseAddNode(type){
@@ -2493,13 +2674,13 @@ function chooseAddNode(type){
   const p=currentProject();if(!p)return null;
   if(ctx.fromId){
     snapEditor(p);
-    const n=addNode(type,undefined,ctx.x,ctx.y,undefined,{skipSnap:true,skipRender:true});
+    const n=addNode(type,undefined,ctx.x,ctx.y,undefined,{skipSnap:true,skipRender:true,placementMode:'downstream',sourceId:ctx.fromId});
     if(n)connectNodes(ctx.fromId,n.id,{skipSnap:true,skipRender:true});
     state.selectedNode=n?n.id:null;state.selectedConn=null;
     renderEditor();
     return n;
   }
-  return addNode(type,undefined,ctx.x,ctx.y);
+  return addNode(type,undefined,ctx.x,ctx.y,undefined,{placementMode:ctx.mode==='toolbar'?'radial':'point'});
 }
 function chooseAddUpload(){
   closeEditorMenus();
@@ -2515,7 +2696,7 @@ function addNodeAt(e){
   const clientX=e.clientX!==undefined?e.clientX:rect.left+(e.offsetX??0);
   const clientY=e.clientY!==undefined?e.clientY:rect.top+(e.offsetY??0);
   const pt=canvasPointFromClient(clientX,clientY);
-  openNodeAddMenu({x:Math.round(pt.x-110),y:Math.round(pt.y-75)},clientX,clientY);
+  openNodeAddMenu({x:Math.round(pt.x-110),y:Math.round(pt.y-75),mode:'point'},clientX,clientY);
 }
 // ----- node right-click menu -----
 function openNodeContextMenu(e,id){
@@ -2548,8 +2729,9 @@ function pasteNode(){
   snapEditor(p);
   const c=JSON.parse(JSON.stringify(nodeClipboard));
   c.id='nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-  c.x=(c.x||40)+32;c.y=(c.y||40)+32;delete c.generating;
-  p.nodes.push(c);state.selectedNode=c.id;state.selectedConn=null;
+  const placed=findNodePlacement(p,{x:(c.x||40)+32,y:(c.y||40)+32},{mode:'point',src:c.src});
+  c.x=placed.x;c.y=placed.y;delete c.generating;
+  p.nodes.push(c);state.selectedNode=c.id;state.selectedConn=null;ensureNodeVisible(c);
   closeEditorMenus();saveProject(p);renderEditor();
 }
 function addNodeToToolbox(id){
@@ -2586,10 +2768,10 @@ function editorUpload(e){
     if(ctx.fromId){
       const p=currentProject();if(!p)return;
       snapEditor(p);
-      const n=addNode('图片',f.name,ctx.x,ctx.y,src,{skipSnap:true,skipRender:true});
+      const n=addNode('图片',f.name,ctx.x,ctx.y,src,{skipSnap:true,skipRender:true,placementMode:'downstream',sourceId:ctx.fromId});
       if(n)connectNodes(ctx.fromId,n.id,{skipSnap:true,skipRender:true});
       state.selectedNode=n?n.id:null;renderEditor();
-    }else addNode('图片',f.name,ctx.x,ctx.y,src);
+    }else addNode('图片',f.name,ctx.x,ctx.y,src,{placementMode:ctx.mode==='toolbar'?'radial':'point'});
   };
   if(f.type&&f.type.startsWith('image/')){const r=new FileReader();r.onload=()=>finish(r.result);r.readAsDataURL(f)}
   else finish(undefined);
@@ -2625,9 +2807,11 @@ function toggleZoomMenu(e){
     <button type="button" onclick="fitCanvas();closeEditorMenus()">适合屏幕</button>
     <button type="button" onclick="setZoomTo(100);closeEditorMenus()">100%</button>
     <button type="button" onclick="setZoomTo(50);closeEditorMenus()">50%</button>`;
-  const areaEl=$('#canvas-area');
-  const rect=areaEl&&areaEl.getBoundingClientRect?areaEl.getBoundingClientRect():{left:0,top:0,height:800};
-  positionEditorMenu(el,e&&e.clientX!==undefined?e.clientX:rect.left+180,e&&e.clientY!==undefined?e.clientY-250:rect.top+rect.height-320);
+  const anchorEl=(e&&e.currentTarget)||$('#zoom-val');
+  const anchorRect=anchorEl&&anchorEl.getBoundingClientRect?anchorEl.getBoundingClientRect():{left:180,top:760,width:52,height:30};
+  const toolbarEl=document.querySelector('.editor-bottomleft');
+  const toolbarRect=toolbarEl&&toolbarEl.getBoundingClientRect?toolbarEl.getBoundingClientRect():anchorRect;
+  positionEditorMenu(el,anchorRect.left+anchorRect.width/2,anchorRect.top,{anchorAbove:true,anchorRect,anchorBottom:toolbarRect.top});
   el.classList.add('open');
 }
 // Agent sessions
@@ -2720,7 +2904,7 @@ function openAssetPicker(target){
 function pickAsset(name,target){
   closeModal();
   if(target==='chat'){state.chatAsset=name;const chip=$('#chat-asset-chip');if(chip)chip.innerHTML=`<span class="chip">@${esc(name)} ${icon('x','ic-sm')}</span>`;alert('已引用资产 @'+name)}
-  else{const a=allVisualItems().find(x=>x.name===name);const ctx=editorAddContext||{};editorAddContext=null;const src=(a&&(a.src||a.cover))||poolCover('asset-'+name);if(ctx.fromId){const p=currentProject();if(p){snapEditor(p);const n=addNode('图片','@'+name,ctx.x,ctx.y,src,{skipSnap:true,skipRender:true});if(n)connectNodes(ctx.fromId,n.id,{skipSnap:true,skipRender:true});state.selectedNode=n?n.id:null;renderEditor()}}else addNode('图片','@'+name,ctx.x,ctx.y,src)}
+  else{const a=allVisualItems().find(x=>x.name===name);const ctx=editorAddContext||{};editorAddContext=null;const src=(a&&(a.src||a.cover))||poolCover('asset-'+name);if(ctx.fromId){const p=currentProject();if(p){snapEditor(p);const n=addNode('图片','@'+name,ctx.x,ctx.y,src,{skipSnap:true,skipRender:true,placementMode:'downstream',sourceId:ctx.fromId});if(n)connectNodes(ctx.fromId,n.id,{skipSnap:true,skipRender:true});state.selectedNode=n?n.id:null;renderEditor()}}else addNode('图片','@'+name,ctx.x,ctx.y,src,{placementMode:ctx.mode==='toolbar'?'radial':'point'})}
 }
 
 // ---------- Visuals /assets -> /visuals ----------
