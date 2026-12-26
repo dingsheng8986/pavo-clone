@@ -27,7 +27,7 @@
 
 <!-- HOME / -->
 <section id="view-home" class="view active">
-  <div id="promo-bar" class="promo"><span id="promo-text">Seedance2.5 flash 模型正式上线 ✨</span> <button onclick="closePromo()">✕</button></div>
+  <div id="promo-bar" class="promo"><img id="promo-img" class="promo-img" src="assets/covers/banner-canvas.webp" alt=""><span class="promo-shade"></span><span id="promo-text">Seedance2.5 flash 模型正式上线 ✨</span> <button onclick="closePromo()">✕</button></div>
   <h1 class="hero">今天，你想创造什么？</h1>
   <div class="tabs"><button id="tab-free" class="active" onclick="setMode('free')">自由创作</button><button id="tab-3d" onclick="setMode('3d')">3D 预演台</button></div>
   <div class="promptbox">
@@ -56,9 +56,9 @@
     <div id="mode-note" class="muted" style="margin-top:8px"></div>
   </div>
   <div class="banners">
-    <div class="banner g1" onclick="bannerGo('短剧')">剧情短剧<br><small style="font-size:13px">空间叙事，短剧新范式</small></div>
-    <div class="banner g2" onclick="go('canvas')">无限画布<br><small style="font-size:13px">画布无垠，创想无限</small></div>
-    <div class="banner g3" onclick="go('skills')"><span id="banner-3-title">品牌视觉识别设计</span><br><small style="font-size:13px">100+ Skills</small></div>
+    <div class="banner has-cover" onclick="bannerGo('短剧')"><img class="banner-img" src="assets/covers/banner-drama.webp" alt="剧情短剧"><span class="banner-shade"></span><span class="banner-copy">剧情短剧<br><small>空间叙事，短剧新范式</small></span></div>
+    <div class="banner has-cover" onclick="go('canvas')"><img class="banner-img" src="assets/covers/banner-canvas.webp" alt="无限画布"><span class="banner-shade"></span><span class="banner-copy">无限画布<br><small>画布无垠，创想无限</small></span></div>
+    <div class="banner has-cover" onclick="go('skills')"><img class="banner-img" src="assets/covers/banner-brand.webp" alt="品牌视觉识别设计"><span class="banner-shade"></span><span class="banner-copy"><span id="banner-3-title">品牌视觉识别设计</span><br><small>100+ Skills</small></span></div>
   </div>
   <div class="row" style="margin:4px 0 10px"><b>100+ Skills</b><button onclick="go('skills')">更多 →</button><span class="muted">热门 Skill：</span><button onclick="go('skills')">AI漫剧高级运镜</button><button onclick="go('skills')">AI数字人</button><button onclick="go('skills')">高转化时尚模特图</button><button onclick="go('skills')">第一视角FPV穿越生</button></div>
   <h2 class="green">Pavo.Show</h2>
@@ -70,7 +70,7 @@
 <!-- CONTEST -->
 <section id="view-contest" class="view">
   <button onclick="go('home')">← 返回首页</button>
-  <div class="panel"><h2>🏆 第一镜 AI短片创作大赛</h2>
+  <div class="panel contest-panel"><div class="contest-hero"><img src="assets/covers/contest.webp" alt="第一镜 AI短片创作大赛"><span class="banner-shade"></span><h2>🏆 第一镜 AI短片创作大赛</h2></div>
   <p>用 AI 创作一支短片，讲述你的第一个镜头故事。本页为复刻版的赛事信息页，信息来自原站首页横幅。</p>
   <div class="row"><span class="badge">现金总奖池 ¥30,000</span><span class="badge">共 69 个奖金名额</span><span class="badge">作品征集 2026.12.04 — 2026.12.27</span></div>
   <p class="muted">参赛方式（本地演示）：点击下方报名，系统会在本机记录报名状态；正式参赛请以原站规则为准。</p>
@@ -234,9 +234,9 @@
         <div id="canvas-nodes"></div>
         <div id="canvas-empty" class="canvas-empty">双击画布自由生成节点</div>
         <div id="quick-cards" class="quick-cards">
-          <div class="qcard purple" onclick="quickCard('角色四视图')">角色四视图</div>
-          <div class="qcard blue" onclick="quickCard('参考生视频')">参考生视频</div>
-          <div class="qcard red" onclick="quickCard('音色克隆')">音色克隆</div>
+          <div class="qcard" onclick="quickCard('角色四视图')"><img src="assets/threeview-template.jpg" alt=""><span>角色四视图</span></div>
+          <div class="qcard" onclick="quickCard('参考生视频')"><img src="assets/styles/3d-06.jpg" alt=""><span>参考生视频</span></div>
+          <div class="qcard" onclick="quickCard('音色克隆')"><img src="assets/styles/real-06.jpg" alt=""><span>音色克隆</span></div>
         </div>
         <div id="minimap" class="minimap" style="display:none">小地图</div>
       </div>
@@ -399,11 +399,22 @@
         <label><input type="checkbox" id="d3-rotate" style="width:auto" onchange="save3DSettings()"> 自动旋转</label>
         <h4>场景树</h4><div id="d3-tree"></div>
         <h4>3D资产</h4>
-        <div class="tabs" style="justify-content:flex-start"><button class="active">图库</button><button>3D资产</button></div>
-        <p class="muted">图库暂无资产（占位空状态）</p><p class="muted">3D资产暂无（占位空状态）</p>
+        <div class="tabs" style="justify-content:flex-start"><button data-d3gallery="gallery" class="active" onclick="set3DGalleryTab('gallery')">图库</button><button data-d3gallery="assets" onclick="set3DGalleryTab('assets')">3D资产</button></div>
+        <div id="d3-gallery-panel" class="d3-gallery">
+          <button onclick="addGalleryToScene('立方体')"><img src="assets/styles/real-20.jpg" alt=""><span>极简空间 · 立方体</span></button>
+          <button onclick="addGalleryToScene('球体')"><img src="assets/styles/real-25.jpg" alt=""><span>科幻场景 · 球体</span></button>
+          <button onclick="addGalleryToScene('棱锥')"><img src="assets/styles/3d-11.jpg" alt=""><span>古镇街景 · 棱锥</span></button>
+          <button onclick="addGalleryToScene('立方体')"><img src="assets/styles/2d-11.jpg" alt=""><span>江南小镇 · 立方体</span></button>
+        </div>
+        <div id="d3-assets-panel" class="d3-gallery" style="display:none">
+          <button onclick="addGalleryToScene('球体')"><img src="assets/styles/3d-04.jpg" alt=""><span>机甲场景资产</span></button>
+          <button onclick="addGalleryToScene('棱锥')"><img src="assets/styles/3d-01.jpg" alt=""><span>仙侠场景资产</span></button>
+          <button onclick="addGalleryToScene('立方体')"><img src="assets/styles/3d-10.jpg" alt=""><span>粘土房间资产</span></button>
+          <button onclick="addGalleryToScene('球体')"><img src="assets/styles/3d-08.jpg" alt=""><span>潮玩角色资产</span></button>
+        </div>
       </div>
       <div id="d3-tab-camera" style="display:none"><h4>机位列表</h4><div id="d3-cameras"></div><p class="muted">通过「添加到场景 → 机位」添加机位。</p></div>
-      <div id="d3-tab-role" style="display:none"><p class="muted">暂无角色。在场景中添加角色后会显示在这里（本地等价实现）。</p></div>
+      <div id="d3-tab-role" style="display:none"><div class="role-empty"><img src="assets/styles/real-02.jpg" alt=""><div><b>角色预演</b><p class="muted">添加角色后可在场景树点选，并用移动 / 旋转 / 缩放工具调整。</p></div></div><div id="d3-roles"></div><button class="primary" style="margin-top:10px" onclick="addRoleToScene()">添加角色到场景</button></div>
       <span id="d3e-status" class="muted"></span>
     </aside>
   </div>
@@ -470,9 +481,9 @@
 </main></div>
 
 <!-- Activity popup (first visit per session) -->
-<div id="activity-popup" class="modal"><div class="box" style="text-align:center"><h2>🎉 Pavo 邀你共创，免费得会员</h2><p>参与共创活动，即有机会免费获得会员体验（复刻版演示弹窗，首次访问本会话时出现一次）。</p><button class="primary" onclick="closeActivity();go('contest')">看看大赛</button> <button onclick="closeActivity()">关闭 ✕</button></div></div>
+<div id="activity-popup" class="modal"><div class="box activity-box" style="text-align:center"><img class="popup-img" src="assets/covers/contest.webp" alt=""><h2>🎉 Pavo 邀你共创，免费得会员</h2><p>参与共创活动，即有机会免费获得会员体验（复刻版演示弹窗，首次访问本会话时出现一次）。</p><button class="primary" onclick="closeActivity();go('contest')">看看大赛</button> <button onclick="closeActivity()">关闭 ✕</button></div></div>
 <!-- Wechat popup -->
-<div id="wechat-popup" class="modal"><div class="box" style="text-align:center"><h3>微信</h3><div class="qr">▦</div><p class="muted">占位二维码（复刻版演示）<br>使用微信扫一扫关注/联系</p><button onclick="document.querySelector('#wechat-popup').classList.remove('open')">关闭</button></div></div>
+<div id="wechat-popup" class="modal"><div class="box" style="text-align:center"><h3>微信</h3><img class="popup-img" src="assets/covers/banner-canvas.webp" alt=""><p class="muted">复刻版不提供真实微信二维码<br>这里仅保留入口形态演示</p><button onclick="document.querySelector('#wechat-popup').classList.remove('open')">关闭</button></div></div>
 <!-- Generic modal (pricing / credits / account / skill detail etc.) -->
 <div id="modal" class="modal"><div class="box" id="modal-body"></div></div>
 <!-- Image preview lightbox (global) -->

@@ -398,6 +398,77 @@ span:has(> .inmenu){position:relative}
 .editor-bottombar button{min-height:30px;height:30px;padding:0 10px;border-radius:999px}
 #view-chat .promptbox{padding:10px 16px}
 #chat-prompt{height:40px;min-height:40px}
+
+/* --- V22.15 image completion --- */
+.has-cover{position:relative;overflow:hidden;background:#111827}
+.cover-img,.banner-img,.player-img,.plad-placeholder-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.cover-shade,.banner-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,8,14,.02) 42%,rgba(5,8,14,.58) 100%);pointer-events:none;z-index:1}
+.cover .fav-star,.cover-badge,.cover .pl-check,.cover-label,.cover-play,.cover-plus{position:relative;z-index:3}
+.cover-label{position:absolute;left:14px;bottom:14px;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.65)}
+.cover-play{position:absolute;left:8px;bottom:6px;color:#fff;font-size:13px;text-shadow:0 1px 8px rgba(0,0,0,.8)}
+.cover-plus{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:42px;text-shadow:0 2px 16px rgba(0,0,0,.7)}
+.cover-badge{position:absolute;top:8px;left:8px;background:var(--accent);color:var(--on-accent);z-index:3}
+.cover-badge.muted-badge{background:rgba(8,12,20,.72);color:#fff;border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(6px)}
+.banner{color:#fff}
+.banner-copy{position:relative;z-index:3;text-shadow:0 2px 16px rgba(0,0,0,.72)}
+.banner small{opacity:.92}
+.promo{position:relative;overflow:hidden;isolation:isolate}
+.promo-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.34;z-index:-2}
+.promo-shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(7,12,18,.88),rgba(7,12,18,.58));z-index:-1}
+.contest-panel{padding:0;overflow:hidden}
+.contest-panel>*:not(.contest-hero){margin-left:20px;margin-right:20px}
+.contest-panel>.row,.contest-panel>p{margin-top:14px}
+.contest-panel>button{margin-bottom:20px}
+.contest-hero{position:relative;height:260px;overflow:hidden}
+.contest-hero img{width:100%;height:100%;object-fit:cover;display:block}
+.contest-hero h2{position:absolute;left:22px;bottom:18px;z-index:3;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.75);margin:0}
+.popup-img{width:100%;height:190px;object-fit:cover;border-radius:14px;display:block;margin-bottom:14px}
+.empty-state{grid-column:1/-1;display:flex;align-items:center;gap:16px;padding:14px;border:1px solid var(--border);border-radius:var(--r-lg);background:var(--surface);box-shadow:var(--inner-hi),var(--shadow-sm)}
+.empty-img{width:132px;height:84px;object-fit:cover;border-radius:10px;flex:0 0 132px}
+.empty-state p{margin:5px 0 0}
+.cp-thumb{object-fit:cover}
+.agent-rec-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.agent-rec-card{padding:0;overflow:hidden;text-align:left;background:var(--surface2);border-radius:10px}
+.agent-rec-img{width:100%;height:72px;object-fit:cover;display:block}
+.agent-rec-card span{display:block;padding:7px 9px;font-size:12px;line-height:1.35}
+.asset-picker-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;margin:4px 0;padding:6px}
+.asset-picker-thumb{width:64px;height:42px;object-fit:cover;border-radius:7px;flex:0 0 64px}
+.qcard{position:relative;overflow:hidden;min-height:92px;display:flex;align-items:flex-end;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.75)}
+.qcard img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.qcard::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 35%,rgba(5,8,14,.68))}
+.qcard span{position:relative;z-index:2}
+.player{position:relative;overflow:hidden;background:#111827}
+.player-label{position:relative;z-index:3;color:#fff;text-shadow:0 2px 16px rgba(0,0,0,.75)}
+.split .left{position:relative;overflow:hidden;color:#fff}
+#login-slide{position:absolute;inset:0}
+.login-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.login-shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(5,8,14,.12),rgba(5,8,14,.72))}
+.login-copy{position:absolute;left:30px;right:30px;bottom:74px;text-shadow:0 2px 16px rgba(0,0,0,.75)}
+#login-dots{position:relative;z-index:3;margin-top:auto}
+.d3-gallery{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.d3-gallery button{padding:0;overflow:hidden;text-align:left;background:var(--surface2);border-radius:10px}
+.d3-gallery img{width:100%;height:64px;object-fit:cover;display:block}
+.d3-gallery span{display:block;padding:6px 8px;font-size:11px;line-height:1.35}
+.role-empty{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.role-empty img{width:92px;height:72px;object-fit:cover;border-radius:10px;flex:0 0 92px}
+.seg-thumb.has-cover{position:relative;display:inline-block;overflow:hidden;background:#111827;vertical-align:top}
+.seg-thumb-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.seg-thumb-label{position:absolute;left:5px;bottom:4px;z-index:2;color:#fff;font-size:10px;text-shadow:0 1px 6px rgba(0,0,0,.85)}
+.plad-placeholder-img{object-fit:cover}
+.plad-tile .cover-badge{top:10px;left:10px}
+@media(max-width:700px){.empty-state{align-items:flex-start}.empty-img{width:96px;height:72px;flex-basis:96px}.contest-hero{height:190px}.login-copy{left:20px;right:20px;bottom:64px}}
+
+.nav-avatar{width:36px;height:36px;border-radius:50%;object-fit:cover;display:block;margin:auto}.top-avatar{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:-6px}.user-chip{display:inline-flex;align-items:center;gap:6px}
+main{min-width:0}
+#login-dots{position:absolute;left:30px;bottom:24px;z-index:3;margin:0}
+@media(max-width:800px){
+  main{width:calc(100% - 70px)}
+  .promptbox{width:100%}
+  #skill-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr))}
+  .contest-hero{height:190px}
+  #login-dots{left:20px}
+}
 </style></head>
 <body><div class="layout">
 <nav class="side">
@@ -425,7 +496,7 @@ span:has(> .inmenu){position:relative}
 
 <!-- HOME / -->
 <section id="view-home" class="view active">
-  <div id="promo-bar" class="promo"><span id="promo-text">Seedance2.5 flash 模型正式上线 ✨</span> <button onclick="closePromo()">✕</button></div>
+  <div id="promo-bar" class="promo"><img id="promo-img" class="promo-img" src="assets/covers/banner-canvas.webp" alt=""><span class="promo-shade"></span><span id="promo-text">Seedance2.5 flash 模型正式上线 ✨</span> <button onclick="closePromo()">✕</button></div>
   <h1 class="hero">今天，你想创造什么？</h1>
   <div class="tabs"><button id="tab-free" class="active" onclick="setMode('free')">自由创作</button><button id="tab-3d" onclick="setMode('3d')">3D 预演台</button></div>
   <div class="promptbox">
@@ -454,9 +525,9 @@ span:has(> .inmenu){position:relative}
     <div id="mode-note" class="muted" style="margin-top:8px"></div>
   </div>
   <div class="banners">
-    <div class="banner g1" onclick="bannerGo('短剧')">剧情短剧<br><small style="font-size:13px">空间叙事，短剧新范式</small></div>
-    <div class="banner g2" onclick="go('canvas')">无限画布<br><small style="font-size:13px">画布无垠，创想无限</small></div>
-    <div class="banner g3" onclick="go('skills')"><span id="banner-3-title">品牌视觉识别设计</span><br><small style="font-size:13px">100+ Skills</small></div>
+    <div class="banner has-cover" onclick="bannerGo('短剧')"><img class="banner-img" src="assets/covers/banner-drama.webp" alt="剧情短剧"><span class="banner-shade"></span><span class="banner-copy">剧情短剧<br><small>空间叙事，短剧新范式</small></span></div>
+    <div class="banner has-cover" onclick="go('canvas')"><img class="banner-img" src="assets/covers/banner-canvas.webp" alt="无限画布"><span class="banner-shade"></span><span class="banner-copy">无限画布<br><small>画布无垠，创想无限</small></span></div>
+    <div class="banner has-cover" onclick="go('skills')"><img class="banner-img" src="assets/covers/banner-brand.webp" alt="品牌视觉识别设计"><span class="banner-shade"></span><span class="banner-copy"><span id="banner-3-title">品牌视觉识别设计</span><br><small>100+ Skills</small></span></div>
   </div>
   <div class="row" style="margin:4px 0 10px"><b>100+ Skills</b><button onclick="go('skills')">更多 →</button><span class="muted">热门 Skill：</span><button onclick="go('skills')">AI漫剧高级运镜</button><button onclick="go('skills')">AI数字人</button><button onclick="go('skills')">高转化时尚模特图</button><button onclick="go('skills')">第一视角FPV穿越生</button></div>
   <h2 class="green">Pavo.Show</h2>
@@ -468,7 +539,7 @@ span:has(> .inmenu){position:relative}
 <!-- CONTEST -->
 <section id="view-contest" class="view">
   <button onclick="go('home')">← 返回首页</button>
-  <div class="panel"><h2>🏆 第一镜 AI短片创作大赛</h2>
+  <div class="panel contest-panel"><div class="contest-hero"><img src="assets/covers/contest.webp" alt="第一镜 AI短片创作大赛"><span class="banner-shade"></span><h2>🏆 第一镜 AI短片创作大赛</h2></div>
   <p>用 AI 创作一支短片，讲述你的第一个镜头故事。本页为复刻版的赛事信息页，信息来自原站首页横幅。</p>
   <div class="row"><span class="badge">现金总奖池 ¥30,000</span><span class="badge">共 69 个奖金名额</span><span class="badge">作品征集 2026.12.04 — 2026.12.27</span></div>
   <p class="muted">参赛方式（本地演示）：点击下方报名，系统会在本机记录报名状态；正式参赛请以原站规则为准。</p>
@@ -632,9 +703,9 @@ span:has(> .inmenu){position:relative}
         <div id="canvas-nodes"></div>
         <div id="canvas-empty" class="canvas-empty">双击画布自由生成节点</div>
         <div id="quick-cards" class="quick-cards">
-          <div class="qcard purple" onclick="quickCard('角色四视图')">角色四视图</div>
-          <div class="qcard blue" onclick="quickCard('参考生视频')">参考生视频</div>
-          <div class="qcard red" onclick="quickCard('音色克隆')">音色克隆</div>
+          <div class="qcard" onclick="quickCard('角色四视图')"><img src="assets/threeview-template.jpg" alt=""><span>角色四视图</span></div>
+          <div class="qcard" onclick="quickCard('参考生视频')"><img src="assets/styles/3d-06.jpg" alt=""><span>参考生视频</span></div>
+          <div class="qcard" onclick="quickCard('音色克隆')"><img src="assets/styles/real-06.jpg" alt=""><span>音色克隆</span></div>
         </div>
         <div id="minimap" class="minimap" style="display:none">小地图</div>
       </div>
@@ -797,11 +868,22 @@ span:has(> .inmenu){position:relative}
         <label><input type="checkbox" id="d3-rotate" style="width:auto" onchange="save3DSettings()"> 自动旋转</label>
         <h4>场景树</h4><div id="d3-tree"></div>
         <h4>3D资产</h4>
-        <div class="tabs" style="justify-content:flex-start"><button class="active">图库</button><button>3D资产</button></div>
-        <p class="muted">图库暂无资产（占位空状态）</p><p class="muted">3D资产暂无（占位空状态）</p>
+        <div class="tabs" style="justify-content:flex-start"><button data-d3gallery="gallery" class="active" onclick="set3DGalleryTab('gallery')">图库</button><button data-d3gallery="assets" onclick="set3DGalleryTab('assets')">3D资产</button></div>
+        <div id="d3-gallery-panel" class="d3-gallery">
+          <button onclick="addGalleryToScene('立方体')"><img src="assets/styles/real-20.jpg" alt=""><span>极简空间 · 立方体</span></button>
+          <button onclick="addGalleryToScene('球体')"><img src="assets/styles/real-25.jpg" alt=""><span>科幻场景 · 球体</span></button>
+          <button onclick="addGalleryToScene('棱锥')"><img src="assets/styles/3d-11.jpg" alt=""><span>古镇街景 · 棱锥</span></button>
+          <button onclick="addGalleryToScene('立方体')"><img src="assets/styles/2d-11.jpg" alt=""><span>江南小镇 · 立方体</span></button>
+        </div>
+        <div id="d3-assets-panel" class="d3-gallery" style="display:none">
+          <button onclick="addGalleryToScene('球体')"><img src="assets/styles/3d-04.jpg" alt=""><span>机甲场景资产</span></button>
+          <button onclick="addGalleryToScene('棱锥')"><img src="assets/styles/3d-01.jpg" alt=""><span>仙侠场景资产</span></button>
+          <button onclick="addGalleryToScene('立方体')"><img src="assets/styles/3d-10.jpg" alt=""><span>粘土房间资产</span></button>
+          <button onclick="addGalleryToScene('球体')"><img src="assets/styles/3d-08.jpg" alt=""><span>潮玩角色资产</span></button>
+        </div>
       </div>
       <div id="d3-tab-camera" style="display:none"><h4>机位列表</h4><div id="d3-cameras"></div><p class="muted">通过「添加到场景 → 机位」添加机位。</p></div>
-      <div id="d3-tab-role" style="display:none"><p class="muted">暂无角色。在场景中添加角色后会显示在这里（本地等价实现）。</p></div>
+      <div id="d3-tab-role" style="display:none"><div class="role-empty"><img src="assets/styles/real-02.jpg" alt=""><div><b>角色预演</b><p class="muted">添加角色后可在场景树点选，并用移动 / 旋转 / 缩放工具调整。</p></div></div><div id="d3-roles"></div><button class="primary" style="margin-top:10px" onclick="addRoleToScene()">添加角色到场景</button></div>
       <span id="d3e-status" class="muted"></span>
     </aside>
   </div>
@@ -868,9 +950,9 @@ span:has(> .inmenu){position:relative}
 </main></div>
 
 <!-- Activity popup (first visit per session) -->
-<div id="activity-popup" class="modal"><div class="box" style="text-align:center"><h2>🎉 Pavo 邀你共创，免费得会员</h2><p>参与共创活动，即有机会免费获得会员体验（复刻版演示弹窗，首次访问本会话时出现一次）。</p><button class="primary" onclick="closeActivity();go('contest')">看看大赛</button> <button onclick="closeActivity()">关闭 ✕</button></div></div>
+<div id="activity-popup" class="modal"><div class="box activity-box" style="text-align:center"><img class="popup-img" src="assets/covers/contest.webp" alt=""><h2>🎉 Pavo 邀你共创，免费得会员</h2><p>参与共创活动，即有机会免费获得会员体验（复刻版演示弹窗，首次访问本会话时出现一次）。</p><button class="primary" onclick="closeActivity();go('contest')">看看大赛</button> <button onclick="closeActivity()">关闭 ✕</button></div></div>
 <!-- Wechat popup -->
-<div id="wechat-popup" class="modal"><div class="box" style="text-align:center"><h3>微信</h3><div class="qr">▦</div><p class="muted">占位二维码（复刻版演示）<br>使用微信扫一扫关注/联系</p><button onclick="document.querySelector('#wechat-popup').classList.remove('open')">关闭</button></div></div>
+<div id="wechat-popup" class="modal"><div class="box" style="text-align:center"><h3>微信</h3><img class="popup-img" src="assets/covers/banner-canvas.webp" alt=""><p class="muted">复刻版不提供真实微信二维码<br>这里仅保留入口形态演示</p><button onclick="document.querySelector('#wechat-popup').classList.remove('open')">关闭</button></div></div>
 <!-- Generic modal (pricing / credits / account / skill detail etc.) -->
 <div id="modal" class="modal"><div class="box" id="modal-body"></div></div>
 <!-- Image preview lightbox (global) -->
@@ -886,10 +968,35 @@ span:has(> .inmenu){position:relative}
 // actually executing before generating (the V22.7 live test verified the
 // SERVED file at ?v=<hash> yet the note proved the EXECUTING tab was a
 // stale build — the stamp closes that gap: read it off the page itself).
-const APP_BUILD='V22.14.2';
+const APP_BUILD='V22.15';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+
+// ---------- V22.15 image completion ----------
+// Every image-bearing surface now carries a real self-generated image.
+// Four key visuals were generated for this round (assets/covers/*.webp);
+// the remaining slots use the 61 self-generated style stills from V22.1 as
+// a curated pool, assigned per item (distinct within each surface). No
+// original-site media is copied or downloaded.
+const KEY_COVERS={drama:'assets/covers/banner-drama.webp',canvas:'assets/covers/banner-canvas.webp',brand:'assets/covers/banner-brand.webp',contest:'assets/covers/contest.webp'};
+const COVER_POOL=[].concat(
+ Array.from({length:24},(_,i)=>'assets/styles/2d-'+String(i+1).padStart(2,'0')+'.jpg'),
+ Array.from({length:11},(_,i)=>'assets/styles/3d-'+String(i+1).padStart(2,'0')+'.jpg'),
+ Array.from({length:26},(_,i)=>'assets/styles/real-'+String(i+1).padStart(2,'0')+'.jpg'));
+const SKILL_COVERS={
+'AI漫剧高级运镜':'assets/styles/2d-20.jpg','AI数字人':'assets/styles/real-06.jpg','AI漫剧':'assets/styles/2d-13.jpg','炫酷一镜到底广告':'assets/styles/real-07.jpg','英语课文与绘本动画':'assets/styles/2d-23.jpg','第一视角FPV穿越生':'assets/styles/2d-10.jpg','AI战斗导演':'assets/styles/3d-09.jpg','高转化时尚模特图':'assets/styles/real-08.jpg','韦斯·安德森风格短片':'assets/styles/real-09.jpg','原创潮玩角色设计':'assets/styles/3d-08.jpg','选角导演与角色设定':'assets/styles/real-12.jpg','智能分镜':'assets/styles/2d-11.jpg','漫剧运镜':'assets/styles/2d-01.jpg','角色一致性':'assets/styles/2d-04.jpg','生物机制可视化教学':'assets/styles/2d-22.jpg','一镜到底 12 种相机运镜':'assets/styles/3d-06.jpg','AI动漫风':'assets/styles/2d-09.jpg','AI宠物拟人':'assets/styles/2d-06.jpg','AI写真':'assets/styles/real-05.jpg','换装试衣':'assets/styles/real-14.jpg','短剧分镜生成':'assets/styles/real-11.jpg','音乐MV生成':'assets/styles/2d-05.jpg','英文地理可视化教学':'assets/styles/2d-14.jpg','高燃穿屏创意广告':'assets/styles/2d-08.jpg','产品白底图精修':'assets/styles/3d-10.jpg','品牌故事短片':'assets/styles/real-03.jpg','口播数字人':'assets/styles/real-10.jpg','直播切片混剪':'assets/styles/real-16.jpg','探店短视频':'assets/styles/real-19.jpg','二次元角色立绘':'assets/styles/2d-18.jpg','游戏CG预告':'assets/styles/3d-04.jpg','国风仙侠短片':'assets/styles/3d-01.jpg','霸总短剧片段':'assets/styles/real-13.jpg','悬疑反转短剧':'assets/styles/real-15.jpg','绘本故事视频':'assets/styles/2d-12.jpg','历史事件重现':'assets/styles/real-21.jpg','电影级调色':'assets/styles/real-18.jpg','老照片修复上色':'assets/styles/real-23.jpg','航拍延时大片':'assets/styles/2d-07.jpg','变身特效':'assets/styles/2d-15.jpg','时空穿越转场':'assets/styles/3d-05.jpg','水墨风转场':'assets/styles/2d-21.jpg','国风音乐MV':'assets/styles/2d-02.jpg','美食特写广告':'assets/styles/2d-19.jpg','汽车大片运镜':'assets/styles/real-17.jpg','房产漫游视频':'assets/styles/real-20.jpg','知识卡点视频':'assets/styles/2d-17.jpg','动漫MMD风':'assets/styles/2d-03.jpg','武侠打斗片段':'assets/styles/real-02.jpg','科幻机甲预告':'assets/styles/real-25.jpg'};
+const WORK_COVERS={1:'assets/styles/3d-07.jpg',2:'assets/styles/real-13.jpg',3:'assets/styles/2d-22.jpg',4:'assets/styles/real-14.jpg',5:'assets/styles/2d-09.jpg',6:'assets/styles/2d-08.jpg',7:'assets/styles/2d-21.jpg',8:'assets/styles/real-16.jpg',9:'assets/styles/real-25.jpg',10:'assets/styles/2d-11.jpg',11:'assets/styles/3d-04.jpg',12:'assets/styles/2d-13.jpg',13:'assets/styles/3d-06.jpg',14:'assets/styles/3d-05.jpg'};
+const FEATURE_COVERS={'一镜到底广告':'assets/styles/real-07.jpg','3D预演台':'assets/styles/3d-10.jpg','AI战斗大师':'assets/styles/3d-09.jpg','可视化教学':'assets/styles/2d-23.jpg','选角导演与角色设定':'assets/styles/real-12.jpg','视频编辑':'assets/styles/3d-06.jpg'};
+const SUBJECT_COVERS={'林黛玉':'assets/styles/2d-16.jpg','孙悟空':'assets/styles/2d-22.jpg','哪吒':'assets/styles/3d-07.jpg','白娘子':'assets/styles/3d-01.jpg','花木兰':'assets/styles/real-02.jpg','诸葛亮':'assets/styles/2d-24.jpg','李白':'assets/styles/real-26.jpg','嫦娥':'assets/styles/2d-02.jpg','江南小镇':'assets/styles/2d-11.jpg','竹林深处':'assets/styles/2d-21.jpg','古城街道':'assets/styles/3d-02.jpg','青花瓷瓶':'assets/styles/3d-10.jpg'};
+const VISUAL_COVERS={vs1:'assets/styles/real-08.jpg',vs2:'assets/styles/2d-08.jpg',vs3:'assets/styles/2d-05.jpg',vs4:'assets/styles/real-13.jpg',vs5:'assets/styles/3d-11.jpg',vs6:'assets/styles/2d-18.jpg',vs7:'assets/styles/2d-14.jpg'};
+const PLAYLET_COVERS={'裁决少女':'assets/styles/real-15.jpg','绿茶舍友的现形记':'assets/styles/real-11.jpg','小满面馆 - 5集短剧.docx':'assets/styles/real-19.jpg','三顾草庐拉PG':'assets/styles/2d-21.jpg'};
+function poolCover(seed){const t=String(seed??'pavo');let h=2166136261;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,16777619)}return COVER_POOL[Math.abs(h)%COVER_POOL.length]}
+function coverImg(src,alt='',cls='cover-img'){return src?`<img class="${cls}" src="${esc(src)}" alt="${esc(alt)}" loading="lazy" onerror="this.remove()">`:''}
+function coverHtml(src,inner='',attrs='',style='',extraClass=''){return `<div class="cover has-cover ${extraClass}" style="${style}" ${attrs}>${coverImg(src)}<span class="cover-shade"></span>${inner}</div>`}
+function skillCover(s){return (s&&SKILL_COVERS[s.name])||poolCover('skill-'+((s&&s.name)||''))}
+function workCover(w){return WORK_COVERS[w&&w.id]||poolCover('work-'+((w&&w.title)||''))}
+function emptyStateHtml(src,title,desc){return `<div class="empty-state">${coverImg(src,title,'empty-img')}<div><b>${esc(title)}</b><p class="muted">${esc(desc)}</p></div></div>`}
 
 // ---------- Models: home panel lists (verified) ----------
 const MODELS={
@@ -909,7 +1016,7 @@ const CHAT_IMAGE_MODELS=[{n:'Agnes Image 2.5 Flash',badge:'免费',desc:''},{n:'
 const CHAT_DRAMA_IMAGE_MODELS=[{n:'Agnes Image 2.5 Flash',badge:'免费',desc:''},{n:'Agnes Image G2.5',badge:'',desc:''},{n:'Agnes Image G2.5 Pro',badge:'',desc:''},{n:'Agnes Image G2',badge:'',desc:''},{n:'Seedream 5.0 Pro',badge:'',desc:''},{n:'Seedream 5.0 Flash',badge:'',desc:''},{n:'Seedream 5.0 Lite',badge:'',desc:''},{n:'Seedream 4.5',badge:'',desc:''},{n:'全能图片G2.6',badge:'',desc:''},{n:'Qwen Image 3 Pro',badge:'',desc:''}];
 function modelNames(list){return list.map(o=>typeof o==='string'?o:o.n)}
 function modelBadge(list,name){const o=list.find(x=>(typeof x==='string'?x:x.n)===name);return (o&&typeof o==='object'&&o.badge)||''}
-let state={mode:'free',model:'DeepSeek V4.1 Flash',cap:'llm',skill:null,ratio:'Auto',duration:5,autoMatch:true,refMode:'全能参考',feedTab:'发现',skillCat:'全部',skillTab:'featured',detailWork:null,chatMode:'video',chatModel:'Agnes Video 2.5 Flash',chatModel2:'Agnes Video 2.5 Flash',chatOmniMode:'全能模式',chatAsset:null,chatProjectId:null,assetTab:'all',editing3dId:null,agentRecOffset:0,agentSessionId:null,skillFlow:null,visualTab:'created',visualSubcat:'图片',subjectTab:'角色',selectedNode:null,skillsBarAgent:'DeepSeek V4.1 Flash',skillsBarModel:'DeepSeek V4.1 Flash',skillsBarSkill:null,visualMulti:false,visualChecked:[],pricingCycle:'monthly',d3Playing:false,d3Time:0,d3Tab:'scene',zoom:60,gridSnap:false,snapOn:false,pendingPort:null,selectedConn:null,d3Tool:'选择',d3Angle:0,selected3d:null,playletTab:'upload',playletListTab:'mine',playletStyle:'',playletScript:null,playletManage:false,playletChecked:[],playletId:null,playletEpisode:null,playletSampleObj:null,playletStyleTab:'全部',playletExpanded:true,playletAssetTab:'角色',playletShot:0,playletAssetDetail:null,playletAssetLook:0,pladView:'main',assetBatch:false,assetBatchSel:[],assetBatchBusy:false,epBatch:false,epBatchSel:[],epBatchBusy:false,pladBusy:false,pladTvBusy:false,lastBatchSummary:null};
+let state={mode:'free',model:'DeepSeek V4.1 Flash',cap:'llm',skill:null,ratio:'Auto',duration:5,autoMatch:true,refMode:'全能参考',feedTab:'发现',skillCat:'全部',skillTab:'featured',detailWork:null,chatMode:'video',chatModel:'Agnes Video 2.5 Flash',chatModel2:'Agnes Video 2.5 Flash',chatOmniMode:'全能模式',chatAsset:null,chatProjectId:null,assetTab:'all',editing3dId:null,agentRecOffset:0,agentSessionId:null,skillFlow:null,visualTab:'created',visualSubcat:'图片',subjectTab:'角色',selectedNode:null,skillsBarAgent:'DeepSeek V4.1 Flash',skillsBarModel:'DeepSeek V4.1 Flash',skillsBarSkill:null,visualMulti:false,visualChecked:[],pricingCycle:'monthly',d3Playing:false,d3Time:0,d3Tab:'scene',zoom:60,gridSnap:false,snapOn:false,pendingPort:null,selectedConn:null,d3Tool:'选择',d3Angle:0,selected3d:null,playletTab:'upload',playletListTab:'mine',playletStyle:'',playletScript:null,playletManage:false,playletChecked:[],playletId:null,playletEpisode:null,playletSampleObj:null,playletStyleTab:'全部',playletExpanded:true,playletAssetTab:'角色',playletShot:0,playletAssetDetail:null,playletAssetLook:0,pladView:'main',assetBatch:false,assetBatchSel:[],assetBatchBusy:false,epListBatch:false,epListSel:[],epBatch:false,epBatchSel:[],epBatchBusy:false,pladBusy:false,pladTvBusy:false,lastBatchSummary:null};
 function capOf(name){if(MODELS.video.includes(name))return'video';if(MODELS.image.includes(name))return'image';return'llm'}
 function getState(){return state}
 
@@ -1236,7 +1343,7 @@ function closeActivity(){$('#activity-popup').classList.remove('open');LS.set('p
 // ---------- Home promo bar / banner rotation (V11) ----------
 const PROMOS=['Seedance2.5 flash 模型正式上线 ✨','全能图片 G2.6 重磅上线🔥'];
 let promoIdx=0,promoTimer=null;
-function promoTick(){promoIdx=(promoIdx+1)%PROMOS.length;const t=$('#promo-text');if(t)t.textContent=PROMOS[promoIdx]}
+function promoTick(){promoIdx=(promoIdx+1)%PROMOS.length;const t=$('#promo-text');if(t)t.textContent=PROMOS[promoIdx];const im=$('#promo-img');if(im)im.src=promoIdx?KEY_COVERS.brand:KEY_COVERS.canvas}
 function startPromoLoop(){const el=$('#promo-text');if(!el)return;const bar=$('#promo-bar');const start=()=>{if(!promoTimer)promoTimer=setInterval(promoTick,4000)};const stop=()=>{if(promoTimer){clearInterval(promoTimer);promoTimer=null}};if(bar){bar.addEventListener('mouseenter',stop);bar.addEventListener('mouseleave',start);bar.addEventListener('focusin',stop);bar.addEventListener('focusout',start)}start()}
 function closePromo(){if(promoTimer)clearInterval(promoTimer);const b=$('#promo-bar');if(b)b.remove()}
 // V22.12: the 3 hero banner cards are fixed content (measured original) —
@@ -1251,8 +1358,8 @@ function getUserId(){let id=LS.get('pavo_user_id',null);if(!id){id='uid-'+Math.r
 function maskPhone(p){return /^\d{11}$/.test(String(p||''))?(String(p).slice(0,3)+'****'+String(p).slice(7)):String(p||'')}
 function renderUser(){
   const u=getUser(),btn=$('#nav-user'),top=$('#top-user');if(!btn||!top)return;
-  if(u){btn.textContent='🙂';btn.title='我的：'+u.nickname;top.innerHTML=`<button onclick="openCredits()">积分超市</button> <button class="chip" onclick="openPricing()">✦ ${getCredits()} 升级</button> <button onclick="onUserBtn()">🙂 ${esc(u.nickname)} ▾</button>`}
-  else{btn.textContent='👤';btn.title='登录';top.innerHTML=`<button onclick="go('login')">登录</button>`}
+  if(u){btn.innerHTML='<img class="nav-avatar" src="assets/styles/real-06.jpg" alt="">';btn.title='我的：'+u.nickname;top.innerHTML=`<button onclick="openCredits()">积分超市</button> <button class="chip" onclick="openPricing()">✦ ${getCredits()} 升级</button> <button class="user-chip" onclick="onUserBtn()"><img class="top-avatar" src="assets/styles/real-06.jpg" alt=""> ${esc(u.nickname)} ▾</button>`}
+  else{btn.innerHTML='<img class="nav-avatar" src="assets/styles/2d-13.jpg" alt="">';btn.title='登录';top.innerHTML=`<button onclick="go('login')">登录</button>`}
   $$('.credits-val').forEach(el=>el.textContent=getCredits());
 }
 function renderAvatarMenu(){
@@ -1399,7 +1506,7 @@ function setSkillTab(t){state.skillTab=t;$$('#skill-tabs button').forEach(b=>b.c
 function setSkillCat(c){state.skillCat=c;renderSkills()}
 function skillCard(s,i){
   const fav=isFavSkill(s.name),idx=skillIdx(s.name);
-  return `<div class="card" style="cursor:pointer" onclick="showSkill(${idx})"><div class="cover g${(i%8)+1}"><button class="fav-star" title="收藏" onclick="event.stopPropagation();toggleFavSkillIdx(${idx})">${fav?'★':'☆'}</button></div><div class="body"><b>${esc(s.name)}</b><p style="margin:6px 0">${esc(s.desc||'')}</p><span class="badge">${esc(s.cat)}</span></div></div>`;
+  return `<div class="card" style="cursor:pointer" onclick="showSkill(${idx})">${coverHtml(skillCover(s),`<button class="fav-star" title="收藏" onclick="event.stopPropagation();toggleFavSkillIdx(${idx})">${fav?'★':'☆'}</button>`)}<div class="body"><b>${esc(s.name)}</b><p style="margin:6px 0">${esc(s.desc||'')}</p><span class="badge">${esc(s.cat)}</span></div></div>`;
 }
 function renderSkills(){
   const catsEl=$('#skill-cats');if(!catsEl)return;
@@ -1409,10 +1516,10 @@ function renderSkills(){
   if(state.skillTab==='fav')list=list.filter(s=>isFavSkill(s.name));
   if(state.skillTab==='mine')list=customSkills();
   list=list.filter(s=>(state.skillCat==='全部'||s.cat===state.skillCat)&&s.name.toLowerCase().includes(q));
-  $('#skill-grid').innerHTML=list.length?list.map((s,i)=>skillCard(s,i)).join(''):'<p class="muted">'+(state.skillTab==='fav'?'还没有收藏的 Skill，去精选里点收藏。':state.skillTab==='mine'?'还没有自建 Skill，用右上角「新建Skill ▾」创建或导入。':'暂无技能')+'</p>';
+  $('#skill-grid').innerHTML=list.length?list.map((s,i)=>skillCard(s,i)).join(''):emptyStateHtml('assets/styles/2d-14.jpg',state.skillTab==='fav'?'还没有收藏的 Skill':state.skillTab==='mine'?'还没有自建 Skill':'暂无技能',state.skillTab==='fav'?'去精选里点星标收藏。':state.skillTab==='mine'?'用右上角「新建Skill ▾」创建或导入。':'换个分类或关键词试试。');
 }
 function showSkill(i){const s=allSkills()[i];if(!s)return;
-  openModal(`<div class="cover g${(i%8)+1}" style="height:240px;border-radius:12px"></div><h3 style="margin-top:14px">${esc(s.name)}</h3><p>${esc(s.desc||'')}</p><p class="muted">分类：${esc(s.cat)}</p>${s.updated?`<p class="muted">最后更新时间：${esc(s.updated)}</p>`:''}<div class="row"><button onclick="shareSkillIdx(${i})">分享</button><button class="primary" onclick="useSkill(${i});closeModal()">去使用 Skill</button><button onclick="closeModal()">关闭</button></div>`)}
+  openModal(`${coverHtml(skillCover(s),'','','height:240px;border-radius:12px')}<h3 style="margin-top:14px">${esc(s.name)}</h3><p>${esc(s.desc||'')}</p><p class="muted">分类：${esc(s.cat)}</p>${s.updated?`<p class="muted">最后更新时间：${esc(s.updated)}</p>`:''}<div class="row"><button onclick="shareSkillIdx(${i})">分享</button><button class="primary" onclick="useSkill(${i});closeModal()">去使用 Skill</button><button onclick="closeModal()">关闭</button></div>`)}
 function openSkillBarPicker(kind){
   let items,cur;
   if(kind==='skill'){items=allSkills().map(s=>s.name);cur=state.skillsBarSkill||'未选择'}
@@ -1468,15 +1575,15 @@ const WORKS=[
 function favWorks(){return LS.get('pavo_fav_works',[])}
 function isFavWork(id){return favWorks().includes(id)}
 function toggleFavWork(id){let f=favWorks();f=f.includes(id)?f.filter(x=>x!==id):f.concat(id);LS.set('pavo_fav_works',f);renderFeed();if(state.detailWork&&state.detailWork.id===id)renderDetail(id);renderFavorites()}
-function workCard(w){return `<div class="card" style="cursor:pointer" onclick="go('detail',${w.id})"><div class="cover g${w.grad}"></div><div class="body"><b>${esc(w.title)}</b><div class="muted">${esc(w.author)}</div></div></div>`}
-function contestFeedCard(){return `<div class="card feed-contest" style="cursor:pointer" onclick="go('contest')"><div class="cover g9">🏆 第一镜 AI短片创作大赛</div><div class="body"><b>第一镜 AI短片创作大赛</b><div class="muted">Pavo 官方</div></div></div>`}
+function workCard(w){return `<div class="card" style="cursor:pointer" onclick="go('detail',${w.id})">${coverHtml(workCover(w))}<div class="body"><b>${esc(w.title)}</b><div class="muted">${esc(w.author)}</div></div></div>`}
+function contestFeedCard(){return `<div class="card feed-contest" style="cursor:pointer" onclick="go('contest')">${coverHtml(KEY_COVERS.contest,'<span class="cover-label">🏆 第一镜 AI短片创作大赛</span>')}<div class="body"><b>第一镜 AI短片创作大赛</b><div class="muted">Pavo 官方</div></div></div>`}
 function renderFeed(){
   const grid=$('#feed-grid');if(!grid)return;
   const q=($('#feed-search')?.value||'').toLowerCase();
   const list=WORKS.filter(w=>(state.feedTab==='发现'||w.cat===state.feedTab||w.tag===state.feedTab)&&(w.title.toLowerCase().includes(q)||w.author.toLowerCase().includes(q)));
   const cards=list.map(workCard);
   if(state.feedTab==='发现'&&!q)cards.unshift(contestFeedCard());
-  grid.innerHTML=cards.length?cards.join(''):'<p class="muted">没有匹配的作品，换个关键词试试。</p>';
+  grid.innerHTML=cards.length?cards.join(''):emptyStateHtml('assets/styles/2d-07.jpg','没有匹配的作品','换个关键词或分类试试。');
 }
 function toggleFeedSearch(){const i=$('#feed-search');if(!i)return;const show=i.style.display==='none';i.style.display=show?'':'none';if(show)i.focus();else{i.value='';renderFeed()}}
 function setFeedTab(t){state.feedTab=t;$$('#feed-tabs button').forEach(b=>b.classList.toggle('active',b.textContent===t));renderFeed()}
@@ -1486,17 +1593,18 @@ function renderDetail(id){
   const w=WORKS.find(x=>x.id===id)||WORKS[0];state.detailWork=w;playerPct=0;playing=false;clearInterval(playerTimer);
   $('#detail-content').innerHTML=`
   <button onclick="go('home')">← 返回首页</button>
-  <div class="player g${w.grad}" id="mock-player" style="margin-top:12px">▶</div>
+  <div class="player has-cover" id="mock-player" style="margin-top:12px">${coverImg(workCover(w),w.title,'player-img')}<span class="cover-shade"></span><span class="player-label" id="player-label">▶</span></div>
   <div class="progress" style="margin-top:8px;cursor:pointer" onclick="seekPlayer(event)"><i id="player-bar" style="width:0%"></i></div>
   <div class="row between"><span class="muted" id="player-time">00:00 / ${w.dur}</span><span class="row"><button class="primary" id="play-btn" onclick="togglePlay()">播放</button><button onclick="viewWorkCanvas()">查看画布</button><button onclick="nextWork()">下一个</button></span></div>
   <h2 style="margin-top:14px">${esc(w.title)}</h2>
   <p class="muted">更新时间：${w.time} <span class="badge">含AI生成内容</span></p>
-  <div class="filmstrip" style="margin-top:18px">${WORKS.map(r=>`<div class="film" onclick="go('detail',${r.id})"><div class="cover g${r.grad}" style="height:80px"></div><div style="padding:6px"><b style="font-size:13px">${esc(r.title)}</b><div class="muted">${esc(r.author)}</div></div></div>`).join('')}</div>`;
+  <div class="row"><button onclick="toggleFavWork(${w.id})">${isFavWork(w.id)?'★ 已收藏':'☆ 收藏作品'}</button><button onclick="publishWork(${w.id})">发布</button><button onclick="copyPrompt()">复制提示词</button><button onclick="shareWork(${w.id})">分享</button></div>
+  <div class="filmstrip" style="margin-top:18px">${WORKS.map(r=>`<div class="film" onclick="go('detail',${r.id})">${coverHtml(workCover(r),'','','height:80px')}<div style="padding:6px"><b style="font-size:13px">${esc(r.title)}</b><div class="muted">${esc(r.author)}</div></div></div>`).join('')}</div>`;
 }
 function publishWork(id){const l=LS.get('pavo_published',[]);if(!l.includes(id)){l.push(id);LS.set('pavo_published',l)}alert('已发布（本地），可在创作资产 → 已发布 查看');renderDetail(id)}
 function togglePlay(){
   playing=!playing;const btn=$('#play-btn'),pl=$('#mock-player');
-  if(btn)btn.textContent=playing?'暂停':'播放';if(pl)pl.textContent=playing?'⏸ 播放中（演示播放器）':'▶';
+  if(btn)btn.textContent=playing?'暂停':'播放';const plabel=$('#player-label');if(plabel)plabel.textContent=playing?'⏸ 播放中（演示播放器）':'▶';
   clearInterval(playerTimer);
   if(playing){playerTimer=setInterval(()=>{playerPct=Math.min(100,playerPct+1);const bar=$('#player-bar');if(bar)bar.style.width=playerPct+'%';const t=$('#player-time');if(t&&state.detailWork){const total=state.detailWork.dur.split(':').reduce((a,b)=>a*60+ +b,0);const cur=Math.round(total*playerPct/100);t.textContent=String(Math.floor(cur/60)).padStart(2,'0')+':'+String(cur%60).padStart(2,'0')+' / '+state.detailWork.dur}if(playerPct>=100)togglePlay()},300)}
 }
@@ -1507,9 +1615,9 @@ function viewWorkCanvas(){let p=LS.get('pavo_projects',[])[0];if(!p)p=createProj
 function renderFavorites(){
   const fw=$('#fav-works'),fs=$('#fav-skills');if(!fw)return;
   const works=WORKS.filter(w=>isFavWork(w.id));
-  fw.innerHTML=works.length?works.map(workCard).join(''):'<p class="muted">还没有收藏作品，在作品详情或首页卡片点收藏。</p>';
+  fw.innerHTML=works.length?works.map(workCard).join(''):emptyStateHtml('assets/styles/2d-04.jpg','还没有收藏作品','在作品详情或首页卡片点收藏。');
   const skills=allSkills().filter(s=>isFavSkill(s.name));
-  fs.innerHTML=skills.length?skills.map((s,i)=>skillCard(s,i)).join(''):'<p class="muted">还没有收藏的 Skill。</p>';
+  fs.innerHTML=skills.length?skills.map((s,i)=>skillCard(s,i)).join(''):emptyStateHtml('assets/styles/2d-13.jpg','还没有收藏的 Skill','去 Skill 广场点星标收藏。');
 }
 
 // ---------- Home generation ----------
@@ -1521,7 +1629,7 @@ function renderModels(){
 function openModelPanel(cap){const p=$('#model-panel');p.classList.add('open');renderModels();if(cap==='llm')p.scrollIntoView({block:'nearest'})}
 function pickModel(m){state.model=m;state.cap=capOf(m);$('#current-model').textContent=m;if(capOf(m)==='llm')$('#current-agent').textContent=m;renderModels();updateSend()}
 function updateSend(){const has=($('#prompt')?.value||'').trim().length>0;const sb=$('#send-btn');if(sb)sb.disabled=!has;const cap=state.mode==='3d'?'video':state.cap;const note=$('#mode-note');if(note)note.innerHTML=isConfigured(cap)?'真实模式：将调用你配置的 '+cap.toUpperCase()+' API':'<span class="badge demo-badge">演示模式：未配置API</span> 结果为占位演示，不会产生真实生成'}
-function resultHtml(p){if(!p.result)return'';const r=p.result;if(r.type==='text')return`<p>${esc(r.text||'')}</p>`;if(r.type==='image'&&r.url)return`<img class="thumb zoomable" src="${r.url}" onclick="openImagePreview(this.src);event.stopPropagation()">`;if(r.type==='video'&&r.url)return`<video class="thumb" controls src="${r.url}"></video>`;return`<div class="player g${(p.id%8)+1}" style="height:140px;font-size:28px">▶ 演示结果</div>`}
+function resultHtml(p){if(!p.result)return'';const r=p.result;if(r.type==='text')return`<p>${esc(r.text||'')}</p>`;if(r.type==='image'&&r.url)return`<img class="thumb zoomable" src="${r.url}" onclick="openImagePreview(this.src);event.stopPropagation()">`;if(r.type==='video'&&r.url)return`<video class="thumb" controls src="${r.url}"></video>`;return`<div class="player has-cover" style="height:140px;font-size:28px">${coverImg(poolCover('result-'+(p.title||p.id)),'演示结果','player-img')}<span class="cover-shade"></span><span class="player-label">▶ 演示结果</span></div>`}
 function updateProj(id,patch){const list=LS.get('pavo_projects',[]);const p=list.find(x=>x.id===id);if(p)Object.assign(p,patch);LS.set('pavo_projects',list);const bar=$('#prog-'+id);if(bar)bar.style.width=(patch.progress||100)+'%';const st=$('#status-'+id);if(st&&patch.status)st.textContent=patch.status;if(patch.status&&document.querySelector('#chat-projects'))renderChatProjects()}
 async function generate(){
   let prompt=$('#prompt').value.trim(); if(!prompt)return;
@@ -1548,7 +1656,7 @@ const FEATURES=[
 {n:'01',name:'一镜到底广告',desc:'一镜到底运镜的品牌广告片'},{n:'02',name:'3D预演台',desc:'3D 场景预演与机位规划'},{n:'03',name:'AI战斗大师',desc:'战斗场面动作编排与导演'},{n:'04',name:'可视化教学',desc:'学科知识 3D 可视化教学视频'},{n:'05',name:'选角导演与角色设定',desc:'剧本角色选角与形象设定'},{n:'06',name:'视频编辑',desc:'素材剪辑与视频合成'}];
 const FEATURE_SKILL_CHIPS=['AI战斗导演','高转化时尚模特图','第一视角FPV穿越生','韦斯·安德森风格短片','原创潮玩角色设计'];
 function useSkillByName(name){const i=skillIdx(name);if(i>=0)useSkill(i);else go('skills')}
-function renderFeatures(){const el=$('#feature-strip');if(!el)return;el.innerHTML=FEATURES.map((f,i)=>`<div class="card" style="cursor:pointer" onclick="startTypedProject('${f.name}')"><div class="cover g${(i%8)+1}" style="height:90px"></div><div class="body"><span class="badge">${f.n}</span> <b>${f.name}</b><div class="muted">${f.desc}</div></div></div>`).join('');
+function renderFeatures(){const el=$('#feature-strip');if(!el)return;el.innerHTML=FEATURES.map((f,i)=>`<div class="card" style="cursor:pointer" onclick="startTypedProject('${f.name}')">${coverHtml(FEATURE_COVERS[f.name]||poolCover('feature-'+f.name),'','','height:90px')}<div class="body"><span class="badge">${f.n}</span> <b>${f.name}</b><div class="muted">${f.desc}</div></div></div>`).join('');
   const fs=$('#feature-skills');if(fs)fs.innerHTML=FEATURE_SKILL_CHIPS.map(n=>`<button onclick="useSkillByName('${n}')">${n}</button>`).join('')+`<button onclick="go('skills')">更多Skill →</button>`}
 function startTypedProject(type){const p=createProjectObj(type+' 项目',type);state.chatProjectId=p.id;go('chat');renderChatProjects();const cp=$('#chat-prompt');if(cp)cp.value='用「'+type+'」创作：';alert('已新建「'+type+'」项目，并打开创作工作台')}
 function startCanvasCreation(){const p=createProjectObj('未命名项目','画布项目');editingId=p.id;go('editor',p.id)}
@@ -1558,7 +1666,7 @@ function renderProjects(){
   renderFeatures();
   const el=$('#project-list');if(!el)return;
   const list=LS.get('pavo_projects',[]);
-  el.innerHTML=list.length?list.map(p=>`<div class="card" style="cursor:pointer" onclick="go('editor',${p.id})"><div class="cover g${(p.id%8)+1}"></div><div class="body"><div class="row between"><b>${esc(p.title)}</b><span style="position:relative"><button onclick="event.stopPropagation();toggleProjectMenu(event,${p.id})">⋯</button><span id="proj-menu-${p.id}" class="popmenu inmenu"><button onclick="event.stopPropagation();go('editor',${p.id})">打开</button><button onclick="event.stopPropagation();delProject(${p.id})">删除</button></span></span></div><div class="muted">${esc(p.type||'')} · ${esc(p.model||'')} · ${esc(p.created||'')}</div><div id="status-${p.id}" class="muted">${esc(p.status||'')}</div><div class="progress"><i id="prog-${p.id}" style="width:${p.progress||0}%"></i></div>${resultHtml(p)}${p.error?`<div class="muted">错误：${esc(p.error)}</div>`:''}</div></div>`).join(''):'<p class="muted">暂无项目，点上方「开始创作」或选一个玩法开始。</p>';
+  el.innerHTML=list.length?list.map(p=>`<div class="card" style="cursor:pointer" onclick="go('editor',${p.id})">${coverHtml((p.result&&p.result.type==='image'&&p.result.url)?p.result.url:poolCover('project-'+p.title+'-'+p.id))}<div class="body"><div class="row between"><b>${esc(p.title)}</b><span style="position:relative"><button onclick="event.stopPropagation();toggleProjectMenu(event,${p.id})">⋯</button><span id="proj-menu-${p.id}" class="popmenu inmenu"><button onclick="event.stopPropagation();go('editor',${p.id})">打开</button><button onclick="event.stopPropagation();delProject(${p.id})">删除</button></span></span></div><div class="muted">${esc(p.type||'')} · ${esc(p.model||'')} · ${esc(p.created||'')}</div><div id="status-${p.id}" class="muted">${esc(p.status||'')}</div><div class="progress"><i id="prog-${p.id}" style="width:${p.progress||0}%"></i></div>${resultHtml(p)}${p.error?`<div class="muted">错误：${esc(p.error)}</div>`:''}</div></div>`).join(''):emptyStateHtml(KEY_COVERS.canvas,'暂无项目','点上方「开始创作」或选一个玩法开始。');
 }
 function delProject(id){LS.set('pavo_projects',LS.get('pavo_projects',[]).filter(p=>p.id!==id));renderProjects()}
 function toggleProjectMenu(e,id){e.stopPropagation();const m=$('#proj-menu-'+id);if(m)m.classList.toggle('open')}
@@ -1614,7 +1722,7 @@ function openInfoModal(kind){
 function renderChatProjects(){
   const el=$('#chat-projects');if(!el)return;
   const list=LS.get('pavo_projects',[]);
-  el.innerHTML=list.length?list.map(p=>`<button class="chat-proj ${state.chatProjectId===p.id?'active':''}" onclick="state.chatProjectId=${p.id};renderChatProjects();renderChatResults()"><span class="cp-thumb g${(Math.abs(Number(p.id)||0)%8)+1}"></span><span class="cp-title">${esc(p.title)}</span></button>`).join(''):'<p class="muted">暂无项目</p>';
+  el.innerHTML=list.length?list.map(p=>`<button class="chat-proj ${state.chatProjectId===p.id?'active':''}" onclick="state.chatProjectId=${p.id};renderChatProjects();renderChatResults()"><img class="cp-thumb" src="${esc((p.result&&p.result.type==='image'&&p.result.url)?p.result.url:poolCover('project-'+p.title+'-'+p.id))}" alt="" loading="lazy" onerror="this.remove()"><span class="cp-title">${esc(p.title)}</span></button>`).join(''):emptyStateHtml('assets/styles/2d-14.jpg','暂无项目','点上方「+ 新作品」开始。');
 }
 function newChatWork(){const p=createProjectObj('新作品 '+(LS.get('pavo_projects',[]).length+1));state.chatProjectId=p.id;renderChatProjects();renderChatResults();const cp=$('#chat-prompt');if(cp)cp.focus()}
 function chatResults(){return LS.get('pavo_chat_results',[])}
@@ -1636,7 +1744,7 @@ async function chatGenerate(){
 function renderChatResults(){
   const el=$('#chat-results');if(!el)return;
   const list=chatResults().filter(r=>!state.chatProjectId||r.projectId===state.chatProjectId||!r.projectId);
-  el.innerHTML=list.length?list.map(r=>`<div class="panel"><div class="row between"><b>${r.cap==='video'?'🎥 视频':r.cap==='llm'?'💬 文本':'🖼 图像'} · ${esc(r.model)}</b><span class="muted">${esc(r.created)} · ${esc(r.status)}</span></div><p>${esc(r.prompt)}</p>${r.result?resultHtml({id:r.id,result:r.result}):genProgHtml('chat-'+r.id,(r.cap==='video'?'视频':'图片')+'生成中')}${r.error?`<div class="muted">错误：${esc(r.error)}</div>`:''}<div class="row" style="margin-top:8px"><button onclick="saveResultToProject(${r.id})">保存到项目</button><button onclick="downloadResult(${r.id})">下载占位</button><button onclick="copyResultPrompt(${r.id})">复制提示词</button></div></div>`).join(''):'<p class="muted">暂无生成记录，在上方输入提示词点发送。</p>';
+  el.innerHTML=list.length?list.map(r=>`<div class="panel"><div class="row between"><b>${r.cap==='video'?'🎥 视频':r.cap==='llm'?'💬 文本':'🖼 图像'} · ${esc(r.model)}</b><span class="muted">${esc(r.created)} · ${esc(r.status)}</span></div><p>${esc(r.prompt)}</p>${r.result?resultHtml({id:r.id,result:r.result}):genProgHtml('chat-'+r.id,(r.cap==='video'?'视频':'图片')+'生成中')}${r.error?`<div class="muted">错误：${esc(r.error)}</div>`:''}<div class="row" style="margin-top:8px"><button onclick="saveResultToProject(${r.id})">保存到项目</button><button onclick="downloadResult(${r.id})">下载结果</button><button onclick="copyResultPrompt(${r.id})">复制提示词</button></div></div>`).join(''):emptyStateHtml('assets/styles/3d-07.jpg','暂无生成记录','在上方输入提示词点发送。');
 }
 function saveResultToProject(id){const r=chatResults().find(x=>x.id===id);if(!r)return;const list=LS.get('pavo_projects',[]);let p=list.find(x=>x.id===r.projectId);if(!p){p=createProjectObj(r.prompt.slice(0,24)||'生成项目');}p.result=r.result;p.status=r.status;p.prompt=r.prompt;LS.set('pavo_projects',LS.get('pavo_projects',[]).map(x=>x.id===p.id?p:x));alert('已保存到项目「'+p.title+'」，在画布页可查看')}
 function downloadResult(id){const r=chatResults().find(x=>x.id===id);if(!r)return;if(r.result&&r.result.url){const a=document.createElement('a');a.href=r.result.url;a.download='pavo-result';a.target='_blank';a.click();return}const blob=new Blob(['Pavo Clone 演示结果占位\n提示词：'+r.prompt+'\n模型：'+r.model+'\n时间：'+r.created],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='pavo-result-'+r.id+'.txt';a.click();URL.revokeObjectURL(a.href)}
@@ -1702,7 +1810,7 @@ function addNodeAt(e){const rect=e.currentTarget?e.currentTarget.getBoundingClie
 function delNode(i){const p=currentProject();if(!p)return;snapEditor(p);const removed=p.nodes[i];p.nodes.splice(i,1);if(removed&&removed.id){p.connections=(p.connections||[]).filter(c=>c.from!==removed.id&&c.to!==removed.id);if(state.selectedNode===removed.id)state.selectedNode=null}saveProject(p);renderEditor()}
 function quickCard(name){const map={'角色四视图':'图片','参考生视频':'视频','音色克隆':'音频'};addNode(map[name]||'文本',name)}
 function toggleAddNodeMenu(e){e.stopPropagation();$('#add-node-menu').classList.toggle('open')}
-function editorUpload(e){const f=e.target.files&&e.target.files[0];if(!f)return;addNode('图片',f.name)}
+function editorUpload(e){const f=e.target.files&&e.target.files[0];if(!f)return;if(f.type&&f.type.startsWith('image/')){const r=new FileReader();r.onload=()=>addNode('图片',f.name,undefined,undefined,r.result);r.readAsDataURL(f)}else addNode('图片',f.name)}
 function tidyNodes(){const p=currentProject();if(!p)return;snapEditor(p);(p.nodes||[]).forEach((n,i)=>{n.x=30+(i%3)*220;n.y=30+Math.floor(i/3)*130});saveProject(p);renderEditor()}
 function renderMinimap(){const m=$('#minimap');if(!m||m.style.display!=='block')return;const p=currentProject();if(!p){m.textContent='小地图';return}m.innerHTML=`小地图<br>${(p.nodes||[]).length} 节点 · ${(p.connections||[]).length} 连线`}
 function toggleMinimap(){const m=$('#minimap');if(m)m.style.display=(m.style.display==='block')?'none':'block';renderMinimap()}
@@ -1719,7 +1827,7 @@ function updateSession(s){saveSessions(agentSessions().map(x=>x.id===s.id?s:x))}
 function renderAgent(){
   const panel=$('#agent-panel');if(!panel)return;
   const s=currentSession();
-  const recs=$('#agent-recs');if(recs){const AGENT_REC_SKILLS=['炫酷一镜到底广告','英语课文与绘本动画','AI漫剧高级运镜','第一视角FPV穿越生'];recs.innerHTML=AGENT_REC_SKILLS.map(nm=>`<button style="margin:3px" onclick="agentUseSkill(${skillIdx(nm)})">${esc(nm)}</button>`).join('')}
+  const recs=$('#agent-recs');if(recs){const AGENT_REC_SKILLS=['炫酷一镜到底广告','英语课文与绘本动画','AI漫剧高级运镜','第一视角FPV穿越生','AI战斗导演','高转化时尚模特图','原创潮玩角色设计','国风仙侠短片','音乐MV生成','游戏CG预告','航拍延时大片','美食特写广告'];const off=state.agentRecOffset%AGENT_REC_SKILLS.length;const shown=[0,1,2,3].map(k=>AGENT_REC_SKILLS[(off+k)%AGENT_REC_SKILLS.length]);recs.innerHTML='<div class="agent-rec-grid">'+shown.map(nm=>{const sk=allSkills().find(x=>x.name===nm);return `<button class="agent-rec-card" onclick="agentUseSkill(${skillIdx(nm)})">${coverImg(skillCover(sk),nm,'agent-rec-img')}<span>${esc(nm)}</span></button>`}).join('')+'</div>'}
   const msgs=$('#agent-msgs');if(msgs)msgs.innerHTML=s.msgs.map(m=>`<div class="amsg ${m.r}"><b>${m.r==='user'?'我':'Agent'}：</b>${esc(m.t)}</div>`).join('');
   const nb=$('#agent-new-btn');if(nb)nb.disabled=s.msgs.length===0;
   const sh=$('#agent-share-btn');if(sh)sh.disabled=s.msgs.length===0;
@@ -1734,7 +1842,7 @@ function renderAgentOptions(){
     el.innerHTML=`<div class="panel" style="margin:8px 0"><p class="muted">这段对话可以保存为你的 Skill。</p><button class="accent" onclick="saveSkillFromAgent()">保存为我的Skill</button> <button onclick="ignoreSkillFlow()">忽略</button></div>`;
   }else el.innerHTML='';
 }
-function rotateAgentSkills(){state.agentRecOffset=(state.agentRecOffset+3)%allSkills().length;renderAgent()}
+function rotateAgentSkills(){state.agentRecOffset=(state.agentRecOffset+4)%12;renderAgent()}
 function agentUseSkill(i){const s=allSkills()[i];if(!s)return;const inp=$('#agent-input');if(inp)inp.value='/'+s.name+' '}
 function cycleAgentModel(){const list=MODELS.llm;const cur=state.model||list[0];const nxt=list[(list.indexOf(cur)+1)%list.length];state.model=nxt}
 function openAgentSkillPicker(){openModal('<h3>选择技能</h3>'+allSkills().slice(0,20).map(s=>`<button style="margin:3px" onclick="agentUseSkill(${skillIdx(s.name)});closeModal()">${esc(s.name)}</button>`).join('')+'<div style="margin-top:10px"><button onclick="closeModal()">关闭</button></div>')}
@@ -1764,7 +1872,7 @@ function startSkillAgentFlow(){
   hideMenus();
   const p=createProjectObj('Skill 创作画布','画布项目');editingId=p.id;
   const s={id:Date.now(),projectId:p.id,msgs:[{r:'agent',t:'你想做什么？'}]};const l=agentSessions();l.unshift(s);saveSessions(l);state.agentSessionId=s.id;
-  state.skillFlow={choice:null,submitted:false,readySave:false};
+  state.agentRecOffset=0;state.skillFlow={choice:null,submitted:false,readySave:false};
   go('editor',p.id);renderEditor();renderAgent();
 }
 function chooseSkillOption(n){if(state.skillFlow)state.skillFlow.choice=n;renderAgentOptions()}
@@ -1792,23 +1900,23 @@ function openShortcuts(){openModal(`<h3>快捷键</h3>
 // ---------- Assets picker ----------
 function openAssetPicker(target){
   const items=allVisualItems();
-  openModal('<h3>选择资产（@资产）</h3>'+(items.length?items.map(a=>`<button style="display:block;width:100%;text-align:left;margin:4px 0" onclick="pickAsset('${esc(a.name)}','${target}')">${esc(a.name)} <span class="muted">${esc(a.kind)}</span></button>`).join(''):'<p class="muted">暂无资产，先去创作资产上传或生成。</p>')+'<button onclick="closeModal()">取消</button>');
+  openModal('<h3>选择资产（@资产）</h3>'+(items.length?items.map(a=>`<button class="asset-picker-item" onclick="pickAsset('${esc(a.name)}','${target}')">${coverImg(a.cover||a.src||poolCover('asset-'+a.name),a.name,'asset-picker-thumb')}<span>${esc(a.name)} <span class="muted">${esc(a.kind)}</span></span></button>`).join(''):emptyStateHtml('assets/styles/2d-11.jpg','暂无资产','先去创作资产上传或生成。'))+'<button onclick="closeModal()">取消</button>');
 }
 function pickAsset(name,target){
   closeModal();
   if(target==='chat'){state.chatAsset=name;const chip=$('#chat-asset-chip');if(chip)chip.innerHTML=`<span class="chip">@${esc(name)} ✕</span>`;alert('已引用资产 @'+name)}
-  else{addNode('图片','@'+name)}
+  else{const a=allVisualItems().find(x=>x.name===name);addNode('图片','@'+name,undefined,undefined,(a&&(a.src||a.cover))||poolCover('asset-'+name))}
 }
 
 // ---------- Visuals /assets -> /visuals ----------
 const VISUAL_SEED=[
-{id:'vs1',kind:'image',name:'海报示例图',date:'2026-12-02',size:'2.3 MB',dur:'',src:''},
-{id:'vs2',kind:'video',name:'城市夜景片段',date:'2026-12-02',size:'18 MB',dur:'0:05',src:''},
-{id:'vs3',kind:'audio',name:'旁白示例音',date:'2026-12-02',size:'1.1 MB',dur:'0:30',src:''},
-{id:'vs4',kind:'short',name:'短剧第1集',date:'2026-12-01',size:'42 MB',dur:'2:19',src:''},
-{id:'vs5',kind:'3d',name:'预演场景A',date:'2026-12-01',size:'6.8 MB',dur:'',src:''},
-{id:'vs6',kind:'image',name:'角色设定图',date:'2026-12-01',size:'3.0 MB',dur:'',src:''},
-{id:'vs7',kind:'video',name:'海边延时',date:'2026-11-30',size:'25 MB',dur:'0:12',src:''}];
+{id:'vs1',kind:'image',name:'海报示例图',date:'2026-12-02',size:'2.3 MB',dur:'',src:'',cover:VISUAL_COVERS.vs1},
+{id:'vs2',kind:'video',name:'城市夜景片段',date:'2026-12-02',size:'18 MB',dur:'0:05',src:'',cover:VISUAL_COVERS.vs2},
+{id:'vs3',kind:'audio',name:'旁白示例音',date:'2026-12-02',size:'1.1 MB',dur:'0:30',src:'',cover:VISUAL_COVERS.vs3},
+{id:'vs4',kind:'short',name:'短剧第1集',date:'2026-12-01',size:'42 MB',dur:'2:19',src:'',cover:VISUAL_COVERS.vs4},
+{id:'vs5',kind:'3d',name:'预演场景A',date:'2026-12-01',size:'6.8 MB',dur:'',src:'',cover:VISUAL_COVERS.vs5},
+{id:'vs6',kind:'image',name:'角色设定图',date:'2026-12-01',size:'3.0 MB',dur:'',src:'',cover:VISUAL_COVERS.vs6},
+{id:'vs7',kind:'video',name:'海边延时',date:'2026-11-30',size:'25 MB',dur:'0:12',src:'',cover:VISUAL_COVERS.vs7}];
 const VISUAL_SUBCATS=['图片','视频','音频','短片','3D'];
 const KIND_LABEL={image:'图片',video:'视频',audio:'音频',short:'短片','3d':'3D'};
 function allVisualItems(){
@@ -1835,11 +1943,13 @@ function renderVisuals(){
   let list=allVisualItems().filter(a=>KIND_LABEL[a.kind]===state.visualSubcat);
   const groups={};list.forEach(a=>{(groups[a.date]=groups[a.date]||[]).push(a)});
   const bd=$('#batch-delete-btn');if(bd)bd.style.display=state.visualMulti?'':'none';
-  $('#visual-groups').innerHTML=list.length?Object.keys(groups).sort().reverse().map(d=>`<h4>${esc(d)}</h4><div class="grid">${groups[d].map(a=>visualCard(a)).join('')}</div>`).join(''):'<p class="muted">暂无资产。生成内容后会自动汇入这里。</p>';
+  $('#visual-groups').innerHTML=list.length?Object.keys(groups).sort().reverse().map(d=>`<h4>${esc(d)}</h4><div class="grid">${groups[d].map(a=>visualCard(a)).join('')}</div>`).join(''):emptyStateHtml('assets/styles/2d-11.jpg','暂无资产','生成内容后会自动汇入这里。');
 }
 function visualCard(a){
   const checked=state.visualChecked.includes(a.id);
-  return `<div class="card">${a.src?(a.kind==='image'?`<img class="zoomable" src="${a.src}" style="width:100%;height:85px;object-fit:cover" onclick="openImagePreview(this.src)">`:`<video src="${a.src}" controls style="width:100%;height:85px;object-fit:cover"></video>`):`<div class="cover g${(String(a.id).length%8)+1}"></div>`}<div class="body"><b>${esc(a.name)}</b><div class="muted">${KIND_LABEL[a.kind]||a.kind} · ${esc(a.size||'—')}${a.dur?' · '+esc(a.dur):''}</div>${state.visualMulti?`<label style="margin:6px 0"><input type="checkbox" ${checked?'checked':''} style="width:auto" onchange="toggleAssetCheck('${a.id}',this.checked)"> 选中</label>`:''}</div></div>`;
+  const poster=a.cover||poolCover('visual-'+a.name+'-'+a.id);
+  const media=(a.src&&(a.kind==='video'||a.kind==='short'))?`<video src="${a.src}" poster="${esc(poster)}" controls style="width:100%;height:85px;object-fit:cover"></video>`:coverHtml(a.src||poster,(a.kind==='video'||a.kind==='short')?'<span class="cover-play">▶</span>':'','','height:85px');
+  return `<div class="card">${media}<div class="body"><b>${esc(a.name)}</b><div class="muted">${KIND_LABEL[a.kind]||a.kind} · ${esc(a.size||'—')}${a.dur?' · '+esc(a.dur):''}</div>${state.visualMulti?`<label style="margin:6px 0"><input type="checkbox" ${checked?'checked':''} style="width:auto" onchange="toggleAssetCheck('${a.id}',this.checked)"> 选中</label>`:''}</div></div>`;
 }
 function toggleAssetCheck(id,on){state.visualChecked=on?state.visualChecked.concat(id):state.visualChecked.filter(x=>x!==id)}
 function toggleBatchMenu(e){e.stopPropagation();$('#batch-menu').classList.toggle('open')}
@@ -1859,10 +1969,10 @@ function visualUpload(e){const f=e.target.files&&e.target.files[0];if(!f)return;
 const SUBJECT_SEED=[{name:'林黛玉',type:'角色',tag:'角色-古风',count:7},{name:'孙悟空',type:'角色',tag:'角色-神话',count:6},{name:'哪吒',type:'角色',tag:'角色-神话',count:5},{name:'白娘子',type:'角色',tag:'角色-古风',count:4},{name:'花木兰',type:'角色',tag:'角色-古风',count:6},{name:'诸葛亮',type:'角色',tag:'角色-历史',count:5},{name:'李白',type:'角色',tag:'角色-历史',count:4},{name:'嫦娥',type:'角色',tag:'角色-神话',count:3},{name:'江南小镇',type:'场景',tag:'场景-写实',count:5},{name:'竹林深处',type:'场景',tag:'场景-国风',count:4},{name:'古城街道',type:'场景',tag:'场景-古风',count:6},{name:'青花瓷瓶',type:'道具',tag:'道具-器物',count:3}];
 function allSubjects(){return SUBJECT_SEED.concat(LS.get('pavo_subjects',[]))}
 function setSubjectTab(t){state.subjectTab=t;$$('#subject-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.sutab===t));renderSubjects()}
-function renderSubjects(){const el=$('#subject-grid');if(!el)return;const list=allSubjects().filter(s=>s.type===state.subjectTab);el.innerHTML=list.length?list.map((s,i)=>`<div class="card"><div class="cover g${(i%8)+1}"></div><div class="body"><b>${esc(s.name)}</b><div class="muted">${esc(s.type)} · <span class="badge">${esc(s.tag)}</span>${s.count?` · ${s.count} 张`:''}</div></div></div>`).join(''):'<p class="muted">暂无该类主体。</p>'}
+function renderSubjects(){const el=$('#subject-grid');if(!el)return;const list=allSubjects().filter(s=>s.type===state.subjectTab);el.innerHTML=list.length?list.map((s,i)=>`<div class="card">${coverHtml(SUBJECT_COVERS[s.name]||poolCover('subject-'+s.name))}<div class="body"><b>${esc(s.name)}</b><div class="muted">${esc(s.type)} · <span class="badge">${esc(s.tag)}</span>${s.count?` · ${s.count} 张`:''}</div></div></div>`).join(''):emptyStateHtml('assets/styles/2d-16.jpg','暂无该类主体','新建主体后会显示在这里。')}
 function openSubjectModal(){openModal(`<h3>新建主体</h3><label>名称</label><input id="subj-name"><label>类型</label><select id="subj-type"><option>角色</option><option>场景</option><option>道具</option></select><label>标签</label><select id="subj-tag"><option>角色-动漫</option><option>角色-漫剧</option><option>角色-3D</option><option>角色-写实</option></select><div class="row" style="margin-top:12px"><button class="primary" onclick="saveSubject()">保存</button><button onclick="closeModal()">取消</button></div>`)}
 function saveSubject(){const n=$('#subj-name').value.trim();if(!n)return alert('请填名称');const type=$('#subj-type').value||'角色',tag=$('#subj-tag').value||'角色-动漫';const l=LS.get('pavo_subjects',[]);l.push({name:n,type,tag});LS.set('pavo_subjects',l);closeModal();state.subjectTab=type;$$('#subject-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.sutab===type));renderSubjects();alert('主体已保存（本地）')}
-function renderPublished(){const el=$('#published-list');if(!el)return;const ids=LS.get('pavo_published',[]);const works=WORKS.filter(w=>ids.includes(w.id));el.innerHTML=works.length?works.map(workCard).join(''):'<p class="muted">暂无已发布作品。在作品详情页点「发布」后会显示在这里。</p>'}
+function renderPublished(){const el=$('#published-list');if(!el)return;const ids=LS.get('pavo_published',[]);const works=WORKS.filter(w=>ids.includes(w.id));el.innerHTML=works.length?works.map(workCard).join(''):emptyStateHtml(KEY_COVERS.contest,'暂无已发布作品','在作品详情页点「发布」后会显示在这里。')}
 // compat alias
 function renderAssets(){renderVisuals()}
 
@@ -1875,7 +1985,7 @@ function createNew3DProject(){const item=new3DItem('未命名 3D 项目','');con
 function create3DFromPrompt(){const prompt=$('#d3-prompt').value.trim();if(!prompt)return;const item=new3DItem(prompt.slice(0,24),prompt);const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);render3D();go('3deditor',item.id)}
 function create3D(){const item=new3DItem('未命名3D项目','');const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);render3D();go('3deditor',item.id);return item}
 function createNew3DProject(){const item=new3DItem('未命名3D项目','');const l=LS.get('pavo_3d',[]);l.unshift(item);LS.set('pavo_3d',l);state.editing3dId=item.id;go('3deditor',item.id);render3DEditor()}
-function render3D(){seed3DIfNeeded();const el=$('#d3-list');if(!el)return;const list=LS.get('pavo_3d',[]);const newCard=`<div class="card" style="cursor:pointer" onclick="createNew3DProject()"><div class="cover g2" style="display:flex;align-items:center;justify-content:center;font-size:34px;color:#fff">＋</div><div class="body"><b>新建3D-BOX</b><div class="muted">从空白场景开始预演</div></div></div>`;el.innerHTML=newCard+list.map(d=>`<div class="card"><div class="cover g${(d.id%8)+1}" style="cursor:pointer" onclick="go('3deditor',${d.id})"></div><div class="body"><b>${esc(d.name)}</b><div class="muted">${d.created?esc(d.created)+' · ':''}比例 ${esc(d.ratio)} · 时长 ${esc(d.duration)} · ${(d.objects||[]).length} 个物体</div><div class="row" style="margin-top:8px"><button class="primary" onclick="go('3deditor',${d.id})">打开编辑器</button><button onclick="del3D(${d.id})">删除</button></div></div></div>`).join('')}
+function render3D(){seed3DIfNeeded();const el=$('#d3-list');if(!el)return;const list=LS.get('pavo_3d',[]);const newCard=`<div class="card" style="cursor:pointer" onclick="createNew3DProject()">${coverHtml(KEY_COVERS.canvas,'<span class="cover-plus">＋</span>')}<div class="body"><b>新建3D-BOX</b><div class="muted">从空白场景开始预演</div></div></div>`;el.innerHTML=newCard+list.map(d=>`<div class="card">${coverHtml(poolCover('3d-'+d.name+'-'+d.id),'','onclick="go(\'3deditor\','+d.id+')"','cursor:pointer')}<div class="body"><b>${esc(d.name)}</b><div class="muted">${d.created?esc(d.created)+' · ':''}比例 ${esc(d.ratio)} · 时长 ${esc(d.duration)} · ${(d.objects||[]).length} 个物体</div><div class="row" style="margin-top:8px"><button class="primary" onclick="go('3deditor',${d.id})">打开编辑器</button><button onclick="del3D(${d.id})">删除</button></div></div></div>`).join('')}
 function del3D(id){LS.set('pavo_3d',LS.get('pavo_3d',[]).filter(x=>x.id!==id));render3D()}
 function current3D(){return LS.get('pavo_3d',[]).find(x=>x.id===state.editing3dId)}
 function save3DItem(item){LS.set('pavo_3d',LS.get('pavo_3d',[]).map(x=>x.id===item.id?item:x))}
@@ -1883,6 +1993,9 @@ function toggle3DMenu(e){e.stopPropagation();$('#d3-menu').classList.toggle('ope
 function toggle3DAddMenu(e){e.stopPropagation();$('#d3-add-menu').classList.toggle('open')}
 function toggleSnap(el){state.snapOn=!state.snapOn;if(el)el.classList.toggle('active',state.snapOn)}
 function set3DTab(t){state.d3Tab=t;$$('#d3-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.dtab===t));['scene','camera','role'].forEach(k=>{const el=$('#d3-tab-'+k);if(el)el.style.display=k===t?'':'none'})}
+function set3DGalleryTab(t){state.d3GalleryTab=t;const g=$('#d3-gallery-panel'),a=$('#d3-assets-panel');if(g)g.style.display=t==='gallery'?'':'none';if(a)a.style.display=t==='assets'?'':'none';$$('[data-d3gallery]').forEach(b=>b.classList.toggle('active',b.dataset.d3gallery===t))}
+function addGalleryToScene(kind){addToScene(kind);const st=$('#d3e-status');if(st)st.textContent='已从图库添加：'+kind}
+function addRoleToScene(){const d=current3D();if(!d)return alert('先新建一个 3D 项目');d.objects=d.objects||[];const n=d.objects.filter(o=>o.kind==='role').length;d.objects.push({id:Date.now()+n,kind:'role',label:'角色'+(n+1),x:80+n*36,y:80,pos:{x:(n-1)*1.4,y:0.6,z:0.4},rot:0,scale:1});save3DItem(d);render3DEditor();const st=$('#d3e-status');if(st)st.textContent='已添加角色，可在场景树点选后拖拽调整'}
 function render3DEditor(){
   const d=current3D();const title=$('#d3e-title');if(!title)return;
   if(!d){title.textContent='3D 项目（先在列表新建/选择一条）';return}
@@ -1892,7 +2005,7 @@ function render3DEditor(){
   ensure3DTransforms(d.objects);ensure3DTransforms(d.lights,1.5);ensure3DTransforms(d.cameras,2);
   const tree=$('#d3-tree');if(tree){const items=[...(d.objects||[]).map(o=>({sec:'objects',o})),...(d.lights||[]).map(o=>({sec:'lights',o})),...(d.cameras||[]).map(o=>({sec:'cameras',o}))];tree.innerHTML=items.length?items.map(({sec,o})=>`<div class="row between" style="padding:3px 0;${state.selected3d&&state.selected3d.sec===sec&&state.selected3d.id===o.id?'background:rgba(0,239,179,.16);border-radius:6px':''}"><span style="cursor:pointer" onclick="selectSceneObj('${sec}',${o.id})">${sec==='objects'?'🧊':sec==='lights'?'💡':'🎥'} ${esc(o.label)}</span><button onclick="delSceneObj('${sec}',${o.id})">删</button></div>`).join(''):'<p class="muted">场景为空</p>'}
   const lights=$('#d3-lights');if(lights)lights.innerHTML=(d.lights||[]).length?d.lights.map(o=>`<div class="muted">💡 ${esc(o.label)}</div>`).join(''):'<p class="muted">暂无光源</p>';
-  const cams=$('#d3-cameras');if(cams)cams.innerHTML=(d.cameras||[]).length?d.cameras.map(o=>`<div class="muted">🎥 ${esc(o.label)}</div>`).join(''):'<p class="muted">暂无机位</p>';
+  const cams=$('#d3-cameras');if(cams)cams.innerHTML=(d.cameras||[]).length?d.cameras.map(o=>`<div class="muted">🎥 ${esc(o.label)}</div>`).join(''):'<p class="muted">暂无机位</p>';const roles=$('#d3-roles');if(roles){const rl=(d.objects||[]).filter(o=>o.kind==='role');roles.innerHTML=rl.length?rl.map(o=>`<div class="row between"><span>🧍 ${esc(o.label)}</span><button onclick="selectSceneObj('objects',${o.id})">选中</button></div>`).join(''):'<p class="muted">暂无角色。点下方按钮添加角色到场景。</p>'}
   if(d.settings){const bg=$('#d3-bg'),gr=$('#d3-ground');if(bg)bg.value=d.settings.bg||'#0D1017';if(gr)gr.value=d.settings.ground||'#1A2130';const fog=$('#d3-fog'),grid=$('#d3-grid'),axis=$('#d3-axis'),rot=$('#d3-rotate');if(fog)fog.checked=!!d.settings.fog;if(grid)grid.checked=!!d.settings.grid;if(axis)axis.checked=!!d.settings.axis;if(rot)rot.checked=!!d.settings.rotate}
   renderKeyframes();update3DTimeLabel();render3DScene();
 }
@@ -2649,7 +2762,7 @@ function renderPlaylet(){
 function playletCardHtml(p){
   const manage=state.playletManage&&state.playletListTab==='mine'&&!p.seedTpl;
   const checked=state.playletChecked.includes(p.id);
-  return `<div class="card"><div class="cover g${p.grad||1} pl-epcard" style="height:156px;position:relative" onclick="playletCardClick(${p.id})">${p.sample?'<span class="badge" style="position:absolute;top:8px;left:8px;background:var(--accent);color:var(--on-accent)">示例</span>':p.seedTpl?'<span class="badge" style="position:absolute;top:8px;left:8px;background:var(--accent);color:var(--on-accent)">样板</span>':''}${manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''}</div>
+  return `<div class="card">${coverHtml(PLAYLET_COVERS[p.title]||poolCover('playlet-'+p.title+'-'+p.id),(p.sample?'<span class="badge cover-badge">示例</span>':p.seedTpl?'<span class="badge cover-badge">样板</span>':'')+(manage?`<label class="pl-check"><input type="checkbox" ${checked?'checked':''} onclick="event.stopPropagation()" onchange="togglePlayletCheck(${p.id},this.checked)"></label>`:''),'onclick="playletCardClick('+p.id+')"','height:156px;position:relative','pl-epcard')}
   <div class="body"><div class="row between"><b>${esc(p.title)}</b>${(p.sample||p.seedTpl)?'':`<span class="row" style="gap:2px"><button title="重命名" onclick="openRenamePlaylet(${p.id})">✎</button><span style="position:relative"><button onclick="event.stopPropagation();this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button onclick="openRenamePlaylet(${p.id})">重命名</button><button style="color:var(--danger)" onclick="deletePlaylet(${p.id})">删除</button></span></span></span>`}</div>
   <div class="muted">${(p.episodes||[]).length}集 · ${esc(p.created||'')}</div></div></div>`;
 }
@@ -2825,7 +2938,7 @@ function playletStep2Html(p){
 normalizePlayletAssets(p);
 const kind=state.playletAssetTab,key=ASSET_KIND_KEY[kind];
 const list=playletAssetsOf(p,kind);
-const cards=list.map((a,ai)=>{const looks=assetLooks(a);const mainSrc=assetMainSrc(a);return `<div class="card">${mainSrc?`<img class="zoomable" src="${mainSrc}" style="width:100%;height:130px;object-fit:cover" onclick="openImagePreview(this.src)">`:`<div class="cover g${a.grad||1}" style="height:130px;cursor:pointer" onclick="goAssetDetail('${key}',${ai})"></div>`}<div class="body">${state.assetBatch?`<label class="pl-batchcheck"><input type="checkbox" ${state.assetBatchSel.includes(key+':'+a.id)?'checked':''} onchange="toggleAssetBatchSel('${key}','${a.id}',this.checked)"> 选择</label>`:''}<div class="row between"><b style="cursor:pointer" onclick="goAssetDetail('${key}',${ai})">${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:var(--danger)" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.lead?`<span class="badge" style="background:var(--warn);color:#241A05">主角</span>`:''}<div class="muted">已添加形象 ${looks.length}/${looks.length} · ${looks.map(l=>esc(l.name)).join(' / ')}</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}${assetBusy.has(a.id)?genProgHtml('asset-'+a.id,'图片生成中'):''}<span class="row" style="margin-top:8px"><button onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button><button onclick="goAssetDetail('${key}',${ai})">详情</button></span></div></div>`}).join('');
+const cards=list.map((a,ai)=>{const looks=assetLooks(a);const mainSrc=assetMainSrc(a);return `<div class="card">${mainSrc?`<img class="zoomable" src="${mainSrc}" style="width:100%;height:130px;object-fit:cover" onclick="openImagePreview(this.src)">`:coverHtml(poolCover('plasset-'+kind+'-'+a.name),'<span class="cover-badge muted-badge">待生成</span>','onclick="goAssetDetail(\''+key+'\','+ai+')"','height:130px;cursor:pointer')}<div class="body">${state.assetBatch?`<label class="pl-batchcheck"><input type="checkbox" ${state.assetBatchSel.includes(key+':'+a.id)?'checked':''} onchange="toggleAssetBatchSel('${key}','${a.id}',this.checked)"> 选择</label>`:''}<div class="row between"><b style="cursor:pointer" onclick="goAssetDetail('${key}',${ai})">${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:var(--danger)" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.lead?`<span class="badge" style="background:var(--warn);color:#241A05">主角</span>`:''}<div class="muted">已添加形象 ${looks.length}/${looks.length} · ${looks.map(l=>esc(l.name)).join(' / ')}</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}${assetBusy.has(a.id)?genProgHtml('asset-'+a.id,'图片生成中'):''}<span class="row" style="margin-top:8px"><button onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button><button onclick="goAssetDetail('${key}',${ai})">详情</button></span></div></div>`}).join('');
 const assetBatchBar=state.assetBatch?`<div class="pl-batchbar"><span>已选 ${state.assetBatchSel.length} 个资产</span><button onclick="assetBatchSelectPage()">全选本页</button><button onclick="assetBatchClear()">取消选择</button><button class="primary" ${state.assetBatchSel.length?'':'disabled'} onclick="batchGenSelectedAssets()">批量生成所选资产</button><button onclick="toggleAssetBatch()">退出批量选择</button>${state.assetBatchBusy?genProgHtml('assetbatch','批量生成中'):''}</div>`:'';
 return `<button onclick="go('playlet')">← 返回短剧</button>
 <h2 style="margin:12px 0 4px">${esc(p.title)} · 资产库</h2>
@@ -3649,10 +3762,10 @@ const checkedEps=a.episodes||eps.map(e=>e.n);
 const mainSrc=look.src||'';
 const view=state.pladView||'main';
 const imgBtns=src=>`<span class="plad-imgbtns"><button title="重新生成" onclick="genPlayletAssetImage()">↻</button><button title="下载" ${src?'':'disabled'} onclick="downloadPlayletAssetImage()">⬇</button></span>`;
-const mainTile=mainSrc?`<div class="plad-tile ${view==='main'?'sel':''}"><img class="zoomable" src="${mainSrc}" onclick="openImagePreview(this.src)">${imgBtns(mainSrc)}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`:`<div class="plad-tile cover g${look.grad||a.grad||1} ${view==='main'?'sel':''}">${imgBtns('')}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`;
+const mainTile=mainSrc?`<div class="plad-tile ${view==='main'?'sel':''}"><img class="zoomable" src="${mainSrc}" onclick="openImagePreview(this.src)">${imgBtns(mainSrc)}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`:`<div class="plad-tile has-cover ${view==='main'?'sel':''}">${coverImg(poolCover('plasset-'+kindName+'-'+a.name),a.name,'plad-placeholder-img')}<span class="cover-shade"></span><span class="cover-badge muted-badge">示例封面 · 待生成</span>${imgBtns('')}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`;
 const tvSrc=look.threeViewSrc||'';
 const tvBtns=`<span class="plad-imgbtns"><button title="生成三视图" onclick="genPlayletThreeView()">↻</button><button title="下载" ${tvSrc?'':'disabled'} onclick="downloadPlayletThreeView()">⬇</button></span>`;
-const sheet=isChar?`<div class="plad-tile plad-sheet ${view==='sheet'?'sel':''}">${tvSrc?threeViewTileHtml(look):`<div class="plad-sheetph cover g${look.tvGrad||look.grad||a.grad||1}"></div>`}${tvBtns}<span class="plad-cap">三视图</span></div>`:'';
+const sheet=isChar?`<div class="plad-tile plad-sheet ${view==='sheet'?'sel':''}">${tvSrc?threeViewTileHtml(look):`<div class="plad-sheetph has-cover">${coverImg('assets/threeview-template.jpg','三视图模板','plad-placeholder-img')}<span class="cover-badge muted-badge">三视图模板 · 待生成</span></div>`}${tvBtns}<span class="plad-cap">三视图</span></div>`:'';
 const tvControls=isChar?`${state.pladTvBusy?genProgHtml('plad3v','三视图生成中'):''}<div class="row" style="margin:0 0 12px"><button onclick="genPlayletThreeView()">生成三视图</button>${look.tvNote?`<span class="muted">${esc(look.tvNote)}</span>`:''}</div>${tvDiagLineHtml(look)}`:'';
 return `<button onclick="backToAssetLibrary()">← 返回资产库</button>
 <h2 style="margin:12px 0 4px">${esc(a.name)} · ${kindName}详情</h2>
@@ -3667,11 +3780,12 @@ ${a.demoNote?`<p class="muted">${esc(a.demoNote)}</p>`:''}
 <label>描述<textarea id="plad-desc" rows="7" maxlength="1200" oninput="pladDescCount()">${esc(look.desc||'')}</textarea></label>
 <div class="muted" style="text-align:right"><span id="plad-desc-count">${(look.desc||'').length}/1200</span></div>
 <div class="row" style="flex-wrap:wrap"><select id="plad-model" title="选择模型"><option>Agnes Image 2.5 Flash</option></select><select id="plad-style" title="风格"><option>${esc(st)}</option></select><button class="accent" onclick="genPlayletAssetImage()">智能生成</button><button class="primary" onclick="savePlayletAssetDetail()">保存</button></div>
-${isChar?`<div class="plad-voice"><h3>角色声音</h3><div class="row"><button class="${a.voiceAuto===false?'':'accent'}" onclick="togglePlayletVoiceAuto()">AI自动适配</button><button disabled>Preview voice</button></div><label>音色描述<textarea id="plad-voice" rows="3" maxlength="100" placeholder="描述你想要的音色，例如：中年男声，沉稳有力，带有磁性" oninput="pladVoiceCount()">${esc(a.voiceDesc||'')}</textarea></label><div class="muted" style="text-align:right"><span id="plad-voice-count">${(a.voiceDesc||'').length}/100</span></div><label style="margin:0"><input type="checkbox" id="plad-voice-all" ${a.voiceApplyAll?'checked':''} style="width:auto"> 应用到所有形象</label></div>`:''}
+${isChar?`<div class="plad-voice"><h3>角色声音</h3><div class="row"><button class="${a.voiceAuto===false?'':'accent'}" onclick="togglePlayletVoiceAuto()">AI自动适配</button><button onclick="previewPlayletVoice()">Preview voice</button></div><label>音色描述<textarea id="plad-voice" rows="3" maxlength="100" placeholder="描述你想要的音色，例如：中年男声，沉稳有力，带有磁性" oninput="pladVoiceCount()">${esc(a.voiceDesc||'')}</textarea></label><div class="muted" style="text-align:right"><span id="plad-voice-count">${(a.voiceDesc||'').length}/100</span></div><label style="margin:0"><input type="checkbox" id="plad-voice-all" ${a.voiceApplyAll?'checked':''} style="width:auto"> 应用到所有形象</label></div>`:''}
 </div>
 <div class="plad-images"><h3 style="margin-top:0">${esc(a.name)}-${esc(look.name)}</h3>${state.pladBusy?genProgHtml('plad','图片生成中'):''}${mainTile}${sheet}${tvControls}<div class="plad-thumbs"><button class="plad-thumb ${view==='main'?'sel':''}" onclick="setPladView('main')">主图</button>${isChar?`<button class="plad-thumb ${view==='sheet'?'sel':''}" onclick="setPladView('sheet')">三视图</button>`:''}</div></div>
 </div>`;
 }
+function previewPlayletVoice(){const t=($('#plad-voice')?.value||'').trim()||'你好，这是角色音色试听。';if(!('speechSynthesis' in window))return alert('当前浏览器不支持语音合成，无法试听。');try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';speechSynthesis.speak(u)}catch(e){alert('试听失败：'+e.message)}}
 function episodeStatusText(p,ep){
   if(ep.final)return'已完成';
   const sts=(ep.shots||[]).map(shotStatus);
@@ -3680,12 +3794,16 @@ function episodeStatusText(p,ep){
   return'未生成';
 }
 function playletStep3Html(p){
-  const cards=(p.episodes||[]).map(ep=>{const st=episodeStats(p,ep);return `<div class="card"><div class="body"><div class="row between"><b class="pl-epcard" onclick="goPlayletEpisode(${ep.n})">第${ep.n}集 ${esc(ep.title)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:var(--danger)" onclick="deletePlayletEpisode(${ep.n})">删除剧集</button></span></span></div><div class="muted">${st.chars}角色 ${st.scenes}场景 ${st.shots}镜头 ${st.secs}秒 · ${episodeStatusText(p,ep)}</div><button style="margin-top:8px" onclick="goPlayletEpisode(${ep.n})">打开分集</button></div></div>`}).join('');
+  const cards=(p.episodes||[]).map(ep=>{const st=episodeStats(p,ep);const firstSeg=((ep.shots||[])[0]?.segments||[])[0];const poster=(firstSeg&&firstSeg.src)?firstSeg.src:poolCover('episode-'+p.title+'-'+ep.n+'-'+ep.title);return `<div class="card">${coverHtml(poster,state.epListBatch?`<label class="pl-check"><input type="checkbox" ${state.epListSel.includes(ep.n)?'checked':''} onchange="toggleEpListSel(${ep.n},this.checked)"></label>`:'','onclick="goPlayletEpisode('+ep.n+')"','height:130px;cursor:pointer')}<div class="body"><div class="row between"><b class="pl-epcard" onclick="goPlayletEpisode(${ep.n})">第${ep.n}集 ${esc(ep.title)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:var(--danger)" onclick="deletePlayletEpisode(${ep.n})">删除剧集</button></span></span></div><div class="muted">${st.chars}角色 ${st.scenes}场景 ${st.shots}镜头 ${st.secs}秒 · ${episodeStatusText(p,ep)}</div><button style="margin-top:8px" onclick="goPlayletEpisode(${ep.n})">打开分集</button></div></div>`}).join('');
   return `<button onclick="go('playlet')">← 返回短剧</button>
   <h2 style="margin:12px 0 4px">${esc(p.title)} · 分集视频</h2>
-  <div class="row"><b>${(p.episodes||[]).length}集</b><button class="accent" onclick="addPlayletEpisode()">新剧集</button><button disabled title="批量选择：原站同款入口，本版暂以逐集管理代替">批量选择</button></div>
-  <div class="grid" style="margin-top:12px">${cards||'<p class="muted">暂无剧集，点「新剧集」添加。</p>'}</div>`;
+  <div class="row"><b>${(p.episodes||[]).length}集</b><button class="accent" onclick="addPlayletEpisode()">新剧集</button><button class="${state.epListBatch?'accent':''}" onclick="toggleEpListBatch()">${state.epListBatch?'退出批量选择':'批量选择'}</button>${state.epListBatch?`<button onclick="epListSelectAll()">全选</button><button class="primary" ${state.epListSel.length?'':'disabled'} onclick="deleteSelectedEpisodes()">删除所选（${state.epListSel.length}）</button>`:''}</div>
+  <div class="grid" style="margin-top:12px">${cards||emptyStateHtml(KEY_COVERS.drama,'暂无剧集','点「新剧集」添加。')}</div>`;
 }
+function toggleEpListBatch(){state.epListBatch=!state.epListBatch;if(!state.epListBatch)state.epListSel=[];renderPlayletReview()}
+function toggleEpListSel(n,on){state.epListSel=on?Array.from(new Set(state.epListSel.concat(n))):state.epListSel.filter(x=>x!==n);renderPlayletReview()}
+function epListSelectAll(){const p=currentPlaylet();state.epListSel=p?(p.episodes||[]).map(e=>e.n):[];renderPlayletReview()}
+function deleteSelectedEpisodes(){const p=currentPlaylet();if(!p||!state.epListSel.length)return;if(!confirm('删除选中的 '+state.epListSel.length+' 集？'))return;p.episodes=(p.episodes||[]).filter(e=>!state.epListSel.includes(e.n));state.epListSel=[];state.epListBatch=false;persistPlaylet(p);renderPlayletReview()}
 function addPlayletEpisode(){
   const p=currentPlaylet();if(!p)return;const n=(p.episodes||[]).reduce((m,e)=>Math.max(m,e.n),0)+1;
   const refs=[p.assets.characters[0]?.name,p.assets.scenes[0]?.name].filter(Boolean);
@@ -3715,19 +3833,19 @@ function segBlockHtml(si,sg,gi,refInfo){
   const vCur=sg.videoSel>=0?videoHist[sg.videoSel]:null;
   // V18: ONE current slot per zone; the strip next to it holds only the
   // OTHER history entries (the current one is never duplicated into it).
-  const kfStrip=kfHist.map((h,hi)=>hi===sg.kfSel?'':`<span class="seg-histitem">${h.src?`<img class="seg-thumb zoomable" src="${h.src}" title="${esc(segHistTitle('关键帧',h))}" onclick="segSelectKf(${si},${gi},${hi})">`:`<span class="seg-thumb g${h.grad||1}" title="${esc(segHistTitle('关键帧',h))}" onclick="segSelectKf(${si},${gi},${hi})"></span>`}<button class="seg-del" title="删除这条历史" onclick="segDelKf(${si},${gi},${hi})">×</button></span>`).join('');
-  const vStrip=videoHist.map((h,hi)=>hi===sg.videoSel?'':`<span class="seg-histitem"><span class="seg-thumb seg-vthumb g${h.grad||3}" title="${esc(segHistTitle('视频',h))}" onclick="segSelectVideo(${si},${gi},${hi})">▶</span><button class="seg-del" title="删除这条历史" onclick="segDelVideo(${si},${gi},${hi})">×</button></span>`).join('');
+  const kfStrip=kfHist.map((h,hi)=>hi===sg.kfSel?'':`<span class="seg-histitem">${h.src?`<img class="seg-thumb zoomable" src="${h.src}" title="${esc(segHistTitle('关键帧',h))}" onclick="segSelectKf(${si},${gi},${hi})">`:`<span class="seg-thumb has-cover" title="${esc(segHistTitle('关键帧',h))}" onclick="segSelectKf(${si},${gi},${hi})">${coverImg(poolCover('seg-'+sg.name+'-'+hi),'','seg-thumb-img')}<span class="seg-thumb-label">待生成</span></span>`}<button class="seg-del" title="删除这条历史" onclick="segDelKf(${si},${gi},${hi})">×</button></span>`).join('');
+  const vStrip=videoHist.map((h,hi)=>hi===sg.videoSel?'':`<span class="seg-histitem"><span class="seg-thumb seg-vthumb has-cover" title="${esc(segHistTitle('视频',h))}" onclick="segSelectVideo(${si},${gi},${hi})">${coverImg(poolCover('segv-'+sg.name+'-'+hi),'','seg-thumb-img')}<span class="seg-thumb-label">▶ 待生成</span></span><button class="seg-del" title="删除这条历史" onclick="segDelVideo(${si},${gi},${hi})">×</button></span>`).join('');
   return `<div class="pl-segblock">
   <div class="row between"><b>${esc(sg.name)}</b><span class="badge">${sg.duration}s</span></div>
   ${sg.prompt?`<p class="pl-segprompt">${segPromptHtml(sg.prompt,refInfo?refInfo.imgNames:null)}</p>`:''}
   <div class="pl-zone"><div class="row between"><span class="muted">(关键帧展示片段内容。可选择用作参考，或跳过生成)</span><span class="row"><button title="添加关键帧" onclick="segAddKeyframe(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'image')"${sg.status==='正在生成'&&sg.genKind==='image'?' disabled':''}>${sg.kf==='已生成'?'重新生成':'生成'}</button><button ${sg.src?'':'disabled'} onclick="previewSegImage(${si},${gi})">Preview</button><button ${sg.src?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'image')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
   ${sg.status==='正在生成'&&sg.genKind==='image'?genProgHtml('seg-'+si+'-'+gi+'-image','关键帧生成中'):''}
   ${kfCur?segRefsRowHtml(kfCur.refs,'本次参考图：'):segRefsRowHtml(orderRefsByKind(((refInfo&&refInfo.refs)||[]).filter(r=>isRealImageSrc(r.src))).slice(0,5).map(r=>({name:r.name,src:r.src})),'将使用参考图：')}
-  <div class="row" style="margin-top:8px">${kfCur?`<span class="seg-histitem">${kfCur.src?`<img class="seg-thumb seg-cur zoomable" src="${kfCur.src}" title="当前关键帧${kfCur.time?' · '+esc(kfCur.time):''}" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb seg-cur g${kfCur.grad||1}" title="当前关键帧${kfCur.time?' · '+esc(kfCur.time):''}"></span>`}<button class="seg-del" title="删除当前关键帧" onclick="segDelKf(${si},${gi},${sg.kfSel})">×</button></span><span class="seg-curlabel">当前</span>`:`<span class="seg-thumb g${((si+gi)%8)+1}"></span>`}${kfStrip}${kfStrip?'<span class="muted">← 历史（点击可设为当前）</span>':''}<span class="muted">关键帧：${esc(sg.kf||'未生成')}${kfCur&&kfCur.time?' · '+esc(kfCur.time):''}</span>${isLegacyEntry(kfCur)?'<span class="legacy-tag">早期生成 · 未用参考图</span>':''}${sg.kfNote?`<span class="muted pl-refnote">${esc(sg.kfNote)}</span>`:''}</div></div>
+  <div class="row" style="margin-top:8px">${kfCur?`<span class="seg-histitem">${kfCur.src?`<img class="seg-thumb seg-cur zoomable" src="${kfCur.src}" title="当前关键帧${kfCur.time?' · '+esc(kfCur.time):''}" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb seg-cur has-cover" title="当前关键帧${kfCur.time?' · '+esc(kfCur.time):''}">${coverImg(poolCover('seg-'+sg.name+'-cur'),'','seg-thumb-img')}<span class="seg-thumb-label">待生成</span></span>`}<button class="seg-del" title="删除当前关键帧" onclick="segDelKf(${si},${gi},${sg.kfSel})">×</button></span><span class="seg-curlabel">当前</span>`:`<span class="seg-thumb has-cover">${coverImg(poolCover('seg-'+sg.name+'-'+si+'-'+gi),'','seg-thumb-img')}<span class="seg-thumb-label">待生成</span></span>`}${kfStrip}${kfStrip?'<span class="muted">← 历史（点击可设为当前）</span>':''}<span class="muted">关键帧：${esc(sg.kf||'未生成')}${kfCur&&kfCur.time?' · '+esc(kfCur.time):''}</span>${isLegacyEntry(kfCur)?'<span class="legacy-tag">早期生成 · 未用参考图</span>':''}${sg.kfNote?`<span class="muted pl-refnote">${esc(sg.kfNote)}</span>`:''}</div></div>
   <div class="pl-zone"><div class="row between"><span class="muted">视频</span><span class="row"><button title="添加视频" onclick="segAddVideo(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'video')"${sg.status==='正在生成'&&sg.genKind==='video'?' disabled':''}>${sg.video==='已生成'?'重新生成':'生成'}</button><button ${sg.videoUrl?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'video')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
   ${sg.status==='正在生成'&&sg.genKind==='video'?genProgHtml('seg-'+si+'-'+gi+'-video','视频生成中'):''}
   ${segRefsRowHtml(vCur?vCur.refs:null,'本次参考图：')}
-  <div class="row" style="margin-top:8px">${vCur?`<span class="seg-histitem">${vCur.url?`<video src="${vCur.url}" controls style="max-width:220px"></video>`:`<span class="player seg-cur g${vCur.grad||3}" style="width:120px;height:68px;font-size:20px" title="当前视频${vCur.time?' · '+esc(vCur.time):''}">▶</span>`}<button class="seg-del" title="删除当前视频" onclick="segDelVideo(${si},${gi},${sg.videoSel})">×</button></span><span class="seg-curlabel">当前</span>`:`<span class="player g${((si+gi)%8)+1}" style="width:120px;height:68px;font-size:20px">▶</span>`}${vStrip}${vStrip?'<span class="muted">← 历史（点击可设为当前）</span>':''}<span class="muted">视频：${esc(sg.video||'未生成')}${vCur&&vCur.time?' · '+esc(vCur.time):''}</span>${isLegacyEntry(vCur)?'<span class="legacy-tag">早期生成 · 未用参考图</span>':''}${sg.videoNote?`<span class="muted pl-refnote">${esc(sg.videoNote)}</span>`:''}</div></div>
+  <div class="row" style="margin-top:8px">${vCur?`<span class="seg-histitem">${vCur.url?`<video src="${vCur.url}" controls style="max-width:220px"></video>`:`<span class="player seg-cur has-cover" style="width:120px;height:68px;font-size:20px" title="当前视频${vCur.time?' · '+esc(vCur.time):''}">${coverImg(poolCover('segv-'+sg.name+'-cur'),'','player-img')}<span class="cover-shade"></span><span class="player-label">▶</span></span>`}<button class="seg-del" title="删除当前视频" onclick="segDelVideo(${si},${gi},${sg.videoSel})">×</button></span><span class="seg-curlabel">当前</span>`:`<span class="player has-cover" style="width:120px;height:68px;font-size:20px">${coverImg(poolCover('segv-'+sg.name+'-'+si+'-'+gi),'','player-img')}<span class="cover-shade"></span><span class="player-label">▶</span></span>`}${vStrip}${vStrip?'<span class="muted">← 历史（点击可设为当前）</span>':''}<span class="muted">视频：${esc(sg.video||'未生成')}${vCur&&vCur.time?' · '+esc(vCur.time):''}</span>${isLegacyEntry(vCur)?'<span class="legacy-tag">早期生成 · 未用参考图</span>':''}${sg.videoNote?`<span class="muted pl-refnote">${esc(sg.videoNote)}</span>`:''}</div></div>
   </div>`;
 }
 function playletEpisodeHtml(p,epN){
@@ -4023,7 +4141,7 @@ function downloadStoryboard(){
 }
 function previewEpisode(){
   const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);if(!ep)return;
-  openModal(`<h3>预览 · 第${ep.n}集 ${esc(ep.title)}</h3>${(ep.shots||[]).map((sh,si)=>`<div class="panel" style="margin:8px 0"><b>分镜${si+1}：${esc(sh.name)}</b>${(sh.segments||[]).map((sg,gi)=>`<div class="player g${((si+gi)%8)+1}" style="height:110px;font-size:22px;margin-top:8px">${sg.videoUrl?'▶':'▶ 演示占位'} ${esc(sg.name)}</div>`).join('')}</div>`).join('')}<button onclick="closeModal()">关闭</button>`);
+  openModal(`<h3>预览 · 第${ep.n}集 ${esc(ep.title)}</h3>${(ep.shots||[]).map((sh,si)=>`<div class="panel" style="margin:8px 0"><b>分镜${si+1}：${esc(sh.name)}</b>${(sh.segments||[]).map((sg,gi)=>`<div class="player has-cover" style="height:110px;font-size:22px;margin-top:8px">${coverImg(sg.src||poolCover('segv-'+sg.name+'-'+si+'-'+gi),sg.name,'player-img')}<span class="cover-shade"></span><span class="player-label">${sg.videoUrl?'▶':'▶ 演示预览'} ${esc(sg.name)}</span></div>`).join('')}</div>`).join('')}<button onclick="closeModal()">关闭</button>`);
 }
 function finalizeEpisode(){
   const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);if(!ep)return;
@@ -4033,12 +4151,12 @@ function finalizeEpisode(){
 
 // ---------- Login ----------
 const LOGIN_SLIDES=[
-{t:'Make inspiration a story',s:'AI 视频与图像创作，快速生成，高效便捷'},
-{t:'模板与热门风格',s:'海量视频与图像模板，即取即用，省时省力'},
-{t:'一个应用，玩转无限创意',s:'从灵感输入到作品发布，一站式工作台全流程搞定'}];
+{t:'Make inspiration a story',s:'AI 视频与图像创作，快速生成，高效便捷',img:KEY_COVERS.drama},
+{t:'模板与热门风格',s:'海量视频与图像模板，即取即用，省时省力',img:KEY_COVERS.brand},
+{t:'一个应用，玩转无限创意',s:'从灵感输入到作品发布，一站式工作台全流程搞定',img:KEY_COVERS.canvas}];
 let slideIdx=0,slideTimer=null,codeTimer=null;
 function startLoginCarousel(){renderSlide();clearInterval(slideTimer);slideTimer=setInterval(()=>{slideIdx=(slideIdx+1)%LOGIN_SLIDES.length;renderSlide()},3000)}
-function renderSlide(){const el=$('#login-slide');if(!el)return;const s=LOGIN_SLIDES[slideIdx];el.innerHTML=`<div style="font-size:28px;font-weight:800">${s.t}</div><div style="font-size:15px;font-weight:400;margin-top:10px">${s.s}</div>`;$('#login-dots').innerHTML=LOGIN_SLIDES.map((_,i)=>`<button class="${i===slideIdx?'primary':''}" style="padding:4px 10px" onclick="slideIdx=${i};renderSlide()">${i+1}</button>`).join('')}
+function renderSlide(){const el=$('#login-slide');if(!el)return;const s=LOGIN_SLIDES[slideIdx];el.innerHTML=`${coverImg(s.img,s.t,'login-bg')}<span class="login-shade"></span><div class="login-copy"><div style="font-size:28px;font-weight:800">${s.t}</div><div style="font-size:15px;font-weight:400;margin-top:10px">${s.s}</div></div>`;$('#login-dots').innerHTML=LOGIN_SLIDES.map((_,i)=>`<button class="${i===slideIdx?'primary':''}" style="padding:4px 10px" onclick="slideIdx=${i};renderSlide()">${i+1}</button>`).join('')}
 function getCode(){
   const phone=$('#login-phone').value.trim();if(!/^1\d{10}$/.test(phone))return alert('请填正确的 11 位手机号（以 1 开头）');
   const btn=$('#code-btn');let n=60;btn.disabled=true;btn.textContent=n+'s 后重试';
