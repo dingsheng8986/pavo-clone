@@ -212,9 +212,9 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   G('quickCard')('音色克隆');
   ok(lsGet('pavo_projects', []).find(p => p.id === pid).nodes.some(n => n.type === '音频'), 'R10c3 quick card 音色克隆 creates audio node');
   G('tidyNodes')();
-  ok(lsGet('pavo_projects', []).find(p => p.id === pid).nodes[0].x === 30, 'R10c4 tidy canvas repositions nodes');
+  ok(lsGet('pavo_projects', []).find(p => p.id === pid).nodes[0].x === 40, 'R10c4 tidy canvas repositions nodes (V22.17 readable 220px nodes on a 260px tidy grid)');
   G('setZoom')(10);
-  ok($id('zoom-val').textContent === '70%', 'R10c5 zoom control updates percentage', $id('zoom-val').textContent);
+  ok($id('zoom-val').textContent === '110%', 'R10c5 zoom control updates percentage from the V22.17 readable 100% default', $id('zoom-val').textContent);
   G('toggleMinimap')();
   ok($id('minimap').style.display === 'block', 'R10c6 minimap toggles on');
   G('delNode')(0);
@@ -1719,6 +1719,34 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     const tvp = G('threeViewPrompt')({ name: '测试' }, { name: '基础形象', desc: '测试角色' }, { style: '' }, false);
     ok(tvp.includes('人物高度不低于分格高度的90%') && tvp.includes('头顶接近分格上边缘') && tvp.includes('脚底落在分格下边缘') && tvp.includes('不得使用远景构图') && tvp.includes('不得出现大面积空白留白'), 'R51h the assembled three-view prompt carries the fill-frame requirement + far-shot negatives from THREE_VIEW_SPEC');
     ok(tvp.indexOf('人物高度不低于分格高度的90%') < tvp.indexOf('角色外观描述'), 'R51i the fill-frame wording sits inside the layout head, before the appearance slot (style/desc cannot dilute it)');
+  }
+
+  // R52: V22.17 canvas editor repair — drag persistence across the LS
+  // re-parse boundary, pan state, Agent rail class, readable defaults.
+  {
+    G('startCanvasCreation')();
+    const dragPid = lsGet('pavo_projects', [])[0].id;
+    G('route')();
+    const dn = G('addNode')('文本', '拖动验收节点', 40, 40);
+    const fakeEl = { style: {}, classList: { add() {}, remove() {} }, setPointerCapture() {} };
+    G('startNodeDrag')({ button: 0, clientX: 100, clientY: 100, pointerId: 1, currentTarget: fakeEl, target: { closest: () => null } }, dn.id);
+    G('moveNodeDrag')({ clientX: 170, clientY: 160 });
+    G('endNodeDrag')();
+    const dragged52 = lsGet('pavo_projects', []).find(p => p.id === dragPid).nodes.find(n => n.id === dn.id);
+    ok(dragged52.x === 110 && dragged52.y === 100, 'R52a node drag persists the moved coordinates (same project object saved, not a re-parsed stale copy)', JSON.stringify(dragged52));
+    G('undoEditor')();
+    const undone52 = lsGet('pavo_projects', []).find(p => p.id === dragPid).nodes.find(n => n.id === dn.id);
+    ok(undone52.x === 40 && undone52.y === 40, 'R52b undo restores the pre-drag node position');
+    G('redoEditor')();
+    const redone52 = lsGet('pavo_projects', []).find(p => p.id === dragPid).nodes.find(n => n.id === dn.id);
+    ok(redone52.x === 110 && redone52.y === 100, 'R52c redo restores the dragged node position');
+    const st52 = G('getState')();
+    ok(st52.zoom === 100 && typeof st52.panX === 'number' && typeof st52.panY === 'number', 'R52d editor zoom is the readable 100% default and pan state exists (pan itself moves with fit/center during the suite)', JSON.stringify({ zoom: st52.zoom, panX: st52.panX, panY: st52.panY }));
+    G('expandAgent')();
+    ok($id('agent-panel').style.display === '' && $id('agent-reopen').style.display === 'none', 'R52e Agent expands to the full panel and hides the collapsed rail');
+    G('collapseAgent')();
+    ok($id('agent-panel').style.display === 'none' && $id('agent-reopen').style.display === 'block', 'R52f Agent collapses back to the slim rail');
+    G('delProject')(dragPid);
   }
 
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);

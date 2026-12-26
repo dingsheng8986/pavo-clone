@@ -4,7 +4,7 @@
 // actually executing before generating (the V22.7 live test verified the
 // SERVED file at ?v=<hash> yet the note proved the EXECUTING tab was a
 // stale build — the stamp closes that gap: read it off the page itself).
-const APP_BUILD='V22.16';
+const APP_BUILD='V22.17';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -113,7 +113,7 @@ const CHAT_IMAGE_MODELS=[{n:'Agnes Image 2.5 Flash',badge:'免费',desc:''},{n:'
 const CHAT_DRAMA_IMAGE_MODELS=[{n:'Agnes Image 2.5 Flash',badge:'免费',desc:''},{n:'Agnes Image G2.5',badge:'',desc:''},{n:'Agnes Image G2.5 Pro',badge:'',desc:''},{n:'Agnes Image G2',badge:'',desc:''},{n:'Seedream 5.0 Pro',badge:'',desc:''},{n:'Seedream 5.0 Flash',badge:'',desc:''},{n:'Seedream 5.0 Lite',badge:'',desc:''},{n:'Seedream 4.5',badge:'',desc:''},{n:'全能图片G2.6',badge:'',desc:''},{n:'Qwen Image 3 Pro',badge:'',desc:''}];
 function modelNames(list){return list.map(o=>typeof o==='string'?o:o.n)}
 function modelBadge(list,name){const o=list.find(x=>(typeof x==='string'?x:x.n)===name);return (o&&typeof o==='object'&&o.badge)||''}
-let state={mode:'free',model:'DeepSeek V4.1 Flash',cap:'llm',skill:null,ratio:'Auto',duration:5,autoMatch:true,refMode:'全能参考',feedTab:'发现',skillCat:'全部',skillTab:'featured',detailWork:null,chatMode:'video',chatModel:'Agnes Video 2.5 Flash',chatModel2:'Agnes Video 2.5 Flash',chatOmniMode:'全能模式',chatAsset:null,chatProjectId:null,assetTab:'all',editing3dId:null,agentRecOffset:0,agentSessionId:null,skillFlow:null,visualTab:'created',visualSubcat:'图片',subjectTab:'角色',selectedNode:null,skillsBarAgent:'DeepSeek V4.1 Flash',skillsBarModel:'DeepSeek V4.1 Flash',skillsBarSkill:null,visualMulti:false,visualChecked:[],pricingCycle:'monthly',d3Playing:false,d3Time:0,d3Tab:'scene',zoom:60,gridSnap:false,snapOn:false,pendingPort:null,selectedConn:null,d3Tool:'选择',d3Angle:0,selected3d:null,playletTab:'upload',playletListTab:'mine',playletStyle:'',playletScript:null,playletManage:false,playletChecked:[],playletId:null,playletEpisode:null,playletSampleObj:null,playletStyleTab:'全部',playletExpanded:true,playletAssetTab:'角色',playletShot:0,playletAssetDetail:null,playletAssetLook:0,pladView:'main',assetBatch:false,assetBatchSel:[],assetBatchBusy:false,epListBatch:false,epListSel:[],epBatch:false,epBatchSel:[],epBatchBusy:false,pladBusy:false,pladTvBusy:false,lastBatchSummary:null};
+let state={mode:'free',model:'DeepSeek V4.1 Flash',cap:'llm',skill:null,ratio:'Auto',duration:5,autoMatch:true,refMode:'全能参考',feedTab:'发现',skillCat:'全部',skillTab:'featured',detailWork:null,chatMode:'video',chatModel:'Agnes Video 2.5 Flash',chatModel2:'Agnes Video 2.5 Flash',chatOmniMode:'全能模式',chatAsset:null,chatProjectId:null,assetTab:'all',editing3dId:null,agentRecOffset:0,agentSessionId:null,skillFlow:null,visualTab:'created',visualSubcat:'图片',subjectTab:'角色',selectedNode:null,skillsBarAgent:'DeepSeek V4.1 Flash',skillsBarModel:'DeepSeek V4.1 Flash',skillsBarSkill:null,visualMulti:false,visualChecked:[],pricingCycle:'monthly',d3Playing:false,d3Time:0,d3Tab:'scene',zoom:100,panX:0,panY:0,gridSnap:false,snapOn:false,pendingPort:null,selectedConn:null,d3Tool:'选择',d3Angle:0,selected3d:null,playletTab:'upload',playletListTab:'mine',playletStyle:'',playletScript:null,playletManage:false,playletChecked:[],playletId:null,playletEpisode:null,playletSampleObj:null,playletStyleTab:'全部',playletExpanded:true,playletAssetTab:'角色',playletShot:0,playletAssetDetail:null,playletAssetLook:0,pladView:'main',assetBatch:false,assetBatchSel:[],assetBatchBusy:false,epListBatch:false,epListSel:[],epBatch:false,epBatchSel:[],epBatchBusy:false,pladBusy:false,pladTvBusy:false,lastBatchSummary:null};
 function capOf(name){if(MODELS.video.includes(name))return'video';if(MODELS.image.includes(name))return'image';return'llm'}
 function getState(){return state}
 
@@ -853,7 +853,7 @@ function currentProject(){return LS.get('pavo_projects',[]).find(x=>x.id===editi
 function saveProject(p){LS.set('pavo_projects',LS.get('pavo_projects',[]).map(x=>x.id===p.id?p:x))}
 function renameProject(v){const p=currentProject();if(!p)return;p.title=v||p.title;saveProject(p);renderEditor()}
 function createProjectInEditor(){const p=createProjectObj('未命名项目','画布项目');editingId=p.id;go('editor',p.id);renderEditor();renderAgent()}
-function toggleNodeSearch(){const s=$('#node-search');if(s)s.style.display=s.style.display==='none'?'':'none'}
+function toggleNodeSearch(){const s=$('#node-search');if(s&&s.focus)s.focus()}
 function ensureNodeIds(p){p.nodes=p.nodes||[];p.connections=p.connections||[];let dirty=false;p.nodes.forEach((n,i)=>{if(!n.id){n.id='nd'+(p.id||0)+'-'+i+'-'+Math.random().toString(36).slice(2,7);dirty=true}});return dirty}
 function nodeById(p,id){return (p.nodes||[]).find(n=>n.id===id)}
 // ---------- Editor undo/redo history (V11) ----------
@@ -862,37 +862,143 @@ function snapEditor(p){if(!p)return;(editorHistory[p.id]=editorHistory[p.id]||[]
 function applyEditorSnap(p,snap){const s=JSON.parse(snap);p.nodes=s.nodes;p.connections=s.connections;state.selectedConn=null;state.pendingPort=null;state.selectedNode=null;saveProject(p);renderEditor()}
 function undoEditor(){const p=currentProject();if(!p)return;const h=editorHistory[p.id]||[];if(!h.length)return;(editorFuture[p.id]=editorFuture[p.id]||[]).push(JSON.stringify({nodes:p.nodes||[],connections:p.connections||[]}));applyEditorSnap(p,h.pop())}
 function redoEditor(){const p=currentProject();if(!p)return;const f=editorFuture[p.id]||[];if(!f.length)return;(editorHistory[p.id]=editorHistory[p.id]||[]).push(JSON.stringify({nodes:p.nodes||[],connections:p.connections||[]}));applyEditorSnap(p,f.pop())}
-function selectNode(id){state.selectedNode=(state.selectedNode===id)?null:id;renderEditor()}
+function selectNode(id){if(Date.now()<suppressNodeClickUntil)return;state.selectedNode=(state.selectedNode===id)?null:id;renderEditor()}
 function duplicateNode(){const p=currentProject();if(!p||!state.selectedNode)return;const n=nodeById(p,state.selectedNode);if(!n)return;snapEditor(p);const c=Object.assign({},n,{id:'nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),x:n.x+24,y:n.y+24});p.nodes.push(c);state.selectedNode=c.id;saveProject(p);renderEditor()}
-function fitCanvas(){const p=currentProject();const nodes=p?(p.nodes||[]):[];if(!nodes.length){state.zoom=100;renderEditor();return}let mx=0,my=0;nodes.forEach(n=>{mx=Math.max(mx,n.x+180);my=Math.max(my,n.y+80)});state.zoom=Math.max(20,Math.min(100,Math.floor(Math.min(900/mx,520/my)*100)));renderEditor()}
+function fitCanvas(){
+  const p=currentProject();const nodes=p?(p.nodes||[]):[];
+  if(!nodes.length){state.zoom=100;state.panX=0;state.panY=0;renderEditor();return}
+  const areaEl=$('#canvas-area');const vw=(areaEl&&areaEl.clientWidth)||900,vh=(areaEl&&areaEl.clientHeight)||520;
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  nodes.forEach(n=>{minX=Math.min(minX,n.x);minY=Math.min(minY,n.y);maxX=Math.max(maxX,n.x+220);maxY=Math.max(maxY,n.y+150)});
+  const bw=Math.max(220,maxX-minX),bh=Math.max(150,maxY-minY);
+  const scale=Math.max(.2,Math.min(1,(vw-64)/bw,(vh-150)/bh));
+  state.zoom=Math.round(scale*100);
+  state.panX=Math.round((vw-bw*scale)/2-minX*scale);
+  state.panY=Math.round((vh-bh*scale)/2-minY*scale);
+  renderEditor();
+}
+function editorEdgeD(a,b){const x1=a.x+220,y1=a.y+28,x2=b.x,y2=b.y+28,mx=(x1+x2)/2;return `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`}
+function updateConnectedEdges(nodeId){
+  const p=currentProject();if(!p)return;
+  $$('#canvas-edges path').forEach(path=>{
+    const c=(p.connections||[]).find(x=>x.id===path.dataset.edgeId);
+    if(c&&(c.from===nodeId||c.to===nodeId)){const a=nodeById(p,c.from),b=nodeById(p,c.to);if(a&&b)path.setAttribute('d',editorEdgeD(a,b))}
+  });
+}
+let nodeDrag=null,canvasPan=null,suppressNodeClickUntil=0;
+function startNodeDrag(e,id){
+  if(e.button!==undefined&&e.button!==0)return;
+  if(e.target&&e.target.closest&&e.target.closest('button,input,select,textarea,a,.port'))return;
+  const p=currentProject();const n=p&&nodeById(p,id);if(!n)return;
+  state.selectedNode=id;
+  nodeDrag={id,project:p,node:n,startX:e.clientX,startY:e.clientY,origX:n.x,origY:n.y,moved:false,snapped:false,el:e.currentTarget};
+  if(e.currentTarget&&e.currentTarget.setPointerCapture&&e.pointerId!==undefined){try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}}
+  if(e.currentTarget&&e.currentTarget.classList)e.currentTarget.classList.add('sel');
+}
+function moveNodeDrag(e){
+  if(!nodeDrag)return;
+  const p=nodeDrag.project;const n=nodeDrag.node;if(!p||!n)return;
+  const dx=e.clientX-nodeDrag.startX,dy=e.clientY-nodeDrag.startY;
+  if(!nodeDrag.moved&&Math.hypot(dx,dy)<3)return;
+  if(!nodeDrag.snapped){snapEditor(p);nodeDrag.snapped=true}
+  nodeDrag.moved=true;
+  const scale=Math.max(.2,(state.zoom||100)/100);
+  n.x=Math.round(nodeDrag.origX+dx/scale);n.y=Math.round(nodeDrag.origY+dy/scale);
+  if(state.gridSnap){n.x=Math.round(n.x/20)*20;n.y=Math.round(n.y/20)*20}
+  if(nodeDrag.el&&nodeDrag.el.style){nodeDrag.el.style.left=n.x+'px';nodeDrag.el.style.top=n.y+'px'}
+  updateConnectedEdges(n.id);
+}
+function endNodeDrag(){
+  if(!nodeDrag)return;
+  const p=nodeDrag.project;const moved=nodeDrag.moved;nodeDrag=null;
+  if(moved){suppressNodeClickUntil=Date.now()+250;if(p)saveProject(p);renderEditor()}
+}
+function startCanvasPan(e){
+  if(e.button!==undefined&&e.button!==0)return;
+  if(e.target&&e.target.closest&&e.target.closest('.node,button,input,select,textarea,a,.qcard,.minimap'))return;
+  canvasPan={startX:e.clientX,startY:e.clientY,origX:state.panX||0,origY:state.panY||0,el:e.currentTarget};
+  if(e.currentTarget&&e.currentTarget.setPointerCapture&&e.pointerId!==undefined){try{e.currentTarget.setPointerCapture(e.pointerId)}catch(_){}}
+  if(e.currentTarget&&e.currentTarget.classList)e.currentTarget.classList.add('panning');
+}
+function applyCanvasTransform(){
+  const area=$('#canvas-nodes');const scale=Math.max(.2,(state.zoom||100)/100);
+  if(area)area.style.transform=`translate(${state.panX||0}px,${state.panY||0}px) scale(${scale})`;
+  const ca=$('#canvas-area');
+  if(ca&&ca.style){ca.style.backgroundSize=(22*scale)+'px '+(22*scale)+'px';ca.style.backgroundPosition=(state.panX||0)+'px '+(state.panY||0)+'px'}
+}
+function moveCanvasPan(e){
+  if(!canvasPan)return;
+  state.panX=Math.round(canvasPan.origX+e.clientX-canvasPan.startX);
+  state.panY=Math.round(canvasPan.origY+e.clientY-canvasPan.startY);
+  applyCanvasTransform();
+}
+function endCanvasPan(){
+  if(canvasPan&&canvasPan.el&&canvasPan.el.classList)canvasPan.el.classList.remove('panning');
+  canvasPan=null;
+}
+function centerNode(id){
+  const p=currentProject();const n=p&&nodeById(p,id);if(!n)return;
+  state.selectedNode=id;
+  const areaEl=$('#canvas-area');const vw=(areaEl&&areaEl.clientWidth)||900,vh=(areaEl&&areaEl.clientHeight)||520;
+  const scale=Math.max(.2,(state.zoom||100)/100);
+  state.panX=Math.round(vw/2-(n.x+110)*scale);
+  state.panY=Math.round(vh/2-(n.y+64)*scale);
+  renderEditor();
+}
 function renderEditor(){
   const p=currentProject();
   const area=$('#canvas-nodes');const empty=$('#canvas-empty'),quick=$('#quick-cards');
   const nodes=p?(p.nodes||[]):[];
   if(p)ensureNodeIds(p);
+  const title=$('#editor-project-title');
+  if(title&&p&&document.activeElement!==title){title.value=p.title||'未命名项目';title.title=title.value}
   if(empty)empty.style.display=nodes.length?'none':'block';
   if(quick)quick.style.display=nodes.length?'none':'flex';
-  const typeF='全部',q=($('#node-search')?.value||'').toLowerCase();
-  const shown=nodes.filter(n=>(typeF==='全部'||n.type===typeF)&&(!q||(n.text||'').toLowerCase().includes(q)));
+  const kind=$('#node-filter-kind')?.value||'全部';
+  const scope=$('#node-filter-scope')?.value||'全部';
+  const q=($('#node-search')?.value||'').trim().toLowerCase();
+  const connectedIds=new Set();
+  (p?.connections||[]).forEach(c=>{connectedIds.add(c.from);connectedIds.add(c.to)});
+  const shown=nodes.filter(n=>{
+    if(kind!=='全部'&&n.type!==kind)return false;
+    if(scope==='connected'&&!connectedIds.has(n.id))return false;
+    if(scope==='unconnected'&&connectedIds.has(n.id))return false;
+    if(scope==='image'&&!n.src)return false;
+    return !q||(n.type+' '+(n.text||'')).toLowerCase().includes(q);
+  });
   if(area){
     const shownIds=new Set(shown.map(n=>n.id));
     const edges=(p?.connections||[]).filter(c=>shownIds.has(c.from)&&shownIds.has(c.to)).map(c=>{
-      const a=nodeById(p,c.from),b=nodeById(p,c.to);
-      const x1=a.x+180,y1=a.y+34,x2=b.x,y2=b.y+34,mx=(x1+x2)/2;
+      const a=nodeById(p,c.from),b=nodeById(p,c.to);if(!a||!b)return'';
       const sel=state.selectedConn===c.id;
-      return `<path d="M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}" class="edge${sel?' sel':''}" onclick="selectConnection('${c.id}');event.stopPropagation()"><title>连线：点击选中后可删除</title></path>`;
+      return `<path data-edge-id="${esc(c.id)}" d="${editorEdgeD(a,b)}" class="edge${sel?' sel':''}" onclick="selectConnection('${c.id}');event.stopPropagation()"><title>连线：点击选中后可删除</title></path>`;
     }).join('');
-    area.innerHTML=`<svg id="canvas-edges" width="2400" height="1400" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none">${edges}</svg>`+shown.map(n=>{const i=nodes.indexOf(n);const pending=state.pendingPort===n.id;const selN=state.selectedNode===n.id;return `<div class="node${pending?' linking':''}${selN?' sel':''}" style="left:${n.x}px;top:${n.y}px" onclick="selectNode('${n.id}')"><span class="port in" title="输入端口" onclick="portClick('${n.id}','in');event.stopPropagation()"></span><b>${esc(n.type)}</b><br>${n.src?`<img class="node-img zoomable" src="${n.src}" onclick="openImagePreview(this.src);event.stopPropagation()">`:''}${esc(n.text||'')}<br><button onclick="delNode(${i});event.stopPropagation()">删</button><span class="port out" title="输出端口：先点这里，再点另一节点的输入端口连线" onclick="portClick('${n.id}','out');event.stopPropagation()"></span></div>`}).join('');
+    area.innerHTML=`<svg id="canvas-edges" width="2400" height="1400" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none">${edges}</svg>`+shown.map(n=>{
+      const i=nodes.indexOf(n);const pending=state.pendingPort===n.id;const selN=state.selectedNode===n.id;
+      return `<div class="node${pending?' linking':''}${selN?' sel':''}" data-node-id="${esc(n.id)}" style="left:${n.x}px;top:${n.y}px" onpointerdown="startNodeDrag(event,'${n.id}')" onpointermove="moveNodeDrag(event)" onpointerup="endNodeDrag(event)" onpointercancel="endNodeDrag(event)" onclick="selectNode('${n.id}')">
+        <button type="button" class="port in" title="输入端口" aria-label="输入端口" onclick="portClick('${n.id}','in');event.stopPropagation()"></button>
+        <div class="node-head"><span class="node-type">${esc(n.type)}</span><button type="button" class="node-del" title="删除节点" aria-label="删除节点" onclick="delNode(${i});event.stopPropagation()">×</button></div>
+        ${n.src?`<img class="node-img zoomable" src="${esc(n.src)}" alt="${esc(n.text||n.type)}" onclick="openImagePreview(this.src);event.stopPropagation()">`:''}
+        <div class="node-text" title="${esc(n.text||'')}">${esc(n.text||'')}</div>
+        <button type="button" class="port out" title="输出端口：先点这里，再点另一节点的输入端口连线" aria-label="输出端口" onclick="portClick('${n.id}','out');event.stopPropagation()"></button>
+      </div>`;
+    }).join('');
     const svg=$('#canvas-edges');if(svg)svg.style.pointerEvents='none';
     $$('#canvas-edges path').forEach(pth=>pth.style.pointerEvents='stroke');
   }
+  const list=$('#editor-node-list');
+  if(list)list.innerHTML=shown.length?shown.map(n=>`<button class="editor-node-row${state.selectedNode===n.id?' sel':''}" onclick="centerNode('${n.id}')"><span class="editor-node-row-type">${esc(n.type)}</span><span class="editor-node-row-text">${esc(n.text||'未命名节点')}</span></button>`).join(''):'<div class="editor-node-empty">暂无匹配节点。双击画布，或点下方「添加节点」开始。</div>';
+  const count=$('#editor-node-count');if(count)count.textContent=shown.length+' / '+nodes.length+' 个节点';
+  const stats=$('#editor-canvas-stats');if(stats)stats.textContent=nodes.length+' 节点 · '+((p?.connections||[]).length)+' 连线';
+  const undo=$('#editor-undo');if(undo)undo.disabled=!(p&&(editorHistory[p.id]||[]).length);
+  const redo=$('#editor-redo');if(redo)redo.disabled=!(p&&(editorFuture[p.id]||[]).length);
   const ca=$('#conn-actions');
   if(ca){const nConn=(p?.connections||[]).length;ca.innerHTML=nConn?`<span class="muted">连线 ${nConn} 条${state.selectedConn?'（已选中 1 条）':''}</span> <button onclick="deleteSelectedConnection()" ${state.selectedConn?'':'disabled'}>删除连线</button> <button onclick="clearConnections()">清除连线</button>`:''}
   const zv=$('#zoom-val');if(zv)zv.textContent=state.zoom+'%';
-  if(area)area.style.transform='scale('+(state.zoom/100)+')';
+  applyCanvasTransform();
   renderMinimap();
 }
-function addNode(type,text,x,y,src){const p=currentProject();if(!p)return alert('先创建一个项目');ensureNodeIds(p);snapEditor(p);const n={id:'nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type,text:text||(type+' 节点'),x:x??(30+p.nodes.length*40),y:y??(30+p.nodes.length*30)};if(src)n.src=src;if(state.gridSnap){n.x=Math.round(n.x/20)*20;n.y=Math.round(n.y/20)*20}p.nodes.push(n);saveProject(p);renderEditor();return n}
+function addNode(type,text,x,y,src){const p=currentProject();if(!p)return alert('先创建一个项目');ensureNodeIds(p);snapEditor(p);const n={id:'nd'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type,text:text||(type+' 节点'),x:x??(40+(p.nodes.length%3)*260),y:y??(40+Math.floor(p.nodes.length/3)*170)};if(src)n.src=src;if(state.gridSnap){n.x=Math.round(n.x/20)*20;n.y=Math.round(n.y/20)*20}p.nodes.push(n);saveProject(p);renderEditor();return n}
 function connectNodes(fromId,toId){const p=currentProject();if(!p||fromId===toId)return null;ensureNodeIds(p);if(!nodeById(p,fromId)||!nodeById(p,toId))return null;if(p.connections.some(c=>c.from===fromId&&c.to===toId))return p.connections.find(c=>c.from===fromId&&c.to===toId);snapEditor(p);const c={id:'cn'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),from:fromId,to:toId};p.connections.push(c);saveProject(p);renderEditor();return c}
 function portClick(nodeId,kind){const p=currentProject();if(!p)return;
   if(kind==='out'){state.pendingPort=(state.pendingPort===nodeId)?null:nodeId;renderEditor();return}
@@ -903,15 +1009,34 @@ function selectConnection(id){state.selectedConn=(state.selectedConn===id)?null:
 function deleteConnection(id){const p=currentProject();if(!p)return;snapEditor(p);p.connections=(p.connections||[]).filter(c=>c.id!==id);if(state.selectedConn===id)state.selectedConn=null;saveProject(p);renderEditor()}
 function deleteSelectedConnection(){if(state.selectedConn)deleteConnection(state.selectedConn)}
 function clearConnections(){const p=currentProject();if(!p)return;snapEditor(p);p.connections=[];state.selectedConn=null;state.pendingPort=null;saveProject(p);renderEditor()}
-function addNodeAt(e){const rect=e.currentTarget?e.currentTarget.getBoundingClientRect():{left:0,top:0};const x=(e.offsetX??((e.clientX||0)-rect.left)),y=(e.offsetY??((e.clientY||0)-rect.top));addNode('文本','',Math.max(0,x-60),Math.max(0,y-20))}
+function addNodeAt(e){
+  if(e.target&&e.target.closest&&e.target.closest('.node,button,input,select,textarea,a,.qcard,.minimap'))return;
+  const rect=e.currentTarget&&e.currentTarget.getBoundingClientRect?e.currentTarget.getBoundingClientRect():{left:0,top:0};
+  const scale=Math.max(.2,(state.zoom||100)/100);
+  const px=(e.clientX!==undefined?e.clientX-rect.left:(e.offsetX??0));
+  const py=(e.clientY!==undefined?e.clientY-rect.top:(e.offsetY??0));
+  const x=(px-(state.panX||0))/scale,y=(py-(state.panY||0))/scale;
+  addNode('文本','文本节点',Math.round(x-60),Math.round(y-24));
+}
 function delNode(i){const p=currentProject();if(!p)return;snapEditor(p);const removed=p.nodes[i];p.nodes.splice(i,1);if(removed&&removed.id){p.connections=(p.connections||[]).filter(c=>c.from!==removed.id&&c.to!==removed.id);if(state.selectedNode===removed.id)state.selectedNode=null}saveProject(p);renderEditor()}
 function quickCard(name){const map={'角色四视图':'图片','参考生视频':'视频','音色克隆':'音频'};addNode(map[name]||'文本',name)}
 function toggleAddNodeMenu(e){e.stopPropagation();$('#add-node-menu').classList.toggle('open')}
 function editorUpload(e){const f=e.target.files&&e.target.files[0];if(!f)return;if(f.type&&f.type.startsWith('image/')){const r=new FileReader();r.onload=()=>addNode('图片',f.name,undefined,undefined,r.result);r.readAsDataURL(f)}else addNode('图片',f.name)}
-function tidyNodes(){const p=currentProject();if(!p)return;snapEditor(p);(p.nodes||[]).forEach((n,i)=>{n.x=30+(i%3)*220;n.y=30+Math.floor(i/3)*130});saveProject(p);renderEditor()}
+function tidyNodes(){const p=currentProject();if(!p)return;snapEditor(p);(p.nodes||[]).forEach((n,i)=>{n.x=40+(i%3)*260;n.y=40+Math.floor(i/3)*170});state.panX=0;state.panY=0;saveProject(p);renderEditor()}
 function renderMinimap(){const m=$('#minimap');if(!m||m.style.display!=='block')return;const p=currentProject();if(!p){m.textContent='小地图';return}m.innerHTML=`小地图<br>${(p.nodes||[]).length} 节点 · ${(p.connections||[]).length} 连线`}
 function toggleMinimap(){const m=$('#minimap');if(m)m.style.display=(m.style.display==='block')?'none':'block';renderMinimap()}
-function setZoom(d){state.zoom=Math.max(20,Math.min(200,state.zoom+d));renderEditor()}
+function setZoom(d){
+  const oldScale=Math.max(.2,(state.zoom||100)/100);
+  state.zoom=Math.max(20,Math.min(200,state.zoom+d));
+  const newScale=Math.max(.2,state.zoom/100);
+  const areaEl=$('#canvas-area');
+  if(areaEl&&areaEl.clientWidth&&areaEl.clientHeight){
+    const cx=areaEl.clientWidth/2,cy=areaEl.clientHeight/2;
+    state.panX=Math.round(cx-((cx-(state.panX||0))/oldScale)*newScale);
+    state.panY=Math.round(cy-((cy-(state.panY||0))/oldScale)*newScale);
+  }
+  renderEditor();
+}
 // Agent sessions
 function agentSessions(){return LS.get('pavo_agent_sessions',[])}
 function saveSessions(l){LS.set('pavo_agent_sessions',l)}
@@ -948,8 +1073,8 @@ function openAgentHistory(){const list=agentSessions();openModal('<h3>历史对�
 function loadAgentSession(id){state.agentSessionId=id;closeModal();renderAgent()}
 function newAgentSession(){const s={id:Date.now(),projectId:editingId,msgs:[]};const l=agentSessions();l.unshift(s);saveSessions(l);state.agentSessionId=s.id;state.skillFlow=null;renderAgent()}
 function shareAgent(){const s=currentSession();if(navigator.clipboard)navigator.clipboard.writeText('Agent 对话（本地复刻）共 '+s.msgs.length+' 条消息');alert('已复制分享信息（本地占位链接）')}
-function collapseAgent(){$('#agent-panel').style.display='none';$('#agent-reopen').style.display='block'}
-function expandAgent(){$('#agent-panel').style.display='';$('#agent-reopen').style.display='none'}
+function collapseAgent(){$('#agent-panel').style.display='none';$('#agent-reopen').style.display='block';const l=document.querySelector('.editor-layout');if(l&&l.classList)l.classList.remove('agent-open')}
+function expandAgent(){$('#agent-panel').style.display='';$('#agent-reopen').style.display='none';const l=document.querySelector('.editor-layout');if(l&&l.classList)l.classList.add('agent-open');renderAgent()}
 async function agentSend(){
   const inp=$('#agent-input');const text=(inp?.value||'').trim();if(!text)return;
   const s=currentSession();s.msgs.push({r:'user',t:text});if(inp)inp.value='';updateSession(s);renderAgent();

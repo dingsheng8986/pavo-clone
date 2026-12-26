@@ -236,7 +236,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(js.includes('function snapEditor'), 'S13r editor snapshot helper defined');
   ok(html.includes('id="agent-panel" class="agent-panel" style="display:none"'), 'S13s agent panel collapsed by default');
   ok(html.includes('开始你的创作，或使用'), 'S13t agent panel hint text matches original');
-  ok(!html.includes('id="editor-title-input"') && !html.includes('id="node-text"') && !html.includes('id="node-filter-type"') && !html.includes('id="editor-node-list"'), 'S13u editor left column simplified');
+  ok(!html.includes('id="editor-title-input"') && !html.includes('id="node-text"') && html.includes('id="editor-project-title"') && html.includes('id="editor-node-list"'), 'S13u editor left column is a working panel (V22.17: project rename input + clickable node list replace the old simplified/decorative column; the dead editor-title-input/node-text fields stay absent)');
   for (const s of ['节点编辑', '历史', '画布视图', 'Agent 输入']) ok(js.includes(s), 'S13v shortcuts group present: ' + s);
   // visuals
   ok(js.includes("const VISUAL_SUBCATS=['图片','视频','音频','短片','3D']"), 'S13w visual subcats without 全部');
@@ -516,7 +516,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(css32.includes('.chat-layout{display:grid;grid-template-columns:240px 1fr') && css32.includes('.chat-side{background:transparent;border:none'), 'S32e F2 chat sidebar is 240px and FLAT (transparent background, no border/radius/shadow — blended with the page, was a floating rounded panel at 260px)');
   ok(css32.includes('.cp-thumb{flex:0 0 32px;width:32px;height:32px') && css32.includes('.cp-title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}') && js.includes('<img class="cp-thumb"') && js.includes('class="cp-title">'), 'S32f F2 chat project rows are flat list rows: 32px thumb + one-line truncated title, no card chrome, no second meta line');
   ok(html.includes('class="chat-link-row" onclick="openInfoModal(\'使用入门\')"') && css32.includes('.chat-link-row{display:flex;align-items:center;width:100%;text-align:left;background:transparent;border:none'), 'S32g F2 the sidebar bottom 使用入门/创作建议 entries are flat rows like the project rows (were bordered buttons)');
-  ok(css32.includes('.editor-layout{display:grid;grid-template-columns:205px 1fr 435px'), 'S32h N2 canvas editor columns: left panel 205px (was 250px), Agent panel 435px (was 400px)');
+  ok(css32.includes('.editor-layout{height:100%;display:grid;grid-template-columns:205px minmax(0,1fr) 44px') && css32.includes('.editor-layout.agent-open{grid-template-columns:205px minmax(0,1fr) 435px'), 'S32h N2 canvas editor columns: left panel 205px; Agent is a slim 44px collapsed rail and 435px when expanded (V22.17 supersedes the permanent 435px third column that turned the collapsed Agent button into a giant green bar)');
   ok(css32.includes('.editor-bottombar{display:flex;gap:4px;justify-content:center;align-items:center;width:fit-content') && css32.includes('.editor-bottombar button{min-height:30px;height:30px'), 'S32i N2 canvas editor bottom toolbar is a compact centered pill with ~30px-tall buttons (all tools kept)');
   ok(css32.includes('#skill-grid{grid-template-columns:repeat(auto-fill,minmax(277px,1fr));gap:17.5px}') && !css32.includes('max-width:1162px'), 'S32j N3 skills grid auto-fills at the calibrated 277px card width, gap 17.5px (V22.16 user-ordered full-width tiling supersedes the V22.13 capped 1162px/4-column container: wider windows gain columns instead of side margins; recorded deviation — the original caps its container at 1328px declared)');
   ok(css32.includes('.pl-grid{grid-template-columns:repeat(auto-fill,minmax(306px,1fr));gap:14px}') && !css32.includes('max-width:1265px') && js.includes("'height:156px;position:relative','pl-epcard'"), 'S32k N4 playlet list is LANDSCAPE cards in a 4-fluid-column grid (V22.13 DOM verdict on the real /playlet/list: card 305.8px wide, cover 16:9 at 156px, gap 14px, container 1265px — supersedes the 288px fixed-column estimate; the portrait-poster claim is refuted; V22.16 auto-fill tiling supersedes the capped container, card min stays the calibrated 306px)');
@@ -613,6 +613,40 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   ok(css37.includes('.ic{width:20px;height:20px') && css37.includes('nav.side button .ic{width:22px;height:22px')
     && css37.includes('nav.side button.active{background:var(--accent-soft);color:var(--accent-soft-text)'),
     'S37d V22.16 icon sizing for the 70px rail (22px glyphs in 44px targets) and selected state paints accent-soft bg + accent-soft-text, which the currentColor icons inherit');
+}
+
+// S38: V22.17 — canvas editor repair. The editor is a full-height workbench,
+// not a 520px document card; nodes drag/persist; Agent collapses to a rail.
+{
+  const css38 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  ok(css38.includes('#view-editor.active{height:calc(100dvh - 85px);margin:0 -28px -24px}')
+    && css38.includes('.editor-left{display:flex;flex-direction:column;min-height:0')
+    && css38.includes('border-right:1px solid var(--border);border-radius:0')
+    && css38.includes('.canvas-area{position:absolute;inset:0;height:auto;border:none;border-radius:0'),
+    'S38a V22.17 editor fills the viewport below the topbar: flat full-height 205px left rail against the nav, canvas absolute-fills the remaining height/width (no 520px card, no dead area under the toolbar)');
+  ok(css38.includes('.agent-reopen{width:44px;height:100%')
+    && css38.includes('writing-mode:vertical-rl')
+    && css38.includes('.agent-panel{height:100%;max-height:none;display:flex;flex-direction:column')
+    && js.includes("classList.add('agent-open')") && js.includes("classList.remove('agent-open')")
+    && !html.includes('id="agent-reopen" class="accent"'),
+    'S38b V22.17 Agent collapsed state is a slim 44px vertical rail (never the giant full-width green bar); expanded panel is full-height 435px with a scrolling body and bottom input');
+  ok(css38.includes('.node{width:220px;min-height:96px')
+    && css38.includes('.node-text{display:-webkit-box')
+    && css38.includes('font-size:13.5px;line-height:1.55')
+    && js.includes('zoom:100,panX:0,panY:0')
+    && html.includes('id="zoom-val">100%'),
+    'S38c V22.17 nodes render readable at the 100% default zoom: 220px wide, structured head/type/delete, 13.5px clamped body text (was 180px at 60% = 108px rendered with crammed text)');
+  ok(js.includes('function startNodeDrag(e,id)') && js.includes('function moveNodeDrag(e)') && js.includes('function endNodeDrag()')
+    && js.includes('nodeDrag={id,project:p,node:n') && js.includes('const p=nodeDrag.project;const n=nodeDrag.node')
+    && js.includes('function startCanvasPan(e)') && js.includes('function centerNode(id)')
+    && html.includes('onpointerdown="startCanvasPan(event)"'),
+    'S38d V22.17 node drag + canvas pan are real pointer interactions; drag holds the SAME project object it mutates (LS.get re-parses per call — saving a freshly read project on pointerup silently reverted every drag)');
+  ok(html.includes('id="editor-project-title"') && html.includes('id="editor-node-list"')
+    && html.includes('id="editor-undo"') && html.includes('id="editor-redo"')
+    && js.includes("scope==='connected'") && js.includes("scope==='unconnected'") && js.includes("scope==='image'")
+    && css38.includes('.editor-bottombar{position:absolute;left:50%;bottom:18px')
+    && css38.includes('.editor-bottomleft{position:absolute;left:16px;bottom:18px'),
+    'S38e V22.17 left rail is a working panel (rename, wired type/state/search filters, clickable node list, stats, undo/redo) and both toolbars anchor inside the canvas bottom instead of floating in dead space');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

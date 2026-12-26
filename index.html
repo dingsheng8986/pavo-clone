@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pavo Clone — AI视频生成工具（复刻版）</title><link rel="stylesheet" href="style.css"></head>
+<title>Pavo Clone — AI视频生成工具（复刻版）</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Ccircle cx=%2732%27 cy=%2732%27 r=%2730%27 fill=%27%2300EFB3%27/%3E%3Cpath d=%27M25 48V16h10a10 10 0 0 1 0 20H25%27 fill=%27none%27 stroke=%27%23323431%27 stroke-width=%276%27 stroke-linecap=%27round%27/%3E%3C/svg%3E"><link rel="stylesheet" href="style.css"></head>
 <body><div class="layout">
 <nav class="side">
   <button class="logo" title="Pavo 首页" onclick="go('home')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 19.5v-15h4.4a4.4 4.4 0 0 1 0 8.8H9.5"/></svg></button>
@@ -221,16 +221,30 @@
 <!-- CANVAS EDITOR (real logged-in structure) -->
 <section id="view-editor" class="view">
   <div class="editor-layout">
-    <aside class="editor-left">
-      <div class="row"><button title="返回画布列表" onclick="go('canvas')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12h-14M11 6l-6 6 6 6"/></svg></button><span class="logo-badge"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 19.5v-15h4.4a4.4 4.4 0 0 1 0 8.8H9.5"/></svg></span></div>
-      <button class="accent" style="width:100%;margin:8px 0" onclick="createProjectInEditor()">＋ 创建新项目</button>
-      <div class="row"><select id="node-filter-kind" style="width:auto"><option>画布元素</option><option>全部元素</option></select>
-      <select id="node-filter-scope" style="width:auto"><option>全部筛选</option></select>
-      <button title="搜索节点" onclick="toggleNodeSearch()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20.5 20.5-4.6-4.6"/></svg></button></div>
-      <input id="node-search" placeholder="搜索节点" style="display:none;margin-top:6px" oninput="renderEditor()">
+    <aside class="editor-left" aria-label="画布项目与节点">
+      <div class="editor-left-head">
+        <button class="editor-icon-btn" title="返回画布列表" aria-label="返回画布列表" onclick="go('canvas')"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.5 12h-14M11 6l-6 6 6 6"/></svg></button>
+        <span class="logo-badge"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 19.5v-15h4.4a4.4 4.4 0 0 1 0 8.8H9.5"/></svg></span>
+        <input id="editor-project-title" class="editor-project-title" aria-label="项目名称" value="未命名项目" onchange="renameProject(this.value)">
+      </div>
+      <button class="accent editor-create" onclick="createProjectInEditor()">＋ 创建新项目</button>
+      <div class="editor-filter-grid">
+        <select id="node-filter-kind" aria-label="节点类型筛选" onchange="renderEditor()"><option value="全部">全部元素</option><option>文本</option><option>图片</option><option>视频</option><option>音频</option><option>视频合成</option><option>视频编辑</option><option>导演台</option></select>
+        <select id="node-filter-scope" aria-label="节点状态筛选" onchange="renderEditor()"><option value="全部">全部筛选</option><option value="connected">已连线</option><option value="unconnected">未连线</option><option value="image">含图片</option></select>
+      </div>
+      <div class="editor-search-row">
+        <input id="node-search" placeholder="搜索节点" aria-label="搜索节点" oninput="renderEditor()">
+        <button class="editor-icon-btn" title="聚焦搜索节点" aria-label="聚焦搜索节点" onclick="toggleNodeSearch()"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20.5 20.5-4.6-4.6"/></svg></button>
+      </div>
+      <div class="editor-node-head"><span>画布元素</span><span id="editor-node-count">0 个节点</span></div>
+      <div id="editor-node-list" class="editor-node-list" aria-label="节点列表"></div>
+      <div class="editor-left-foot">
+        <span id="editor-canvas-stats">0 节点 · 0 连线</span>
+        <span class="editor-history-actions"><button id="editor-undo" onclick="undoEditor()" title="撤销 Ctrl+Z">撤销</button><button id="editor-redo" onclick="redoEditor()" title="重做 Ctrl+Shift+Z">重做</button></span>
+      </div>
     </aside>
     <div class="editor-center">
-      <div id="canvas-area" class="canvas-area" ondblclick="addNodeAt(event)">
+      <div id="canvas-area" class="canvas-area" ondblclick="addNodeAt(event)" onpointerdown="startCanvasPan(event)" onpointermove="moveCanvasPan(event)" onpointerup="endCanvasPan(event)" onpointercancel="endCanvasPan(event)">
         <div id="canvas-nodes"></div>
         <div id="canvas-empty" class="canvas-empty">双击画布自由生成节点</div>
         <div id="quick-cards" class="quick-cards">
@@ -259,10 +273,10 @@
         <button onclick="go('visuals');setVisualTab('subjects')">人物素材</button>
       </div>
       <div class="editor-bottomleft">
-        <button onclick="tidyNodes()">整理画布 <small>Alt+Shift+F</small></button>
+        <button onclick="tidyNodes()" title="整理画布 Alt+Shift+F">整理画布</button>
         <button onclick="toggleMinimap()">画布小地图</button>
         <label style="margin:0"><input type="checkbox" id="grid-snap" style="width:auto" onchange="state.gridSnap=this.checked"> 网格吸附</label>
-        <span class="row" style="gap:4px"><button onclick="setZoom(-10)">−</button><span id="zoom-val">60%</span><button onclick="setZoom(10)">+</button></span>
+        <span class="row" style="gap:4px"><button onclick="setZoom(-10)">−</button><span id="zoom-val">100%</span><button onclick="setZoom(10)">+</button></span>
         <span id="conn-actions" class="row" style="gap:4px"></span>
       </div>
     </div>
@@ -288,7 +302,7 @@
         <button class="accent" onclick="agentSend()">发送</button>
       </div>
     </aside>
-    <button id="agent-reopen" class="accent" style="height:40px" onclick="expandAgent()">Agent</button>
+    <button id="agent-reopen" class="agent-reopen" onclick="expandAgent()" title="展开 Agent 面板" aria-label="展开 Agent 面板"><span>Agent</span></button>
   </div>
 </section>
 
