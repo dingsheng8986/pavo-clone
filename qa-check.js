@@ -664,8 +664,9 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
     && js.includes('connectNodes(ctx.fromId,n.id') && js.includes('function addNodeAt(e)') && js.includes('openNodeAddMenu({x:Math.round(pt.x-110)'),
     'S39c V22.18 click right "+" opens add menu （文本/图片/视频/音频） and the chosen node is created already connected; double-click canvas opens the add menu at that point');
   ok(css39.includes('#canvas-edges path.edge{fill:none;stroke:#C7CEDD') && css39.includes('path.edge.sel,#canvas-edges path.edge.dragging{stroke:url(#wire-grad)')
+    && js.includes('gradientUnits="userSpaceOnUse"')
     && js.includes('class="wire-disconnect"') && js.includes('function edgeMidpoint(a,b)'),
-    'S39d V22.18 wires are horizontal S-beziers, light gray at rest, teal gradient when selected or while dragging its node; selected wire gets a midpoint disconnect button');
+    'S39d V22.18/V22.18.1 wires are horizontal S-beziers, light gray at rest, teal gradient (userSpaceOnUse — objectBoundingBox collapses to zero height on a horizontal wire and the selected wire vanishes) when selected or while dragging its node; selected wire gets a midpoint disconnect button');
   ok(js.includes('function deleteNodeById(id)') && js.includes('function openNodeContextMenu(e,id)')
     && js.includes('创建副本') && js.includes('添加到工具箱') && js.includes('另存为资产')
     && css39.includes('.node:hover .node-del,.node.sel .node-del{opacity:1'),

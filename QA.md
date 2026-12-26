@@ -1821,3 +1821,29 @@ V22.15 在用户 Chrome 复验时，`#/playlet` 的《香江风云》与《重�
 - 选中节点可见删除按钮（卡内 × + 面板按钮）是偏离原站的用户优先设计（原站靠 Backspace/右键），记录在案。
 - Delete 键删除是原站没有的无害超集；左栏宽保持校准值 205px（原站约 240px，未 churn）。
 - 生成链路以本地拦截 mock 验请求体，未用真实 Agnes 复验（不花用户额度）。
+
+## V22.18.1 — 选中连线不再消失（2026-12-26，用户 Chrome 手验发现）
+
+### 症状与根因
+
+- 症状：点选一条近水平连线，中点断开按钮出现，但线体几乎不可见；取消选中浅灰线恢复。原站选中线是青色渐变、更醒目。
+- 根因（渲染页实测）：选中/拖动线描边为 `stroke:url(#wire-grad)`，渐变默认 `gradientUnits="objectBoundingBox"`。同高两节点的连线是严格水平线（`M 420 275 C 620 275, 620 275, 820 275`），路径包围盒高度为 0——SVG 规范下 objectBoundingBox 渐变在包围盒宽或高为零时不渲染，整条线被画成无描边。斜线包围盒非零所以一直正常，这也是 V22.18 手势验收（斜线为主）没抓到的原因。
+
+### 修复
+
+- `wire-grad` 改为 `gradientUnits="userSpaceOnUse" x1=0 x2=2400`（画布坐标系全幅渐变），不再依赖连线包围盒；水平/垂直/斜线选中与拖动时都渲染青色渐变，中点断开按钮不变。其它代码零改动。
+- qa-check S39d pin 同步锁定 `gradientUnits="userSpaceOnUse"` 并注明塌陷原因。
+
+### 真实手势验收（Playwright 真鼠标，1920×919，截图 calibration-v22181/）
+
+- 改前复现：同高两节点拖线连上 → 点线选中 → 线体消失、仅断开按钮悬空（before-horizontal-selected.png；选中线 getBBox 高度 0，中点附近青色像素仅 25，全部来自按钮图标）。
+- 改后：同一手势 → 选中水平线整条青色清晰可见 + 中点断开按钮（after-horizontal-selected.png；中点附近青色像素 215）；斜线选中同样青色（after-diagonal-selected.png），未选中水平线浅灰照常。console/pageerror 0。
+
+### 测试证据
+
+| 检查 | 结果 |
+|---|---|
+| qa-check.js 静态 | **1196 / 0**（基线 1196；S39d pin 更新锁定 userSpaceOnUse，无增减） |
+| qa-runtime.js 运行时 | **558 / 0**（基线 558，零回归） |
+| qa-api.js 真实 API（mock） | **100 / 0**（基线 100，零回归） |
+| standalone | 函数式 replacer 同配方重建（483,319 B）；配方先对已发布 V22.18 standalone 验证逐字节复现；内含 V22.18.1 戳与 gradientUnits 标记 |

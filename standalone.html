@@ -1167,7 +1167,7 @@ h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
 // actually executing before generating (the V22.7 live test verified the
 // SERVED file at ?v=<hash> yet the note proved the EXECUTING tab was a
 // stale build — the stamp closes that gap: read it off the page itself).
-const APP_BUILD='V22.18';
+const APP_BUILD='V22.18.1';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -2342,7 +2342,7 @@ function renderEditor(){
       const m=edgeMidpoint(a,b);
       return `<button type="button" class="wire-disconnect" data-edge-id="${esc(c.id)}" style="left:${m.x}px;top:${m.y}px" title="断开连线" aria-label="断开连线" onclick="deleteConnection('${c.id}');event.stopPropagation()">${icon('unlink','ic-sm')}</button>`;
     }).join('');
-    area.innerHTML=`<svg id="canvas-edges" width="2400" height="1400" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none"><defs><linearGradient id="wire-grad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00EFB3"/><stop offset="1" stop-color="#2DD4BF"/></linearGradient></defs>${edges}</svg>`+disconnects+shown.map(n=>{
+    area.innerHTML=`<svg id="canvas-edges" width="2400" height="1400" style="position:absolute;left:0;top:0;overflow:visible;pointer-events:none"><defs><linearGradient id="wire-grad" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="2400" y2="0"><stop offset="0" stop-color="#00EFB3"/><stop offset="1" stop-color="#2DD4BF"/></linearGradient></defs>${edges}</svg>`+disconnects+shown.map(n=>{
       const selN=state.selectedNode===n.id;
       const meta=nodeMeta(n.type);
       const media=n.resultUrl&&n.type!=='图片'
