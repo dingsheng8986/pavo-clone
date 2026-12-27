@@ -336,7 +336,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
 {
   ok(js.includes('function normalizeSegMedia') && js.includes('sg.kfSel') && js.includes('sg.videoSel'), 'S20a V18 selection model defined (kfSel/videoSel + legacy normalization)');
   ok(js.includes('function segSelectKf') && js.includes('function segSelectVideo') && js.includes('function segDelKf') && js.includes('function segDelVideo'), 'S20b history entries can be re-selected as current and deleted explicitly (image + video)');
-  ok(js.includes("sg.kf==='已生成'?'重新生成':'生成'") && js.includes("sg.video==='已生成'?'重新生成':'生成'"), 'S20c generate buttons switch to 重新生成 once a result exists (image + video)');
+  ok(js.includes("sg.kf==='已生成'?'重新生成关键帧':'生成关键帧'") && js.includes("sg.video==='已生成'?'重新生成片段视频':'生成片段视频'"), 'S20c segment buttons switch to 重新生成关键帧/片段视频 once a result exists (V22.19.2 labels, distinct from per-shot buttons)');
   ok(js.includes('hi===sg.kfSel') && js.includes('hi===sg.videoSel'), 'S20d history strip excludes the current entry (no more duplicated newest image)');
   ok(js.includes('seg-cur') && js.includes('点击可设为当前') && js.includes('segSelectKf(${si},${gi},${hi})') && js.includes('segSelectVideo(${si},${gi},${hi})'), 'S20e current slot is marked and history thumbs are click-to-select');
   ok(js.includes('sg.kfSel=sg.kfHist.length-1') && js.includes('sg.videoSel=sg.videoHist.length-1'), 'S20f every generation appends and selects the newest entry (never overwrites)');
@@ -781,6 +781,44 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
     && js.includes('editorEdgeD(a,b,heightById[a.id],heightById[b.id])')
     && js.includes('srcH:domNodeHeight(id)'),
     'S43d V22.19.1 wire endpoints glue to the rendered edge midpoint (measured node height), not the 340px placement reserve that put ends ~90px below the port on media nodes');
+}
+
+// S44: V22.19.2 storyboard flow + asset card head-crop fix. Fresh projects
+// carried generic placeholder shots with no dialogue/scene/characters and no
+// way to (re)build storyboard materials after the asset step; vertical
+// full-body portraits were center-cropped in landscape cards (heads cut).
+{
+  const css44 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  const mock44 = fs.readFileSync(path.join(dir, 'mock-api.js'), 'utf8');
+  ok(css44.includes('.pl-asset-characters{object-position:top center}')
+    && css44.includes('.pl-asset-props{object-fit:contain')
+    && css44.includes('.cover.subject-角色 .cover-img')
+    && css44.includes('.seg-refthumb{object-position:top center}')
+    && js.includes('pl-asset-card-img pl-asset-${key}'),
+    'S44a V22.19.2 portrait surfaces anchor top (asset cards/subjects/visuals/episode poster/ref thumbs), props contain-fit whole');
+  ok(js.includes('function episodeNeedsStoryboard(ep)') && js.includes('function isPlaceholderShot(sh)')
+    && js.includes('async function generateStoryboard(epN)') && js.includes('function regenStoryboard(epN)')
+    && js.includes('生成全部分镜') && js.includes('还没有分镜资料') && js.includes('下一步：生成分镜资料'),
+    'S44b V22.19.2 episodes without a real storyboard (empty or generic placeholders) show 生成分镜 at step 3 + episode detail');
+  ok(js.includes('async function llmStoryboardShots(p,ep)') && js.includes('function localStoryboardShots(p,ep)')
+    && js.includes("source=isConfigured('llm')?'本地拆分（演示，Agent 未返回可用分镜）':'本地拆分（演示）'")
+    && mock44.includes("prompt.includes('拆成分镜')"),
+    'S44c V22.19.2 storyboard builds via Agent LLM structured JSON, deterministic local split fallback honestly labeled; mock serves the JSON fixture');
+  ok(js.includes('ep.shotHistory.push') && js.includes('function carryShotMedia(oldShots,newShots)')
+    && js.includes('旧分镜表会存档在本集历史中') && js.includes('保留到新分镜的历史记录里'),
+    'S44d V22.19.2 重新生成分镜 is non-destructive: old shot list archived, generated keyframes/videos carry into new shots history');
+  ok(js.includes("onclick=\"regenShotMedia(${si},'image')\">重新生成分镜图</button>")
+    && js.includes("onclick=\"regenShotMedia(${si},'video')\">重新生成视频</button>")
+    && js.includes('一键生成全部分镜图') && js.includes('先生成分镜图，再生成视频')
+    && js.includes('async function runEpisodeBatch(kind,shotIdxs,force)'),
+    'S44e V22.19.2 per-shot 重新生成分镜图/视频 (video gated on keyframe) + 一键生成全部分镜图 force-regenerates every shot');
+  ok(js.includes('id="plm-shot-dialogue"') && js.includes('id="plm-shot-duration"')
+    && js.includes('id="plm-shot-scene"') && js.includes('id="plm-shot-chars"')
+    && js.includes("kind==='video'&&sh.dialogue?'。台词：'+sh.dialogue:''")
+    && js.includes('duration:sg.duration||shotDuration(sh)||5'),
+    'S44f V22.19.2 edit modal carries 台词/时长/场景/出场角色; edited dialogue + duration reach the video request');
+  ok(js.includes("if(ff){b.first_frame=ff;b.image=ff}") && js.includes("else if(configured&&!agnesVideo&&sg.src){opts.firstFrame=sg.src"),
+    'S44g V22.19.2 generic video submit body carries the keyframe as first_frame reference (Agnes path already did for http keyframes)');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

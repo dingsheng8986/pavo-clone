@@ -16,7 +16,7 @@ const MP4_BYTES = Buffer.concat([
   Buffer.from('pavo-clone-mock-video'),
 ]);
 
-const stats = { models: 0, chat: 0, images: 0, videoSubmit: 0, videoPolls: 0, agnesSubmit: 0, agnesPolls: 0, lastAgnesBody: null, lastAgnesPoll: null, lastImageBody: null, lastImageRef: null, imageBodies: [], imageRefAttempts: 0 };
+const stats = { models: 0, chat: 0, images: 0, videoSubmit: 0, videoPolls: 0, agnesSubmit: 0, agnesPolls: 0, lastAgnesBody: null, lastAgnesPoll: null, lastImageBody: null, lastImageRef: null, imageBodies: [], imageRefAttempts: 0, lastChatBody: null, chatBodies: [], lastVideoBody: null, videoBodies: [] };
 const tasks = new Map();
 let taskSeq = 0;
 
@@ -53,7 +53,29 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && p === '/v1/chat/completions') {
     stats.chat++;
     const body = await readBody(req);
+    stats.lastChatBody = body; stats.chatBodies.push(body);
     const prompt = (body.messages && body.messages[0] && body.messages[0].content) || '';
+    // V22.19.2 storyboard fixture: a 分镜拆分 request gets structured JSON
+    // shots (the clone's LLM storyboard path), everything else stays text.
+    if (prompt.includes('拆成分镜')) {
+      const shots = [
+        { name: '开场入画', duration: 6, scene: '', characters: [], dialogue: '', prompt: '全景交代场景，人物入画，镜头缓推。' },
+        { name: '冲突对话', duration: 8, scene: '', characters: [], dialogue: '主角：“这件事，我必须问清楚。”', prompt: '中景双人对话，表情对峙，镜头过肩切换。' },
+        { name: '转折特写', duration: 5, scene: '', characters: [], dialogue: '', prompt: '近景特写关键道具与人物反应，悬念拉满。' },
+        { name: '抉择行动', duration: 7, scene: '', characters: [], dialogue: '主角：“走，现在就出发。”', prompt: '跟拍人物起身行动，步伐坚定。' },
+        { name: '收尾悬念', duration: 6, scene: '', characters: [], dialogue: '', prompt: '拉远收尾，人物背影与场景全貌，留下悬念。' },
+      ];
+      // Fill scene/characters from the asset names named in the prompt.
+      const assetLine = (prompt.match(/(?:^|\n)角色：([^\n]*)/) || [])[1] || '';
+      const sceneLine = (prompt.match(/(?:^|\n)场景：([^\n]*)/) || [])[1] || '';
+      const chars = assetLine.split('、').map(x => x.trim()).filter(Boolean);
+      const scene = sceneLine.split('、').map(x => x.trim()).filter(Boolean)[0] || '';
+      shots.forEach(sh => { sh.scene = scene; sh.characters = chars.slice(0, 2); if (chars[0]) sh.dialogue = sh.dialogue.replace('主角', chars[0]); sh.prompt = (chars[0] ? '@' + chars[0] + ' - 基础形象 ' : '') + (scene ? '在@' + scene + ' - 基础形象，' : '') + sh.prompt; });
+      return json(res, 200, {
+        id: 'chatcmpl-mock', object: 'chat.completion', model: body.model || 'mock-llm',
+        choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify({ shots }) }, finish_reason: 'stop' }],
+      });
+    }
     return json(res, 200, {
       id: 'chatcmpl-mock', object: 'chat.completion', model: body.model || 'mock-llm',
       choices: [{ index: 0, message: { role: 'assistant', content: 'Mock LLM reply to: ' + prompt }, finish_reason: 'stop' }],
@@ -103,6 +125,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'POST' && p === '/v1/video/generations') {
     stats.videoSubmit++;
     const body = await readBody(req);
+    stats.lastVideoBody = body; stats.videoBodies.push(body);
     const id = 'mock-task-' + (++taskSeq);
     tasks.set(id, { id, polls: 0, prompt: body.prompt || '' });
     // Async shape on purpose: NO url yet — clients must poll the status path.

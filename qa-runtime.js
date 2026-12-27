@@ -688,7 +688,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok($id('view-playlet-review')._classes.has('active'), 'R30h4 review view activates');
   const rc1 = $id('pl-review-content').innerHTML;
   ok(rc1.includes('剧本大纲') && rc1.includes('视频风格') && rc1.includes('剧情概要') && rc1.includes('剧本整理完成，可开始生成资产'), 'R30h5 step 1 shows outline + bottom bar');
-  ok(rc1.includes('第1集') && rc1.includes('已完成') && rc1.includes('查看') && rc1.includes('收起分集'), 'R30h6 step 1 lists episodes expanded with shot 查看 buttons');
+  ok(rc1.includes('第1集') && rc1.includes('未生成分镜') && rc1.includes('生成分镜') && rc1.includes('收起分集'), 'R30h6 step 1 lists episodes expanded; fresh episodes honestly show 未生成分镜 (V22.19.2, no fake placeholder shots)');
 
   // R30i stepper lock + next/back
   G('playletGoStep')(3);
@@ -731,8 +731,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   G('goPlayletEpisode')(1);
   ok(sandbox.location.hash === '#/playlet/review/' + plid + '/episode/1', 'R30l1 episode hash route', sandbox.location.hash);
   G('route')();
+  ok($id('pl-review-content').innerHTML.includes('还没有分镜资料') && $id('pl-review-content').innerHTML.includes('生成分镜'), 'R30l1b episode without storyboard shows the 生成分镜 empty state (V22.19.2)');
+  await G('generateStoryboard')(1);
   const rce = $id('pl-review-content').innerHTML;
-  ok(rce.includes('分镜 1') && rce.includes('片段1') && rce.includes('批量生成图片') && rce.includes('生成最终视频') && rce.includes('Add segment') && rce.includes('根据以下分镜生成视频'), 'R30l2 episode detail renders shots + segments + actions');
+  ok(rce.includes('分镜 1') && rce.includes('片段1') && rce.includes('一键生成全部分镜图') && rce.includes('重新生成分镜') && rce.includes('生成最终视频') && rce.includes('Add segment') && rce.includes('根据以下分镜生成视频'), 'R30l2 episode detail renders generated storyboard shots + segments + actions');
   ok(rce.includes('disabled onclick="previewEpisode()"') && rce.includes('disabled onclick="finalizeEpisode()"'), 'R30l3 预览/生成最终视频 disabled until all segments generated');
   await G('genSegmentUI')(0, 0, 'image');
   let seg = G('currentPlaylet')().episodes[0].shots[0].segments[0];
@@ -745,7 +747,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   ok($id('modal-body').innerHTML.includes('生成历史') && $id('modal-body').innerHTML.includes('关键帧'), 'R30l7 history shows generation log');
   G('closeModal')();
   G('addSegment')(0);
-  ok(G('currentPlaylet')().episodes[0].shots[0].segments.length === 3, 'R30l8 +添加片段 appends a segment');
+  ok(G('currentPlaylet')().episodes[0].shots[0].segments.length === 2, 'R30l8 +添加片段 appends a segment (storyboard shot starts with 1)');
   G('openShotPrompt')(0);
   $id('plm-shot-prompt').value = '新分镜提示词XYZ';
   G('submitShotPrompt')(0);
@@ -924,6 +926,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // R31d defect 3: segment row shows BOTH states; keyframe click flips its own status text
   G('openPlayletProject')(plsV7[0].id); G('route')();
   G('goPlayletEpisode')(1); G('route')();
+  await G('generateStoryboard')(1);
   let epHtml = $id('pl-review-content').innerHTML;
   ok(epHtml.includes('关键帧：未生成') && epHtml.includes('视频：未生成'), 'R31d1 segment row shows explicit 关键帧/视频 未生成 states');
   await G('genSegmentUI')(0, 0, 'image');
@@ -1241,7 +1244,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   s42 = sg42();
   ok(s42.kfHist.length === 2 && s42.kfSel === 1 && JSON.stringify(s42.kfHist[0]) === firstEntry42, 'R42b regenerating APPENDS a second entry — the first is not overwritten — and current moves to the newest', JSON.stringify(s42.kfHist.map(h => h.time)));
   let epHtml42 = $id('pl-review-content').innerHTML;
-  ok(epHtml42.includes("genSegmentUI(0,0,'image')\">重新生成</button>") && epHtml42.includes("genSegmentUI(0,0,'video')\">生成</button>"), 'R42c keyframe button now reads 重新生成； the not-yet-generated video button still reads 生成');
+  ok(epHtml42.includes("genSegmentUI(0,0,'image')\">重新生成关键帧</button>") && epHtml42.includes("genSegmentUI(0,0,'video')\">生成片段视频</button>"), 'R42c segment keyframe button now reads 重新生成关键帧； video button reads 生成片段视频 (V22.19.2 labels)');
   // give the two entries distinct media (as real API results would be) and re-select the older one
   const p42a = G('currentPlaylet')(); const seg42a = p42a.episodes[0].shots[0].segments[0];
   seg42a.kfHist[0].src = 'https://cdn.example.com/kf-old.png'; seg42a.kfHist[1].src = 'https://cdn.example.com/kf-new.png'; seg42a.src = 'https://cdn.example.com/kf-new.png';
@@ -1314,13 +1317,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   let epHtml44 = $id('pl-review-content').innerHTML;
   ok(epHtml44.includes('gp-seg-0-0-image') && epHtml44.includes('关键帧生成中'), 'R44a in-flight keyframe generation renders the progress bar inside the segment zone');
   ok(epHtml44.includes('genSegmentUI(0,0,\'image\')" disabled'), 'R44b the keyframe 生成 button is disabled while its generation is in flight');
-  ok(!epHtml44.includes('genSegmentUI(0,0,\'video\')" disabled'), 'R44c the video button of the same segment stays enabled (lock is per-zone)');
+  ok(epHtml44.includes('disabled title="先生成分镜图，再生成视频"'), 'R44c video button is gated until a keyframe exists (V22.19.2), even while the keyframe zone is busy');
   const dup44 = G('genSegmentUI')(0, 0, 'image'); // duplicate click while in flight
   await dup44;
   await flight44a;
   ok(sg44().kfHist.length === 1 && sg44().kf === '已生成', 'R44d duplicate click during flight is ignored — exactly one keyframe history entry', 'kfHist=' + sg44().kfHist.length);
   epHtml44 = $id('pl-review-content').innerHTML;
-  ok(!epHtml44.includes('genSegmentUI(0,0,\'image\')" disabled') && epHtml44.includes('genSegmentUI(0,0,\'image\')">重新生成</button>'), 'R44e after completion the keyframe button is re-enabled and reads 重新生成');
+  ok(!epHtml44.includes('genSegmentUI(0,0,\'image\')" disabled') && epHtml44.includes('genSegmentUI(0,0,\'image\')">重新生成关键帧</button>'), 'R44e after completion the keyframe button is re-enabled and reads 重新生成关键帧');
   // video zone gets the same in-flight treatment
   const flight44b = G('genSegmentUI')(0, 0, 'video');
   epHtml44 = $id('pl-review-content').innerHTML;
@@ -1933,6 +1936,67 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(end57.x === 270 && end57.y === 240 && fakeEl57.style.transform === '', 'R57d V22.19.1 pointerup flushes + persists final coords and clears the drag transform', JSON.stringify(end57));
     G('delProject')(pid57);
   }
+
+  // ---------- R58: V22.19.2 storyboard generation + regeneration + crop classes ----------
+  {
+    const seg58 = () => ({ name: '片段1', duration: 5, prompt: '旧提示词', status: '已生成', kf: '已生成', video: '已生成', src: 'https://cdn.example.com/old-kf.png', videoUrl: 'https://cdn.example.com/old-v.mp4', kfNote: '', videoNote: '', log: [], kfHist: [{ src: 'https://cdn.example.com/old-kf.png', note: '', time: '10:00' }], videoHist: [{ url: 'https://cdn.example.com/old-v.mp4', note: '', time: '10:01' }], kfSel: 0, videoSel: 0 });
+    localStorage.setItem('pavo_playlets', JSON.stringify([{ id: 777501, title: '分镜测试', style: '现代都市写实风', ratio: '9:16', step: 3, unlocked: 3,
+      scriptText: '第一集 重逢\n【开场】林小满走进面馆，刘账房迎上来。刘账房：“少东家，债主又来催了！”林小满：“别慌，先把面煮上。”\n【冲突】钱坤带着伙计闯进来。钱坤：“听说换了东家？”林小满：“请坐，尝尝葱油面。”',
+      assets: { characters: [
+        { id: 'c58a', name: '林小满', grad: 1, src: '', gen: 1, looks: [{ name: '基础形象', desc: '林小满', src: 'data:image/png;base64,PORTRAIT58', grad: 1 }] },
+        { id: 'c58b', name: '刘账房', grad: 2, src: '', gen: 1, looks: [{ name: '基础形象', desc: '刘账房', src: '', grad: 2 }] },
+        { id: 'c58c', name: '钱坤', grad: 3, src: '', gen: 1, looks: [{ name: '基础形象', desc: '钱坤', src: '', grad: 3 }] }],
+        scenes: [{ id: 's58', name: '面馆', grad: 4, src: '', gen: 1, looks: [{ name: '基础形象', desc: '面馆', src: '', grad: 4 }] }], props: [] },
+      episodes: [{ n: 1, title: '重逢', status: '已完成', final: false, shots: [
+        { name: '开场', prompt: '开场镜头：交代人物与场景，建立本集氛围。', refs: [], segments: [seg58()] },
+        { name: '冲突升级', prompt: '冲突镜头：矛盾正面爆发，人物情绪拉满。', refs: [], segments: [seg58()] }] }] }]));
+    G('openPlayletProject')(777501); G('route')();
+    const ep58 = () => G('currentPlaylet')().episodes[0];
+    ok(G('episodeNeedsStoryboard')(ep58()) === true, 'R58a generic placeholder shots count as no storyboard yet');
+    const step3Html58 = $id('pl-review-content').innerHTML;
+    ok(step3Html58.includes('下一步：生成分镜资料') && step3Html58.includes('生成全部分镜'), 'R58b step 3 landing makes 生成分镜 obvious after the asset step');
+    await G('generateStoryboard')(1);
+    const shots58 = ep58().shots;
+    ok(shots58.length >= 4 && ep58().storyboardSource.includes('本地拆分') && shots58.every(sh => sh.prompt && sh.scene && Array.isArray(sh.characters) && sh.duration >= 2 && sh.segments.length === 1),
+      'R58c local storyboard builds >=4 shots with duration/scene/characters/prompt, honestly labeled', ep58().storyboardSource + ' shots=' + shots58.length);
+    ok(shots58.some(sh => sh.dialogue.includes('债主又来催了')) && shots58.some(sh => sh.refs.some(r => r.startsWith('林小满'))),
+      'R58d dialogue is extracted from the script and asset refs are wired', JSON.stringify(shots58.map(sh => sh.dialogue)));
+    ok(shots58[0].segments[0].kfHist.some(h => h.src.includes('old-kf.png')) && shots58[0].segments[0].videoHist.some(h => h.url.includes('old-v.mp4')),
+      'R58e pre-existing generated keyframe/video carry into the new storyboard history (non-destructive)');
+    // asset card crop class
+    G('playletGoStep')(2);
+    ok($id('pl-review-content').innerHTML.includes('pl-asset-card-img pl-asset-characters'), 'R58f character asset card img carries the top-anchor crop class');
+    G('playletGoStep')(3); G('goPlayletEpisode')(1); G('route')();
+    // edit modal: dialogue + duration + prompt save
+    G('openShotPrompt')(0);
+    ok($id('modal-body').innerHTML.includes('plm-shot-dialogue') && $id('modal-body').innerHTML.includes('plm-shot-duration'), 'R58g edit modal carries 台词 + 时长 fields');
+    $id('plm-shot-dialogue').value = '林小满：“新台词测试。”';
+    $id('plm-shot-duration').value = '9';
+    $id('plm-shot-prompt').value = '编辑后的画面提示词XYZ';
+    G('submitShotPrompt')(0);
+    const sh58 = ep58().shots[0];
+    ok(sh58.dialogue.includes('新台词测试') && sh58.duration === 9 && sh58.segments[0].duration === 9 && sh58.prompt === '编辑后的画面提示词XYZ' && sh58.segments[0].prompt === '编辑后的画面提示词XYZ',
+      'R58h dialogue/duration/prompt edits save to the shot and its segment');
+    // per-shot regen appends history (demo path); video guard without keyframe on a fresh shot
+    const kfBefore58 = sh58.segments[0].kfHist.length;
+    await G('regenShotMedia')(0, 'image');
+    ok(ep58().shots[0].segments[0].kfHist.length === kfBefore58 + 1, 'R58i per-shot 重新生成分镜图 appends a new history entry, previous kept');
+    alerts.length = 0;
+    const fresh58 = ep58().shots.findIndex(sh => !sh.segments.some(sg => sg.kf === '已生成' || sg.src));
+    if (fresh58 >= 0) { await G('regenShotMedia')(fresh58, 'video'); }
+    ok(fresh58 < 0 || alerts.some(a => a.includes('先生成分镜图')), 'R58j per-shot video regeneration is gated until a keyframe exists');
+    // regenerate storyboard: archive + carry
+    await G('confirmRegenStoryboard')(1);
+    ok(ep58().shotHistory && ep58().shotHistory.length === 1 && ep58().shots.length >= 4
+      && ep58().shots.some(sh => sh.segments[0].kfHist.length > 0),
+      'R58k 重新生成分镜 archives the old shot list and keeps generated media in history');
+    // generic video body carries keyframe reference
+    const body58 = G('buildVideoSubmitBody')('m', 'p', { firstFrame: 'data:image/png;base64,KF58', duration: 9, ratio: '9:16' }, { videoSubmitPath: '/video/generations' });
+    ok(body58.first_frame === 'data:image/png;base64,KF58' && body58.duration === 9 && body58.ratio === '9:16',
+      'R58l generic video submit body carries first_frame keyframe reference + edited duration/ratio', JSON.stringify(body58));
+    localStorage.removeItem('pavo_playlets');
+  }
+
 
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));

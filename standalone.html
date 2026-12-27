@@ -688,6 +688,20 @@ h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
 .canvas-area{user-select:none;-webkit-user-select:none}
 .node.dragging{cursor:grabbing;will-change:transform;z-index:5}
 .node-img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+
+/* V22.19.2 head-crop fix: vertical full-body portraits were center-cropped
+   in landscape card frames, cutting heads off. Character/portrait surfaces
+   anchor to the top; props (white-bg product shots) contain-fit whole. */
+.pl-asset-card-img{width:100%;height:130px;object-fit:cover;object-position:center;display:block;background:var(--paper)}
+.pl-asset-characters{object-position:top center}
+.pl-asset-props{object-fit:contain;background:#fff}
+.cover.subject-角色 .cover-img,.cover.visual-image .cover-img,.cover.ep-poster .cover-img{object-position:top center}
+.cover.subject-道具 .cover-img{object-fit:contain;background:#fff}
+.plad-ph-characters .plad-placeholder-img{object-position:top center}
+.plad-ph-props .plad-placeholder-img{object-fit:contain;background:#fff}
+.pl-segblock .seg-thumb{object-position:top center}
+.seg-refthumb{object-position:top center}
+.asset-picker-thumb{object-position:top center}
 </style></head>
 <body><div class="layout">
 <nav class="side">
@@ -1193,7 +1207,7 @@ h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
 // actually executing before generating (the V22.7 live test verified the
 // SERVED file at ?v=<hash> yet the note proved the EXECUTING tab was a
 // stale build — the stamp closes that gap: read it off the page itself).
-const APP_BUILD='V22.19.1';
+const APP_BUILD='V22.19.2';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -1392,7 +1406,7 @@ function collectVideoRefs(opts={}){
 }
 function buildVideoSubmitBody(model,prompt,opts={},cfg={}){
   const submitPath=String(cfg.videoSubmitPath||VIDEO_SUBMIT_PATH_DEFAULT).trim();
-  if(submitPath!=='/videos')return{model,prompt,ratio:opts.ratio||state.ratio,duration:opts.duration||state.duration};
+  if(submitPath!=='/videos'){const b={model,prompt,ratio:opts.ratio||state.ratio,duration:opts.duration||state.duration};const ff=opts.firstFrame||opts.first_frame||'';if(ff){b.first_frame=ff;b.image=ff}const rimgs=Array.isArray(opts.images)?opts.images.filter(Boolean):[];if(rimgs.length)b.images=rimgs;return b}
   const {firstFrame,lastFrame,refs}=collectVideoRefs(opts);
   const body={model,prompt,mode:'text',seconds:String(opts.duration||5),size:opts.size||opts.resolution||'720P',aspect_ratio:(opts.ratio&&opts.ratio!=='Auto')?opts.ratio:'16:9'};
   if(firstFrame||lastFrame){body.mode='keyframe';if(firstFrame)body.first_frame=firstFrame;if(lastFrame)body.last_frame=lastFrame}
@@ -3183,7 +3197,7 @@ function renderVisuals(){
 function visualCard(a,assignedCover){
   const checked=state.visualChecked.includes(a.id);
   const poster=assignedCover||a.cover||poolCover('visual-'+a.name+'-'+a.id);
-  const media=(a.src&&(a.kind==='video'||a.kind==='short'))?`<video class="asset-video" src="${a.src}" poster="${esc(poster)}" controls></video>`:coverHtml(poster,(a.kind==='video'||a.kind==='short')?`<span class="cover-play">${icon('play')}${a.dur?' '+esc(a.dur):''}</span>`:'');
+  const media=(a.src&&(a.kind==='video'||a.kind==='short'))?`<video class="asset-video" src="${a.src}" poster="${esc(poster)}" controls></video>`:coverHtml(poster,(a.kind==='video'||a.kind==='short')?`<span class="cover-play">${icon('play')}${a.dur?' '+esc(a.dur):''}</span>`:'','','','visual-'+a.kind);
   return `<div class="card">${media}<div class="body"><b>${esc(a.name)}</b><div class="muted">${KIND_LABEL[a.kind]||a.kind} · ${esc(a.size||'—')}${a.dur?' · '+esc(a.dur):''}</div>${state.visualMulti?`<label style="margin:6px 0"><input type="checkbox" ${checked?'checked':''} style="width:auto" onchange="toggleAssetCheck('${a.id}',this.checked)"> 选中</label>`:''}</div></div>`;
 }
 function toggleAssetCheck(id,on){state.visualChecked=on?state.visualChecked.concat(id):state.visualChecked.filter(x=>x!==id)}
@@ -3204,7 +3218,7 @@ function visualUpload(e){const f=e.target.files&&e.target.files[0];if(!f)return;
 const SUBJECT_SEED=[{name:'林黛玉',type:'角色',tag:'角色-古风',count:7},{name:'孙悟空',type:'角色',tag:'角色-神话',count:6},{name:'哪吒',type:'角色',tag:'角色-神话',count:5},{name:'白娘子',type:'角色',tag:'角色-古风',count:4},{name:'花木兰',type:'角色',tag:'角色-古风',count:6},{name:'诸葛亮',type:'角色',tag:'角色-历史',count:5},{name:'李白',type:'角色',tag:'角色-历史',count:4},{name:'嫦娥',type:'角色',tag:'角色-神话',count:3},{name:'江南小镇',type:'场景',tag:'场景-写实',count:5},{name:'竹林深处',type:'场景',tag:'场景-国风',count:4},{name:'古城街道',type:'场景',tag:'场景-古风',count:6},{name:'青花瓷瓶',type:'道具',tag:'道具-器物',count:3},{name:'苏轼',type:'角色',tag:'角色-历史',count:5},{name:'武松',type:'角色',tag:'角色-古典',count:6},{name:'貂蝉',type:'角色',tag:'角色-古典',count:4},{name:'岳飞',type:'角色',tag:'角色-历史',count:5},{name:'杨贵妃',type:'角色',tag:'角色-古风',count:4},{name:'关羽',type:'角色',tag:'角色-历史',count:6},{name:'雪山之巅',type:'场景',tag:'场景-自然',count:4},{name:'海边渔村',type:'场景',tag:'场景-写实',count:5},{name:'老北京胡同',type:'场景',tag:'场景-写实',count:6},{name:'敦煌石窟',type:'场景',tag:'场景-古风',count:5},{name:'西湖断桥',type:'场景',tag:'场景-国风',count:4},{name:'长城烽火台',type:'场景',tag:'场景-历史',count:5},{name:'徽州古村',type:'场景',tag:'场景-古风',count:4},{name:'大漠孤烟',type:'场景',tag:'场景-自然',count:3},{name:'樱花庭院',type:'场景',tag:'场景-日系',count:5},{name:'油纸伞',type:'道具',tag:'道具-器物',count:3},{name:'青铜鼎',type:'道具',tag:'道具-古器',count:2},{name:'玉簪',type:'道具',tag:'道具-首饰',count:4},{name:'折扇',type:'道具',tag:'道具-器物',count:3},{name:'长剑',type:'道具',tag:'道具-兵器',count:5},{name:'古琴',type:'道具',tag:'道具-乐器',count:3},{name:'红灯笼',type:'道具',tag:'道具-器物',count:4},{name:'酒葫芦',type:'道具',tag:'道具-器物',count:2},{name:'狼毫毛笔',type:'道具',tag:'道具-文房',count:3},{name:'罗盘',type:'道具',tag:'道具-器物',count:2},{name:'绣花鞋',type:'道具',tag:'道具-服饰',count:3}];
 function allSubjects(){return SUBJECT_SEED.concat(LS.get('pavo_subjects',[]))}
 function setSubjectTab(t){state.subjectTab=t;$$('#subject-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.sutab===t));renderSubjects()}
-function renderSubjects(){const el=$('#subject-grid');if(!el)return;const all=allSubjects();const subjectCovers=distinctCovers(all,x=>SUBJECT_COVERS[x.name],x=>'subject-'+x.name);const coverByItem=new Map(all.map((s,i)=>[s,subjectCovers[i]]));const list=all.filter(s=>s.type===state.subjectTab);el.innerHTML=list.length?list.map(s=>`<div class="card">${coverHtml(coverByItem.get(s))}<div class="body"><b>${esc(s.name)}</b><div class="muted">${esc(s.type)} · <span class="badge">${esc(s.tag)}</span>${s.count?` · ${s.count} 张`:''}</div></div></div>`).join(''):emptyStateHtml('assets/styles/2d-16.jpg','暂无该类主体','新建主体后会显示在这里。')}
+function renderSubjects(){const el=$('#subject-grid');if(!el)return;const all=allSubjects();const subjectCovers=distinctCovers(all,x=>SUBJECT_COVERS[x.name],x=>'subject-'+x.name);const coverByItem=new Map(all.map((s,i)=>[s,subjectCovers[i]]));const list=all.filter(s=>s.type===state.subjectTab);el.innerHTML=list.length?list.map(s=>`<div class="card">${coverHtml(coverByItem.get(s),'','','','subject-'+s.type)}<div class="body"><b>${esc(s.name)}</b><div class="muted">${esc(s.type)} · <span class="badge">${esc(s.tag)}</span>${s.count?` · ${s.count} 张`:''}</div></div></div>`).join(''):emptyStateHtml('assets/styles/2d-16.jpg','暂无该类主体','新建主体后会显示在这里。')}
 function openSubjectModal(){openModal(`<h3>新建主体</h3><label>名称</label><input id="subj-name"><label>类型</label><select id="subj-type"><option>角色</option><option>场景</option><option>道具</option></select><label>标签</label><select id="subj-tag"><option>角色-动漫</option><option>角色-漫剧</option><option>角色-3D</option><option>角色-写实</option></select><div class="row" style="margin-top:12px"><button class="primary" onclick="saveSubject()">保存</button><button onclick="closeModal()">取消</button></div>`)}
 function saveSubject(){const n=$('#subj-name').value.trim();if(!n)return alert('请填名称');const type=$('#subj-type').value||'角色',tag=$('#subj-tag').value||'角色-动漫';const l=LS.get('pavo_subjects',[]);l.push({name:n,type,tag});LS.set('pavo_subjects',l);closeModal();state.subjectTab=type;$$('#subject-tabs button').forEach(b=>b.classList.toggle('active',b.dataset.sutab===type));renderSubjects();alert('主体已保存（本地）')}
 const PUBLISHED_SAMPLES=[
@@ -4093,7 +4107,7 @@ function togglePlayletEpisodes(){state.playletExpanded=!state.playletExpanded;re
 function playletStep1Html(p){
 const o=p.outline||{};
 const eps=p.episodes||[];
-const rows=eps.map((ep,i)=>`<div class="panel" style="margin:8px 0"><div class="row between"><b>第${ep.n}集 ${esc(ep.title)}</b><span class="badge tag-ok">已完成</span></div>${state.playletExpanded?`<div class="row" style="margin-top:8px">${(ep.shots||[]).map((sh,si)=>`<span class="panel" style="margin:0;padding:10px"><b>分镜${si+1}：${esc(sh.name)}</b><div class="muted">${esc((sh.prompt||'').slice(0,36))}…</div><button style="margin-top:6px" onclick="openShotModal(${i},${si})">查看</button></span>`).join('')}</div>`:''}</div>`).join('');
+const rows=eps.map((ep,i)=>{const need=episodeNeedsStoryboard(ep);return `<div class="panel" style="margin:8px 0"><div class="row between"><b>第${ep.n}集 ${esc(ep.title)}</b><span class="badge ${need?'tag-none':'tag-ok'}">${need?'未生成分镜':'已生成分镜'}</span></div>${state.playletExpanded?(need?`<p class="muted" style="margin:8px 0 0">尚未生成分镜资料：完成资产库后点「下一步」，在分集视频里点「生成分镜」按本集剧本拆分镜头。</p>`:`<div class="row" style="margin-top:8px">${(ep.shots||[]).map((sh,si)=>`<span class="panel" style="margin:0;padding:10px"><b>分镜${si+1}：${esc(sh.name)}</b><div class="muted">${esc((sh.prompt||'').slice(0,36))}…</div><button style="margin-top:6px" onclick="openShotModal(${i},${si})">查看</button></span>`).join('')}</div>`):''}</div>`}).join('');
 return `<button onclick="go('playlet')">← 返回短剧</button>
 <h2 style="margin:12px 0 4px">${esc(p.title)}</h2>
 ${p.totalShots?`<p class="muted">共${eps.length}集，共${p.totalShots}个镜头</p>`:''}
@@ -4103,7 +4117,7 @@ ${p.totalShots?`<p class="muted">共${eps.length}集，共${p.totalShots}个镜�
 }
 function openShotModal(ei,si){
 const p=currentPlaylet();if(!p)return;const ep=(p.episodes||[])[ei];const sh=ep&&(ep.shots||[])[si];if(!sh)return;
-openModal(`<h3>第${ep.n}集 · 分镜${si+1}：${esc(sh.name)}</h3><p>${esc(sh.prompt||'')}</p><p class="muted">片段：${(sh.segments||[]).map(s=>esc(s.name)+'（'+s.duration+'s）').join('、')}</p><p class="muted">引用资产：${(sh.refs||[]).map(esc).join('、')||'无'}</p><button onclick="closeModal()">关闭</button>`);
+openModal(`<h3>第${ep.n}集 · 分镜${si+1}：${esc(sh.name)}</h3><p class="muted">${shotDuration(sh)}秒${sh.scene?' · 场景：'+esc(sh.scene):''}${sh.characters&&sh.characters.length?' · 出场：'+esc(sh.characters.join('、')):''}</p>${sh.dialogue?`<p>台词：${esc(sh.dialogue)}</p>`:''}<p>${esc(sh.prompt||'')}</p><p class="muted">片段：${(sh.segments||[]).map(s=>esc(s.name)+'（'+s.duration+'s）').join('、')}</p><p class="muted">引用资产：${(sh.refs||[]).map(esc).join('、')||'无'}</p><button onclick="closeModal()">关闭</button>`);
 }
 async function reparsePlaylet(){
 const p=currentPlaylet();if(!p)return;hideMenus();
@@ -4189,7 +4203,7 @@ function playletStep2Html(p){
 normalizePlayletAssets(p);
 const kind=state.playletAssetTab,key=ASSET_KIND_KEY[kind];
 const list=playletAssetsOf(p,kind);
-const cards=list.map((a,ai)=>{const looks=assetLooks(a);const mainSrc=assetMainSrc(a);return `<div class="card">${mainSrc?`<img class="zoomable" src="${mainSrc}" style="width:100%;height:130px;object-fit:cover" onclick="openImagePreview(this.src)">`:coverHtml(poolCover('plasset-'+kind+'-'+a.name),'<span class="cover-badge muted-badge">待生成</span>','onclick="goAssetDetail(\''+key+'\','+ai+')"','height:130px;cursor:pointer')}<div class="body">${state.assetBatch?`<label class="pl-batchcheck"><input type="checkbox" ${state.assetBatchSel.includes(key+':'+a.id)?'checked':''} onchange="toggleAssetBatchSel('${key}','${a.id}',this.checked)"> 选择</label>`:''}<div class="row between"><b style="cursor:pointer" onclick="goAssetDetail('${key}',${ai})">${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:var(--danger)" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.lead?`<span class="badge" style="background:var(--warn);color:#241A05">主角</span>`:''}<div class="muted">已添加形象 ${looks.length}/${looks.length} · ${looks.map(l=>esc(l.name)).join(' / ')}</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}${assetBusy.has(a.id)?genProgHtml('asset-'+a.id,'图片生成中'):''}<span class="row" style="margin-top:8px"><button onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button><button onclick="goAssetDetail('${key}',${ai})">详情</button></span></div></div>`}).join('');
+const cards=list.map((a,ai)=>{const looks=assetLooks(a);const mainSrc=assetMainSrc(a);return `<div class="card">${mainSrc?`<img class="zoomable pl-asset-card-img pl-asset-${key}" src="${mainSrc}" onclick="openImagePreview(this.src)">`:coverHtml(poolCover('plasset-'+kind+'-'+a.name),'<span class="cover-badge muted-badge">待生成</span>','onclick="goAssetDetail(\''+key+'\','+ai+')"','height:130px;cursor:pointer')}<div class="body">${state.assetBatch?`<label class="pl-batchcheck"><input type="checkbox" ${state.assetBatchSel.includes(key+':'+a.id)?'checked':''} onchange="toggleAssetBatchSel('${key}','${a.id}',this.checked)"> 选择</label>`:''}<div class="row between"><b style="cursor:pointer" onclick="goAssetDetail('${key}',${ai})">${esc(a.name)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:var(--danger)" onclick="deletePlayletAsset('${kind}','${a.id}')">删除</button></span></span></div>${a.lead?`<span class="badge" style="background:var(--warn);color:#241A05">主角</span>`:''}<div class="muted">已添加形象 ${looks.length}/${looks.length} · ${looks.map(l=>esc(l.name)).join(' / ')}</div>${a.demoNote?`<div class="muted">${esc(a.demoNote)}</div>`:''}${assetBusy.has(a.id)?genProgHtml('asset-'+a.id,'图片生成中'):''}<span class="row" style="margin-top:8px"><button onclick="regenPlayletAsset('${kind}','${a.id}')">再次生成</button><button onclick="goAssetDetail('${key}',${ai})">详情</button></span></div></div>`}).join('');
 const assetBatchBar=state.assetBatch?`<div class="pl-batchbar"><span>已选 ${state.assetBatchSel.length} 个资产</span><button onclick="assetBatchSelectPage()">全选本页</button><button onclick="assetBatchClear()">取消选择</button><button class="primary" ${state.assetBatchSel.length?'':'disabled'} onclick="batchGenSelectedAssets()">批量生成所选资产</button><button onclick="toggleAssetBatch()">退出批量选择</button>${state.assetBatchBusy?genProgHtml('assetbatch','批量生成中'):''}</div>`:'';
 return `<button onclick="go('playlet')">← 返回短剧</button>
 <h2 style="margin:12px 0 4px">${esc(p.title)} · 资产库</h2>
@@ -4546,6 +4560,144 @@ function refImgNames(refs){return new Set(refs.filter(r=>isRealImageSrc(r.src)).
 function segDone(seg){return seg.video==='已生成'}
 function shotStatus(sh){const segs=sh.segments||[];if(segs.some(s=>s.status==='正在生成'))return'正在生成';if(segs.length&&segs.every(segDone))return'已生成';return'未生成'}
 function shotStatusTag(sh){const st=shotStatus(sh);const cls=st==='已生成'?'tag-ok':st==='正在生成'?'tag-run':'tag-none';return `<span class="badge ${cls}">${st}</span>`}
+
+// ----- V22.19.2 storyboard generation （分镜资料） -----
+// Fresh projects used to ship with generic placeholder shots （开场/冲突升级…
+// with stock prompts) that looked like a storyboard but carried no script
+// content, no dialogue/scene/characters, and no way to (re)build them after
+// the asset step. Now an episode with no shots — or only those placeholders —
+// shows a clear 生成分镜 action at step 3 and in the episode detail; the
+// storyboard is built from the episode script/outline via the configured
+// Agent LLM (structured JSON) or a deterministic local split (honestly
+// labeled 本地拆分（演示）). 重新生成分镜 is non-destructive: the old shot
+// list is archived on ep.shotHistory and generated keyframes/videos carry
+// over by shot index into the new shots' history.
+const storyboardBusy=new Set();
+function isPlaceholderShot(sh){return !!sh&&SHOT_NAMES.includes(sh.name)&&SHOT_PROMPTS.includes(sh.prompt)}
+function episodeNeedsStoryboard(ep){const shots=(ep&&ep.shots)||[];return !shots.length||shots.every(isPlaceholderShot)}
+function shotDuration(sh){if(sh&&typeof sh.duration==='number'&&sh.duration>0)return sh.duration;return (sh&&sh.segments||[]).reduce((a,s)=>a+(s.duration||0),0)}
+function storyboardSourceText(p,ep){
+  const parsed=splitScriptEpisodes(p.scriptText||'');
+  const mine=parsed[ep.n-1];
+  if(mine&&mine.text)return mine.text;
+  return [p.scriptText||'',p.ideaText||'',(p.outline&&p.outline.summary)||'',ep.title||''].filter(Boolean).join('\n');
+}
+function storyboardAssetNames(p,kind){return playletAssetsOf(p,kind).map(a=>a.name)}
+function extractDialogue(text){
+  const out=[];const re=/([一-龥A-Za-z0-9·]{2,6})(?:（[^）]*）|\([^)]*\))?\s*[：:]\s*[“"]([^”"]{1,120})[”"]/g;let m;
+  while((m=re.exec(String(text||'')))!==null){if(!SPEAKER_STOP.has(m[1]))out.push(m[1]+'：“'+m[2]+'”')}
+  if(!out.length){const re2=/[“"]([^”"]{2,80})[”"]/g;while((m=re2.exec(String(text||'')))!==null)out.push('“'+m[1]+'”')}
+  return out;
+}
+function makeStoryboardShot(p,spec){
+  const chars=(Array.isArray(spec.characters)?spec.characters:String(spec.characters||'').split(/[、,，/]/)).map(x=>String(x).trim()).filter(Boolean).slice(0,6);
+  const scene=String(spec.scene||'').trim();
+  const duration=Math.max(2,Math.min(15,Math.round(+spec.duration)||6));
+  const prompt=String(spec.prompt||'').trim();
+  const refs=[];
+  const addRef=name=>{if(name&&findPlayletAsset(p,name)&&!refs.some(r=>parseRefLabel(r).name===name))refs.push(name+' - 基础形象')};
+  chars.forEach(addRef);addRef(scene);
+  (Array.isArray(spec.refs)?spec.refs:[]).forEach(r=>addRef(parseRefLabel(r).name));
+  const seg=makeSeg(1);seg.duration=duration;seg.prompt=prompt;
+  return{name:String(spec.name||'分镜').trim().slice(0,40)||'分镜',prompt,dialogue:String(spec.dialogue||'').trim(),scene,characters:chars,duration,refs,segments:[seg]};
+}
+function localStoryboardShots(p,ep){
+  const text=storyboardSourceText(p,ep);
+  const charNames=storyboardAssetNames(p,'角色'),sceneNames=storyboardAssetNames(p,'场景'),propNames=storyboardAssetNames(p,'道具');
+  // Beats: 【heading】 blocks, △画面 lines, else sentences.
+  // Sentence split that respects “…” dialogue quotes (splitting inside a
+  // quote would orphan it and dialogue extraction would miss the line).
+  const splitSentences=t=>{const out=[];let cur='',q=false;for(const ch of String(t)){cur+=ch;if(ch==='“')q=true;else if(ch==='”')q=false;else if(!q&&'。！？!?'.includes(ch)){out.push(cur);cur=''}}if(cur.trim())out.push(cur);return out.map(x=>x.trim()).filter(x=>x.length>6)};
+  let beats=[];
+  const headed=String(text).split(/(?=【[^】]{1,20}】)/).map(x=>x.trim()).filter(x=>x.length>8);
+  if(headed.length>1)beats=headed.flatMap(h=>{const parts=splitSentences(h);return parts.length>1?parts:[h]});
+  else beats=String(text).split(/(?=△\s*画面[：:])|\n+/).map(x=>x.trim()).filter(x=>x.length>8);
+  if(beats.length<3)beats=splitSentences(text);
+  if(!beats.length)beats=[(p.outline&&p.outline.summary)||ep.title||p.title];
+  beats=beats.slice(0,8);
+  while(beats.length<3)beats.push(beats[beats.length-1]);
+  const phases=['开场','冲突升级','关键转折','人物抉择','悬念收尾','余波','新线索','收束'];
+  return beats.map((beat,i)=>{
+    const clean=beat.replace(/^【([^】]+)】/,'$1：').replace(/△\s*(画面|台词)[：:]/g,'').replace(/\s+/g,' ').trim();
+    const heading=(beat.match(/^【([^】]{1,20})】/)||[])[1]||'';
+    const chars=charNames.filter(n=>clean.includes(n));
+    extractDialogue(clean).forEach(d=>{const sp=d.split('：')[0];if(charNames.includes(sp)&&!chars.includes(sp))chars.push(sp)});
+    const useChars=(chars.length?chars:charNames.slice(0,2)).slice(0,4);
+    const scene=sceneNames.find(n=>clean.includes(n))||sceneNames[0]||'主场景';
+    const props=propNames.filter(n=>clean.includes(n));
+    const dialogue=extractDialogue(clean).join(' ');
+    const action=clean.replace(/[“"][^”"]*[”"]/g,'').slice(0,140);
+    const atRefs=useChars.concat([scene],props).map(n=>'@'+n+' - 基础形象').join('、');
+    const prompt=(atRefs?atRefs+'，':'')+action+'。镜头：'+['全景交代环境，人物入画','中景跟拍，冲突正面展开','近景特写，情绪与关键信息放大','过肩镜头，人物作出抉择','拉远收尾，留下悬念'][i%5]+'，画面连贯，人物形象与资产库一致。';
+    const duration=dialogue?Math.max(4,Math.min(12,4+Math.round(dialogue.length/14))):5+(i%4);
+    return makeStoryboardShot(p,{name:heading||(phases[i%phases.length]+'·'+ep.title),duration,scene,characters:useChars,dialogue,prompt,refs:props});
+  });
+}
+async function llmStoryboardShots(p,ep){
+  if(!isConfigured('llm'))return null;
+  const assets=['角色：'+storyboardAssetNames(p,'角色').join('、'),'场景：'+storyboardAssetNames(p,'场景').join('、'),'道具：'+storyboardAssetNames(p,'道具').join('、')].join('\n');
+  const prompt='请把下面这一集短剧拆成分镜，只输出 JSON（不要多余文字）：{"shots":[{"name":"分镜名","duration":6,"scene":"场景名（优先用资产库场景）","characters":["出场角色名"],"dialogue":"说话人：“台词”（没有台词留空）","prompt":"画面生成提示词（写清人物动作、表情、镜头景别；引用资产写 @资产名 - 基础形象）"}]}\n要求：5-10 个分镜，duration 为 4-12 的整数秒，台词尽量取自原文，角色/场景优先用资产库里的名字。\n项目：《'+p.title+'》第'+ep.n+'集 '+ep.title+'，风格：'+(p.style||'未选择')+'，比例：'+(p.ratio||'9:16')+'\n资产库：\n'+assets+'\n本集剧本/大纲：\n'+storyboardSourceText(p,ep).slice(0,6000);
+  try{
+    const r=await callReal('llm',prompt,{});
+    const m=String(r.text||'').match(/\{[\s\S]*\}/);if(!m)return null;
+    const j=JSON.parse(m[0]);
+    const raw=Array.isArray(j)?j:(j&&j.shots);
+    if(!Array.isArray(raw)||!raw.length)return null;
+    const shots=raw.slice(0,12).filter(x=>x&&(x.prompt||x.name)).map(x=>makeStoryboardShot(p,x));
+    return shots.length?shots:null;
+  }catch(e){return null}
+}
+function carryShotMedia(oldShots,newShots){
+  const mergeInto=(seg,oldSeg)=>{
+    normalizeSegMedia(seg);normalizeSegMedia(oldSeg);
+    seg.kfHist=(seg.kfHist||[]).concat(oldSeg.kfHist||[]);
+    seg.videoHist=(seg.videoHist||[]).concat(oldSeg.videoHist||[]);
+    if(oldSeg.src){seg.src=oldSeg.src;seg.kf=oldSeg.kf;seg.kfNote=oldSeg.kfNote||'';seg.kfSel=seg.kfHist.length-1}
+    if(oldSeg.videoUrl){seg.videoUrl=oldSeg.videoUrl;seg.video=oldSeg.video;seg.videoNote=oldSeg.videoNote||'';seg.videoSel=seg.videoHist.length-1;seg.status='已生成'}
+    seg.log=(seg.log||[]).concat(oldSeg.log||[],[new Date().toLocaleTimeString()+' 重新生成分镜：已保留此前生成的分镜图/视频到历史记录']);
+  };
+  (oldShots||[]).forEach((osh,i)=>{
+    const target=newShots[Math.min(i,newShots.length-1)];if(!target)return;
+    (osh.segments||[]).forEach(osg=>mergeInto(target.segments[0],osg));
+  });
+}
+async function generateStoryboard(epN){
+  const p=currentPlaylet();if(!p)return false;
+  const ep=(p.episodes||[]).find(e=>e.n===epN);if(!ep)return false;
+  const key=p.id+'|'+epN;if(storyboardBusy.has(key))return false;
+  storyboardBusy.add(key);renderPlayletReview();
+  try{
+    let shots=await llmStoryboardShots(p,ep);
+    let source='Agent LLM';
+    if(!shots){shots=localStoryboardShots(p,ep);source=isConfigured('llm')?'本地拆分（演示，Agent 未返回可用分镜）':'本地拆分（演示）'}
+    const oldShots=ep.shots||[];
+    const hadMedia=oldShots.some(sh=>(sh.segments||[]).some(sg=>sg.src||sg.videoUrl||(sg.kfHist||[]).length||(sg.videoHist||[]).length));
+    if(oldShots.length&&!episodeNeedsStoryboard(ep)){
+      ep.shotHistory=ep.shotHistory||[];
+      ep.shotHistory.push({time:fmtDateTime(new Date()),source:ep.storyboardSource||'',shots:oldShots});
+    }
+    if(hadMedia)carryShotMedia(oldShots,shots);
+    ep.shots=shots;ep.storyboardSource=source;ep.storyboardAt=fmtDateTime(new Date());
+    delete ep.stats;ep.final=false;
+    state.playletShot=0;
+    persistPlaylet(p);
+    return true;
+  }finally{storyboardBusy.delete(key);renderPlayletReview()}
+}
+function regenStoryboard(epN){
+  const p=currentPlaylet();if(!p)return;
+  const ep=(p.episodes||[]).find(e=>e.n===epN);if(!ep)return;
+  if(episodeNeedsStoryboard(ep)){generateStoryboard(epN);return}
+  openModal(`<h3>重新生成分镜 · 第${ep.n}集 ${esc(ep.title)}</h3><p>将按本集剧本/大纲重新拆分分镜（${isConfigured('llm')?'使用已配置的 Agent LLM':'未配置 Agent API，使用本地拆分演示'}），替换当前 ${(ep.shots||[]).length} 个分镜。</p><p class="muted">不删除已有成果：旧分镜表会存档在本集历史中；已生成的分镜图/视频按分镜序号保留到新分镜的历史记录里，可随时切回。</p><div class="row" style="margin-top:12px"><button class="primary" onclick="confirmRegenStoryboard(${ep.n})">重新生成分镜</button><button onclick="closeModal()">取消</button></div>`);
+}
+async function confirmRegenStoryboard(epN){closeModal();await generateStoryboard(epN)}
+async function generateAllStoryboards(){
+  const p=currentPlaylet();if(!p)return;
+  const todo=(p.episodes||[]).filter(episodeNeedsStoryboard);
+  for(const ep of todo)await generateStoryboard(ep.n);
+  if(todo.length)alert('已为 '+todo.length+' 集生成分镜，可打开分集逐镜查看、编辑或重新生成。');
+}
+
 function episodeStats(p,ep){
   if(ep.stats)return{chars:ep.stats.chars,scenes:ep.stats.scenes,shots:ep.stats.shots,secs:ep.stats.secs};
   const secs=(ep.shots||[]).reduce((a,sh)=>a+(sh.segments||[]).reduce((x,s)=>x+(s.duration||0),0),0);
@@ -5013,7 +5165,7 @@ const checkedEps=a.episodes||eps.map(e=>e.n);
 const mainSrc=look.src||'';
 const view=state.pladView||'main';
 const imgBtns=src=>`<span class="plad-imgbtns"><button title="重新生成" onclick="genPlayletAssetImage()">${icon('refresh')}</button><button title="下载" ${src?'':'disabled'} onclick="downloadPlayletAssetImage()">${icon('download')}</button></span>`;
-const mainTile=mainSrc?`<div class="plad-tile ${view==='main'?'sel':''}"><img class="zoomable" src="${mainSrc}" onclick="openImagePreview(this.src)">${imgBtns(mainSrc)}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`:`<div class="plad-tile has-cover ${view==='main'?'sel':''}">${coverImg(poolCover('plasset-'+kindName+'-'+a.name),a.name,'plad-placeholder-img')}<span class="cover-shade"></span><span class="cover-badge muted-badge">示例封面 · 待生成</span>${imgBtns('')}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`;
+const mainTile=mainSrc?`<div class="plad-tile ${view==='main'?'sel':''}"><img class="zoomable" src="${mainSrc}" onclick="openImagePreview(this.src)">${imgBtns(mainSrc)}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`:`<div class="plad-tile has-cover plad-ph-${d.type} ${view==='main'?'sel':''}">${coverImg(poolCover('plasset-'+kindName+'-'+a.name),a.name,'plad-placeholder-img')}<span class="cover-shade"></span><span class="cover-badge muted-badge">示例封面 · 待生成</span>${imgBtns('')}<span class="plad-cap">${esc(a.name)}-${esc(look.name)}</span></div>`;
 const tvSrc=look.threeViewSrc||'';
 const tvBtns=`<span class="plad-imgbtns"><button title="生成三视图" onclick="genPlayletThreeView()">${icon('refresh')}</button><button title="下载" ${tvSrc?'':'disabled'} onclick="downloadPlayletThreeView()">${icon('download')}</button></span>`;
 const sheet=isChar?`<div class="plad-tile plad-sheet ${view==='sheet'?'sel':''}">${tvSrc?threeViewTileHtml(look):`<div class="plad-sheetph has-cover">${coverImg('assets/threeview-template.jpg','三视图模板','plad-placeholder-img')}<span class="cover-badge muted-badge">三视图模板 · 待生成</span></div>`}${tvBtns}<span class="plad-cap">三视图</span></div>`:'';
@@ -5045,9 +5197,11 @@ function episodeStatusText(p,ep){
   return'未生成';
 }
 function playletStep3Html(p){
-  const cards=(p.episodes||[]).map(ep=>{const st=episodeStats(p,ep);const firstSeg=((ep.shots||[])[0]?.segments||[])[0];const poster=(firstSeg&&firstSeg.src)?firstSeg.src:poolCover('episode-'+p.title+'-'+ep.n+'-'+ep.title);return `<div class="card">${coverHtml(poster,state.epListBatch?`<label class="pl-check"><input type="checkbox" ${state.epListSel.includes(ep.n)?'checked':''} onchange="toggleEpListSel(${ep.n},this.checked)"></label>`:'','onclick="goPlayletEpisode('+ep.n+')"','height:130px;cursor:pointer')}<div class="body"><div class="row between"><b class="pl-epcard" onclick="goPlayletEpisode(${ep.n})">第${ep.n}集 ${esc(ep.title)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:var(--danger)" onclick="deletePlayletEpisode(${ep.n})">删除剧集</button></span></span></div><div class="muted">${st.chars}角色 ${st.scenes}场景 ${st.shots}镜头 ${st.secs}秒 · ${episodeStatusText(p,ep)}</div><button style="margin-top:8px" onclick="goPlayletEpisode(${ep.n})">打开分集</button></div></div>`}).join('');
+  const needEps=(p.episodes||[]).filter(episodeNeedsStoryboard);
+  const cards=(p.episodes||[]).map(ep=>{const st=episodeStats(p,ep);const need=episodeNeedsStoryboard(ep);const busy=storyboardBusy.has(p.id+'|'+ep.n);const firstSeg=((ep.shots||[])[0]?.segments||[])[0];const poster=(!need&&firstSeg&&firstSeg.src)?firstSeg.src:poolCover('episode-'+p.title+'-'+ep.n+'-'+ep.title);return `<div class="card">${coverHtml(poster,state.epListBatch?`<label class="pl-check"><input type="checkbox" ${state.epListSel.includes(ep.n)?'checked':''} onchange="toggleEpListSel(${ep.n},this.checked)"></label>`:'','onclick="goPlayletEpisode('+ep.n+')"','height:130px;cursor:pointer','ep-poster')}<div class="body"><div class="row between"><b class="pl-epcard" onclick="goPlayletEpisode(${ep.n})">第${ep.n}集 ${esc(ep.title)}</b><span style="position:relative"><button onclick="this.nextElementSibling.classList.toggle('open')">…</button><span class="popmenu inmenu"><button style="color:var(--danger)" onclick="deletePlayletEpisode(${ep.n})">删除剧集</button></span></span></div><div class="muted">${need?('未生成分镜 · '+(isConfigured('llm')?'点「生成分镜」用 Agent 按剧本拆分镜头':'点「生成分镜」按剧本本地拆分镜头（演示）')):(st.chars+'角色 '+st.scenes+'场景 '+st.shots+'镜头 '+st.secs+'秒 · '+episodeStatusText(p,ep)+(ep.storyboardSource?' · 分镜来源：'+esc(ep.storyboardSource):''))}</div><div class="row" style="margin-top:8px">${need?`<button class="primary" ${busy?'disabled':''} onclick="generateStoryboard(${ep.n})">${busy?'生成分镜中…':'生成分镜'}</button><button onclick="goPlayletEpisode(${ep.n})">打开分集</button>`:`<button onclick="goPlayletEpisode(${ep.n})">打开分集</button><button ${busy?'disabled':''} onclick="regenStoryboard(${ep.n})">${busy?'生成分镜中…':'重新生成分镜'}</button>`}</div></div></div>`}).join('');
   return `<button onclick="go('playlet')">← 返回短剧</button>
   <h2 style="margin:12px 0 4px">${esc(p.title)} · 分集视频</h2>
+  ${needEps.length?`<div class="pl-wait" style="margin:10px 0"><b>下一步：生成分镜资料</b><p class="muted" style="margin:4px 0 8px">还有 ${needEps.length} 集没有分镜。点「生成分镜」会按本集剧本/大纲拆出镜头（含时长、场景、出场角色、台词与画面提示词）${isConfigured('llm')?'，使用已配置的 Agent LLM':'（未配置 Agent API，先用本地拆分演示，配置后可重新生成）'}；不满意可随时重新生成，已生成的分镜图/视频会保留在历史记录中。</p><button class="primary" onclick="generateAllStoryboards()">生成全部分镜（${needEps.length} 集）</button></div>`:''}
   <div class="row"><b>${(p.episodes||[]).length}集</b><button class="accent" onclick="addPlayletEpisode()">新剧集</button><button class="${state.epListBatch?'accent':''}" onclick="toggleEpListBatch()">${state.epListBatch?'退出批量选择':'批量选择'}</button>${state.epListBatch?`<button onclick="epListSelectAll()">全选</button><button class="primary" ${state.epListSel.length?'':'disabled'} onclick="deleteSelectedEpisodes()">删除所选（${state.epListSel.length}）</button>`:''}</div>
   <div class="grid" style="margin-top:12px">${cards||emptyStateHtml(KEY_COVERS.drama,'暂无剧集','点「新剧集」添加。')}</div>`;
 }
@@ -5089,11 +5243,11 @@ function segBlockHtml(si,sg,gi,refInfo){
   return `<div class="pl-segblock">
   <div class="row between"><b>${esc(sg.name)}</b><span class="badge">${sg.duration}s</span></div>
   ${sg.prompt?`<p class="pl-segprompt">${segPromptHtml(sg.prompt,refInfo?refInfo.imgNames:null)}</p>`:''}
-  <div class="pl-zone"><div class="row between"><span class="muted">(关键帧展示片段内容。可选择用作参考，或跳过生成)</span><span class="row"><button title="添加关键帧" onclick="segAddKeyframe(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'image')"${sg.status==='正在生成'&&sg.genKind==='image'?' disabled':''}>${sg.kf==='已生成'?'重新生成':'生成'}</button><button ${sg.src?'':'disabled'} onclick="previewSegImage(${si},${gi})">Preview</button><button ${sg.src?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'image')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
+  <div class="pl-zone"><div class="row between"><span class="muted">(关键帧展示片段内容。可选择用作参考，或跳过生成)</span><span class="row"><button title="添加关键帧" onclick="segAddKeyframe(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'image')"${sg.status==='正在生成'&&sg.genKind==='image'?' disabled':''}>${sg.kf==='已生成'?'重新生成关键帧':'生成关键帧'}</button><button ${sg.src?'':'disabled'} onclick="previewSegImage(${si},${gi})">Preview</button><button ${sg.src?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'image')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
   ${sg.status==='正在生成'&&sg.genKind==='image'?genProgHtml('seg-'+si+'-'+gi+'-image','关键帧生成中'):''}
   ${kfCur?segRefsRowHtml(kfCur.refs,'本次参考图：'):segRefsRowHtml(orderRefsByKind(((refInfo&&refInfo.refs)||[]).filter(r=>isRealImageSrc(r.src))).slice(0,5).map(r=>({name:r.name,src:r.src})),'将使用参考图：')}
   <div class="row" style="margin-top:8px">${kfCur?`<span class="seg-histitem">${kfCur.src?`<img class="seg-thumb seg-cur zoomable" src="${kfCur.src}" title="当前关键帧${kfCur.time?' · '+esc(kfCur.time):''}" onclick="openImagePreview(this.src)">`:`<span class="seg-thumb seg-cur has-cover" title="当前关键帧${kfCur.time?' · '+esc(kfCur.time):''}">${coverImg(poolCover('seg-'+sg.name+'-cur'),'','seg-thumb-img')}<span class="seg-thumb-label">待生成</span></span>`}<button class="seg-del" title="删除当前关键帧" onclick="segDelKf(${si},${gi},${sg.kfSel})">×</button></span><span class="seg-curlabel">当前</span>`:`<span class="seg-thumb has-cover">${coverImg(poolCover('seg-'+sg.name+'-'+si+'-'+gi),'','seg-thumb-img')}<span class="seg-thumb-label">待生成</span></span>`}${kfStrip}${kfStrip?'<span class="muted">← 历史（点击可设为当前）</span>':''}<span class="muted">关键帧：${esc(sg.kf||'未生成')}${kfCur&&kfCur.time?' · '+esc(kfCur.time):''}</span>${isLegacyEntry(kfCur)?'<span class="legacy-tag">早期生成 · 未用参考图</span>':''}${sg.kfNote?`<span class="muted pl-refnote">${esc(sg.kfNote)}</span>`:''}</div></div>
-  <div class="pl-zone"><div class="row between"><span class="muted">视频</span><span class="row"><button title="添加视频" onclick="segAddVideo(${si},${gi})">+</button><button onclick="genSegmentUI(${si},${gi},'video')"${sg.status==='正在生成'&&sg.genKind==='video'?' disabled':''}>${sg.video==='已生成'?'重新生成':'生成'}</button><button ${sg.videoUrl?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'video')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
+  <div class="pl-zone"><div class="row between"><span class="muted">视频</span><span class="row"><button title="添加视频" onclick="segAddVideo(${si},${gi})">+</button><button ${sg.kf==='已生成'||sg.src?'':'disabled title="先生成分镜图，再生成视频"'} onclick="genSegmentUI(${si},${gi},'video')"${sg.status==='正在生成'&&sg.genKind==='video'?' disabled':''}>${sg.video==='已生成'?'重新生成片段视频':'生成片段视频'}</button>${sg.kf==='已生成'||sg.src?'':'<span class="muted">先生成分镜图</span>'}<button ${sg.videoUrl?'':'disabled'} onclick="downloadSegAsset(${si},${gi},'video')">Download</button><button onclick="segHistory(${si},${gi})">历史记录</button></span></div>
   ${sg.status==='正在生成'&&sg.genKind==='video'?genProgHtml('seg-'+si+'-'+gi+'-video','视频生成中'):''}
   ${segRefsRowHtml(vCur?vCur.refs:null,'本次参考图：')}
   <div class="row" style="margin-top:8px">${vCur?`<span class="seg-histitem">${vCur.url?`<video src="${vCur.url}" controls style="max-width:220px"></video>`:`<span class="player seg-cur has-cover" style="width:120px;height:68px;font-size:20px" title="当前视频${vCur.time?' · '+esc(vCur.time):''}">${coverImg(poolCover('segv-'+sg.name+'-cur'),'','player-img')}<span class="cover-shade"></span><span class="player-label">${icon('play','ic-sm')}</span></span>`}<button class="seg-del" title="删除当前视频" onclick="segDelVideo(${si},${gi},${sg.videoSel})">×</button></span><span class="seg-curlabel">当前</span>`:`<span class="player has-cover" style="width:120px;height:68px;font-size:20px">${coverImg(poolCover('segv-'+sg.name+'-'+si+'-'+gi),'','player-img')}<span class="cover-shade"></span><span class="player-label">${icon('play','ic-sm')}</span></span>`}${vStrip}${vStrip?'<span class="muted">← 历史（点击可设为当前）</span>':''}<span class="muted">视频：${esc(sg.video||'未生成')}${vCur&&vCur.time?' · '+esc(vCur.time):''}</span>${isLegacyEntry(vCur)?'<span class="legacy-tag">早期生成 · 未用参考图</span>':''}${sg.videoNote?`<span class="muted pl-refnote">${esc(sg.videoNote)}</span>`:''}</div></div>
@@ -5103,6 +5257,8 @@ function playletEpisodeHtml(p,epN){
   const ep=currentEpisode(p);
   if(!ep)return `<button onclick="go('playlet')">← 返回短剧</button><p class="muted" style="margin-top:14px">这一集不存在或已删除。<button onclick="playletGoStep(3)">回分集视频</button></p>`;
   const st=episodeStats(p,ep);const allGen=episodeAllGenerated(ep);
+  if(episodeNeedsStoryboard(ep)){const busy=storyboardBusy.has(p.id+'|'+ep.n);return `<div class="row"><button onclick="playletGoStep(3)">← 返回分集视频</button><h2 style="margin:0">第${ep.n}集 ${esc(ep.title)}</h2></div>
+  <div class="pl-wait" style="margin-top:14px"><b>还没有分镜资料</b><p class="muted" style="margin:6px 0 10px">点「生成分镜」按本集剧本/大纲拆出镜头：每镜含时长、场景、出场角色、台词与画面提示词，并自动引用资产库角色/场景。${isConfigured('llm')?'将使用已配置的 Agent LLM 生成。':'未配置 Agent API，将用本地拆分演示（配置后可重新生成）。'}生成后不满意，可编辑每镜或重新生成分镜/分镜图/视频。</p><div class="row"><button class="primary" ${busy?'disabled':''} onclick="generateStoryboard(${ep.n})">${busy?'生成分镜中…':'生成分镜'}</button><button onclick="playletPrevToAssets()">上一步（资产库）</button></div></div>`}
   const thumbs=(ep.shots||[]).map((sh,si)=>`<button class="${state.playletShot===si?'sel':''}" onclick="selectPlayletShot(${si})">分镜 ${si+1} · ${esc(sh.name)}</button>`).join('');
   const shots=(ep.shots||[]).map((sh,si)=>{
     const segs=sh.segments||[];
@@ -5110,8 +5266,10 @@ function playletEpisodeHtml(p,epN){
     const refInfo={refs:shotRefs,imgNames:refImgNames(shotRefs)};
     const refChips=(sh.refs||[]).map(r=>{const pr=parseRefLabel(r);const ri=shotRefs.find(x=>x.name===pr.name&&(!pr.look||x.lookName===pr.look))||shotRefs.find(x=>x.name===pr.name);const has=!!(ri&&isRealImageSrc(ri.src));return `<span class="chip ${has?'ref-has':'ref-none'}" title="${has?'该资产已有生成图，生成时将作参考图':'该资产尚未生成形象，生成时将按文字处理'}">@${esc(refChipLabel(r))}${has?' <span class="ref-dot"></span>':''}</span>`}).join('');
     const waiting=shotStatus(sh)==='未生成'?`<div class="pl-wait"><b>等待生成</b><p class="muted" style="margin:4px 0 0">建议先生成分镜图片，以获得更统一的角色形象和更流畅的故事呈现。</p></div>`:'';
-    return `<div class="pl-shot ${state.playletShot===si?'sel':''}"><div class="row between"><span class="row">${state.epBatch?`<label class="pl-batchcheck"><input type="checkbox" ${state.epBatchSel.includes(si)?'checked':''} onchange="toggleEpShotSel(${si},this.checked)"> 选择</label>`:''}<span class="pl-shot-badge">分镜 ${si+1}</span><b>${esc(sh.name)}</b></span><span class="row"><button title="编辑" onclick="openShotPrompt(${si})">${icon('pencil','ic-sm')}</button><button title="删除" style="color:var(--danger)" onclick="deleteShot(${si})">${icon('trash','ic-sm')}</button></span></div>
-    <p class="muted" style="margin:6px 0">片段时长请限制在4-15s，输入"@"可引用角色、场景</p>
+    const shotHasKf=segs.some(sg=>sg.kf==='已生成'||sg.src);
+    return `<div class="pl-shot ${state.playletShot===si?'sel':''}"><div class="row between"><span class="row">${state.epBatch?`<label class="pl-batchcheck"><input type="checkbox" ${state.epBatchSel.includes(si)?'checked':''} onchange="toggleEpShotSel(${si},this.checked)"> 选择</label>`:''}<span class="pl-shot-badge">分镜 ${si+1}</span><b>${esc(sh.name)}</b><span class="badge">${shotDuration(sh)}s</span></span><span class="row"><button onclick="regenShotMedia(${si},'image')">重新生成分镜图</button><button ${shotHasKf?'':'disabled title="先生成分镜图，再生成视频"'} onclick="regenShotMedia(${si},'video')">重新生成视频</button><button title="编辑分镜" onclick="openShotPrompt(${si})">${icon('pencil','ic-sm')} 编辑分镜</button><button title="删除" style="color:var(--danger)" onclick="deleteShot(${si})">${icon('trash','ic-sm')}</button></span></div>
+    <p class="muted" style="margin:6px 0">${sh.scene?'场景：'+esc(sh.scene)+'　':''}${sh.characters&&sh.characters.length?'出场：'+esc(sh.characters.join('、'))+'　':''}片段时长请限制在4-15s，输入"@"可引用角色、场景</p>
+    ${sh.dialogue?`<p style="margin:6px 0">台词：${esc(sh.dialogue)}</p>`:''}
     <div class="muted">根据以下分镜生成视频</div>
     <div class="row" style="margin:6px 0">${refChips||'<span class="muted">暂无引用资产</span>'}</div>
     <p style="margin:8px 0">${esc(sh.prompt||'')}</p>
@@ -5120,8 +5278,8 @@ function playletEpisodeHtml(p,epN){
     <div class="row" style="margin-top:10px"><button onclick="addSegment(${si})">Add segment</button></div></div>`;
   }).join('');
   return `<div class="row"><button onclick="playletGoStep(3)">← 返回分集视频</button><h2 style="margin:0">第${ep.n}集 ${esc(ep.title)}</h2></div>
-  <p class="muted">${st.chars}角色 ${st.scenes}场景 ${st.shots}镜头 ${st.secs}秒 · ${episodeStatusText(p,ep)}</p>
-  <div class="row"><button onclick="playletPrevToAssets()">上一步</button><button onclick="batchGenEpisode('image')">批量生成图片</button><button onclick="batchGenEpisode('video')">批量生成视频</button><button onclick="downloadStoryboard()">批量下载</button><button class="${state.epBatch?'accent':''}" onclick="toggleEpBatch()">批量选择</button><button ${allGen?'':'disabled'} onclick="previewEpisode()">预览</button><button class="primary" ${allGen?'':'disabled'} onclick="finalizeEpisode()">生成最终视频</button></div>
+  <p class="muted">${st.chars}角色 ${st.scenes}场景 ${st.shots}镜头 ${st.secs}秒 · ${episodeStatusText(p,ep)}${ep.storyboardSource?' · 分镜来源：'+esc(ep.storyboardSource):''}${ep.shotHistory&&ep.shotHistory.length?' · 已存档旧分镜表 '+ep.shotHistory.length+' 版':''}</p>
+  <div class="row"><button onclick="playletPrevToAssets()">上一步</button><button class="primary" onclick="batchGenEpisode('image')">一键生成全部分镜图</button><button onclick="batchGenEpisode('video')">一键生成全部视频</button><button ${storyboardBusy.has(p.id+'|'+ep.n)?'disabled':''} onclick="regenStoryboard(${ep.n})">重新生成分镜</button><button onclick="downloadStoryboard()">批量下载</button><button class="${state.epBatch?'accent':''}" onclick="toggleEpBatch()">批量选择</button><button ${allGen?'':'disabled'} onclick="previewEpisode()">预览</button><button class="primary" ${allGen?'':'disabled'} onclick="finalizeEpisode()">生成最终视频</button></div>
   ${state.epBatch?`<div class="pl-batchbar"><span>已选 ${state.epBatchSel.length} 个分镜</span><button onclick="epBatchSelectAll()">全选</button><button onclick="epBatchClear()">取消选择</button><button class="primary" ${state.epBatchSel.length?'':'disabled'} onclick="batchGenSelectedShots('image')">批量生成图片（所选）</button><button class="primary" ${state.epBatchSel.length?'':'disabled'} onclick="batchGenSelectedShots('video')">批量生成视频（所选）</button><button onclick="toggleEpBatch()">退出批量选择</button></div>`:''}
   ${state.epBatchBusy?`<div class="pl-batch-overall">${genProgHtml('epbatch','批量生成中')}</div>`:''}
   ${allGen?'':'<p class="muted">提示：全部分镜视频生成完成后，「预览」与「生成最终视频」才会启用。</p>'}
@@ -5245,7 +5403,11 @@ async function genSegmentCore(p,ep,sh,sg,kind,ctrl){
   normalizeSegMedia(sg);
   const configured=isConfigured(cap);
   sg.status='正在生成';sg.log.push(new Date().toLocaleTimeString()+' 开始生成'+(kind==='image'?'关键帧':'视频')+'（'+(configured?'真实API':'演示模式')+'）');
-  const prompt=(sg.prompt||sh.prompt||'')+' '+sg.name;
+  // V22.19.2: an edited shot prompt wins at send time (multi-segment shots
+  // keep their per-segment prompts until the user edits the shot); dialogue
+  // rides on video prompts so the clip speaks the edited line.
+  const basePrompt=(sh.promptEdited&&sh.prompt)?sh.prompt:(sg.prompt||sh.prompt||'');
+  const prompt=basePrompt+' '+sg.name+(kind==='video'&&sh.dialogue?'。台词：'+sh.dialogue:'');
   // V22: the project's style rides on every sent keyframe/video prompt.
   const styledPrompt=withStyle(prompt,p);
   // V17: resolve the shot's @refs against the project's asset library and
@@ -5258,7 +5420,7 @@ async function genSegmentCore(p,ep,sh,sg,kind,ctrl){
       // V19: kind-priority order （角色→场景→道具）, cap 5, dropped are named.
       const ordered=orderRefsByKind(withImg);
       const use=ordered.slice(0,5),dropped=ordered.slice(5);
-      const opts={onPoll:()=>ctrl&&ctrl.boost(5)};
+      const opts={onPoll:()=>ctrl&&ctrl.boost(5),ratio:p.ratio||'9:16',size:'2K'};
       let sendPrompt=stripAtRefs(styledPrompt);
       if(use.length&&configured){opts.refImages=use.map(x=>x.src);sendPrompt=anchorImagePrompt(styledPrompt,use);note=cappedRefNote(use,dropped)}
       else if(use.length){note='演示：参考 '+use.map(x=>x.name).join('、')+(dropped.length?'（'+dropped.map(x=>x.name).join('、')+'因上限未传入）':'')+'（未配置API，未真正发送参考图）'}
@@ -5282,10 +5444,11 @@ async function genSegmentCore(p,ep,sh,sg,kind,ctrl){
       sg.src=kfEntry.src;sg.kf='已生成';sg.kfNote=note;
       if(sg.video!=='已生成')sg.status='未生成';
     }else{
-      const opts={onPoll:()=>ctrl&&ctrl.boost(5)};
+      const opts={onPoll:()=>ctrl&&ctrl.boost(5),ratio:p.ratio||'9:16',duration:sg.duration||shotDuration(sh)||5};
       let sendPrompt=stripAtRefs(styledPrompt),usedRefs=[];
       const agnesVideo=String(getCfg().video.videoSubmitPath||'/videos')==='/videos';
       if(configured&&agnesVideo&&isHttpUrl(sg.src)){opts.firstFrame=sg.src;note='首帧：本片段关键帧'}
+      else if(configured&&!agnesVideo&&sg.src){opts.firstFrame=sg.src;note='首帧：本片段关键帧'}
       else if(configured&&agnesVideo){
         // V19: same kind-priority order + cap as images; the sent prompt
         // refers to the pictures as <Picture N> (Agnes reference mode).
@@ -5341,10 +5504,10 @@ async function genSegmentUI(si,gi,kind){
 }
 // Shared batch runner for episode detail: per-segment bars + one overall bar.
 // shotIdxs=null means all shots （批量生成图片/视频）; an array limits to selected shots.
-async function runEpisodeBatch(kind,shotIdxs){
+async function runEpisodeBatch(kind,shotIdxs,force){
   const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);if(!ep)return;
   const tasks=[];
-  (ep.shots||[]).forEach((sh,si)=>{if(shotIdxs&&!shotIdxs.includes(si))return;(sh.segments||[]).forEach((sg,gi)=>{if(kind==='image'&&sg.kf==='已生成')return;if(kind==='video'&&sg.video==='已生成')return;tasks.push({sh,sg,si,gi})})});
+  (ep.shots||[]).forEach((sh,si)=>{if(shotIdxs&&!shotIdxs.includes(si))return;(sh.segments||[]).forEach((sg,gi)=>{if(!force&&kind==='image'&&sg.kf==='已生成')return;if(!force&&kind==='video'&&sg.video==='已生成')return;tasks.push({sh,sg,si,gi})})});
   if(!tasks.length){alert('没有需要生成的片段：所选分镜的'+(kind==='image'?'关键帧':'视频')+'都已生成。');return}
   tasks.forEach(t=>{t.sg.status='正在生成';t.sg.genKind=kind});
   state.epBatchBusy=true;
@@ -5353,7 +5516,11 @@ async function runEpisodeBatch(kind,shotIdxs){
   let done=0,okN=0,failN=0;
   await runPool(tasks,3,async t=>{
     const ctrl=startGenProgress('seg-'+t.si+'-'+t.gi+'-'+kind);
-    const okFlag=await genSegmentCore(p,ep,t.sh,t.sg,kind,ctrl);
+    // V22.19.2: 一键生成全部视频 on a segment without a keyframe generates
+    // the keyframe first, then submits the video with it as first frame.
+    let okFlag=true;
+    if(kind==='video'&&!(t.sg.kf==='已生成'||t.sg.src))okFlag=await genSegmentCore(p,ep,t.sh,t.sg,'image',ctrl);
+    if(okFlag)okFlag=await genSegmentCore(p,ep,t.sh,t.sg,kind,ctrl);
     ctrl.finish(okFlag);
     if(okFlag)okN++;else failN++;
     done++;overall.set(done/tasks.length*90);
@@ -5363,9 +5530,17 @@ async function runEpisodeBatch(kind,shotIdxs){
   state.lastBatchSummary={ok:okN,fail:failN,total:tasks.length};
   state.epBatchBusy=false;
   persistPlaylet(p);renderPlayletReview();
-  alert('批量生成'+(kind==='image'?'图片':'视频')+'完成：成功 '+okN+'、失败 '+failN+'（'+(isConfigured(kind==='image'?'image':'video')?'真实API':'演示模式')+'）。');
+  alert((force?'一键生成全部':'批量生成')+(kind==='image'?'分镜图':'视频')+'完成：成功 '+okN+'、失败 '+failN+'（'+(isConfigured(kind==='image'?'image':'video')?'真实API':'演示模式')+'）。旧图/旧视频保留在历史记录中。');
 }
-async function batchGenEpisode(kind){await runEpisodeBatch(kind,null)}
+async function batchGenEpisode(kind){await runEpisodeBatch(kind,null,true)}
+// V22.19.2 per-shot regeneration: force every segment of the shot (history
+// appends, previous results stay selectable). Video requires a keyframe.
+async function regenShotMedia(si,kind){
+  const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);if(!ep)return;
+  const sh=(ep.shots||[])[si];if(!sh)return;
+  if(kind==='video'&&!(sh.segments||[]).some(sg=>sg.kf==='已生成'||sg.src)){alert('先生成分镜图，再生成视频。');return}
+  await runEpisodeBatch(kind,[si],true);
+}
 // ----- episode batch-select (V13) -----
 function toggleEpBatch(){state.epBatch=!state.epBatch;if(!state.epBatch)state.epBatchSel=[];renderPlayletReview()}
 function toggleEpShotSel(si,on){state.epBatchSel=on?Array.from(new Set(state.epBatchSel.concat(si))):state.epBatchSel.filter(x=>x!==si);renderPlayletReview()}
@@ -5382,12 +5557,43 @@ function segHistory(si,gi){
 }
 function addSegment(si){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sh=ep&&(ep.shots||[])[si];if(!sh)return;sh.segments.push(makeSeg(sh.segments.length+1));persistPlaylet(p);renderPlayletReview()}
 function deleteShot(si){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);if(!ep)return;if(!confirm('删除分镜'+(si+1)+'？'))return;ep.shots.splice(si,1);if(state.playletShot>=ep.shots.length)state.playletShot=Math.max(0,ep.shots.length-1);persistPlaylet(p);renderPlayletReview()}
-function openShotPrompt(si){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sh=ep&&(ep.shots||[])[si];if(!sh)return;openModal(`<h3>编辑分镜提示词</h3><textarea id="plm-shot-prompt" style="min-height:100px">${esc(sh.prompt||'')}</textarea><div class="row" style="margin-top:12px"><button class="primary" onclick="submitShotPrompt(${si})">保存</button><button onclick="closeModal()">取消</button></div>`)}
-function submitShotPrompt(si){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sh=ep&&(ep.shots||[])[si];if(!sh)return;sh.prompt=($('#plm-shot-prompt')?.value||'');persistPlaylet(p);closeModal();renderPlayletReview()}
+function openShotPrompt(si){const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sh=ep&&(ep.shots||[])[si];if(!sh)return;openModal(`<h3>编辑分镜 ${si+1}</h3>
+<label>分镜名称</label><input id="plm-shot-name" value="${esc(sh.name||'')}">
+<div class="row" style="gap:10px;align-items:flex-end"><span style="flex:1"><label>场景</label><input id="plm-shot-scene" value="${esc(sh.scene||'')}" placeholder="如：隆中"></span><span style="flex:1"><label>出场角色（用、分隔）</label><input id="plm-shot-chars" value="${esc((sh.characters||[]).join('、'))}" placeholder="如：刘备、关羽"></span><span><label>时长（秒）</label><input id="plm-shot-duration" type="number" min="2" max="15" step="1" value="${shotDuration(sh)||6}" style="width:90px"></span></div>
+<label>台词</label><textarea id="plm-shot-dialogue" style="min-height:56px" placeholder="如：刘备：“走，凑钱！”">${esc(sh.dialogue||'')}</textarea>
+<label>画面提示词</label><textarea id="plm-shot-prompt" style="min-height:100px">${esc(sh.prompt||'')}</textarea>
+<p class="muted">保存后点「重新生成分镜图/视频」即按新提示词、台词与时长生成；旧图/旧视频保留在历史记录中。</p>
+<div class="row" style="margin-top:12px"><button class="primary" onclick="submitShotPrompt(${si})">保存</button><button onclick="closeModal()">取消</button></div>`)}
+function submitShotPrompt(si){
+  const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);const sh=ep&&(ep.shots||[])[si];if(!sh)return;
+  const oldPrompt=sh.prompt||'';
+  sh.name=($('#plm-shot-name')?.value||'').trim()||sh.name;
+  sh.scene=($('#plm-shot-scene')?.value||'').trim();
+  sh.characters=($('#plm-shot-chars')?.value||'').split(/[、,，/]/).map(x=>x.trim()).filter(Boolean);
+  sh.dialogue=($('#plm-shot-dialogue')?.value||'').trim();
+  const dur=Math.max(2,Math.min(15,Math.round(+($('#plm-shot-duration')?.value))||shotDuration(sh)||6));
+  sh.duration=dur;
+  sh.prompt=($('#plm-shot-prompt')?.value||'');
+  sh.promptEdited=sh.prompt!==oldPrompt;
+  // Duration redistributes across segments (proportional, last absorbs rounding).
+  const segs=sh.segments||[];
+  if(segs.length===1)segs[0].duration=dur;
+  else if(segs.length>1){const total=segs.reduce((a,s)=>a+(s.duration||0),0)||segs.length;let acc=0;segs.forEach((sg,i)=>{if(i===segs.length-1)sg.duration=Math.max(1,dur-acc);else{sg.duration=Math.max(1,Math.round(dur*(sg.duration||1)/total));acc+=sg.duration}})}
+  // Single-segment storyboard shots mirror the shot prompt into the segment;
+  // multi-segment shots keep per-segment prompts unless they matched the old
+  // shot prompt — the edited shot prompt still wins at send time (promptEdited).
+  segs.forEach(sg=>{if(segs.length===1||!sg.prompt||sg.prompt===oldPrompt)sg.prompt=sh.prompt});
+  // Refs follow scene/characters that exist in the asset library; prop refs stay.
+  const keep=(sh.refs||[]).filter(r=>{const f=findPlayletAsset(p,parseRefLabel(r).name);return f&&f.kind==='道具'});
+  const refs=keep.slice();
+  sh.characters.concat([sh.scene]).forEach(n=>{if(n&&findPlayletAsset(p,n)&&!refs.some(r=>parseRefLabel(r).name===n))refs.push(n+' - 基础形象')});
+  sh.refs=refs;
+  persistPlaylet(p);closeModal();renderPlayletReview();
+}
 function downloadStoryboard(){
   const p=currentPlaylet();if(!p)return;const ep=currentEpisode(p);if(!ep)return;
   const lines=['《'+p.title+'》第'+ep.n+'集 '+ep.title+' — 分镜表','风格：'+(p.style||'未选择')+' / 比例：'+(p.ratio||'9:16'),''];
-  (ep.shots||[]).forEach((sh,si)=>{lines.push('分镜'+(si+1)+'：'+sh.name);lines.push('  提示词：'+(sh.prompt||''));lines.push('  引用：'+(sh.refs||[]).join('、'));(sh.segments||[]).forEach(sg=>lines.push('  '+sg.name+' '+sg.duration+'s 关键帧：'+sg.kf+' 视频：'+sg.video))});
+  (ep.shots||[]).forEach((sh,si)=>{lines.push('分镜'+(si+1)+'：'+sh.name+'（'+shotDuration(sh)+'s'+(sh.scene?' · 场景：'+sh.scene:'')+(sh.characters&&sh.characters.length?' · 出场：'+sh.characters.join('、'):'')+'）');if(sh.dialogue)lines.push('  台词：'+sh.dialogue);lines.push('  提示词：'+(sh.prompt||''));lines.push('  引用：'+(sh.refs||[]).join('、'));(sh.segments||[]).forEach(sg=>lines.push('  '+sg.name+' '+sg.duration+'s 关键帧：'+sg.kf+' 视频：'+sg.video))});
   const blob=new Blob([lines.join('\n')],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=p.title+'-第'+ep.n+'集-分镜表.txt';a.click();URL.revokeObjectURL(a.href);
 }
 function previewEpisode(){

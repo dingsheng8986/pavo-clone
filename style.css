@@ -685,3 +685,17 @@ h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
 .canvas-area{user-select:none;-webkit-user-select:none}
 .node.dragging{cursor:grabbing;will-change:transform;z-index:5}
 .node-img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+
+/* V22.19.2 head-crop fix: vertical full-body portraits were center-cropped
+   in landscape card frames, cutting heads off. Character/portrait surfaces
+   anchor to the top; props (white-bg product shots) contain-fit whole. */
+.pl-asset-card-img{width:100%;height:130px;object-fit:cover;object-position:center;display:block;background:var(--paper)}
+.pl-asset-characters{object-position:top center}
+.pl-asset-props{object-fit:contain;background:#fff}
+.cover.subject-角色 .cover-img,.cover.visual-image .cover-img,.cover.ep-poster .cover-img{object-position:top center}
+.cover.subject-道具 .cover-img{object-fit:contain;background:#fff}
+.plad-ph-characters .plad-placeholder-img{object-position:top center}
+.plad-ph-props .plad-placeholder-img{object-fit:contain;background:#fff}
+.pl-segblock .seg-thumb{object-position:top center}
+.seg-refthumb{object-position:top center}
+.asset-picker-thumb{object-position:top center}
