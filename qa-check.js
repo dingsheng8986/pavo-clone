@@ -655,7 +655,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
   const css39 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
   ok(js.includes('function startWireDrag(e,id)') && js.includes('function moveWireDrag(e)') && js.includes('function endWireDrag(e)')
     && js.includes("live.setAttribute('class','edge live')") && js.includes('wireTargetAt(e,wireDrag.fromId)')
-    && js.includes("targetEl.classList.add('wire-target')") && js.includes('end={x:target.x,y:nodeCenterY(target)}'),
+    && js.includes("targetEl.classList.add('wire-target')") && js.includes('end={x:target.x,y:target.y+(targetEl.offsetHeight||nodeHeight(target))/2}'),
     'S39a V22.18 press-drag wiring: live teal bezier follows cursor, target outline highlights, wire end snaps to left-edge midpoint, release on port or body connects');
   ok(css39.includes('.node .port{width:20px;height:20px') && css39.includes('background:var(--accent)')
     && css39.includes('.node:hover .port.out,.node.sel .port') && js.includes('class="port out"') && js.includes('>+</button>'),
@@ -665,7 +665,7 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
     'S39c V22.18 click right "+" opens add menu （文本/图片/视频/音频） and the chosen node is created already connected; double-click canvas opens the add menu at that point');
   ok(css39.includes('#canvas-edges path.edge{fill:none;stroke:#C7CEDD') && css39.includes('path.edge.sel,#canvas-edges path.edge.dragging{stroke:url(#wire-grad)')
     && js.includes('gradientUnits="userSpaceOnUse"')
-    && js.includes('class="wire-disconnect"') && js.includes('function edgeMidpoint(a,b)'),
+    && js.includes('class="wire-disconnect"') && js.includes('function edgeMidpoint(a,b,aH,bH)'),
     'S39d V22.18/V22.18.1 wires are horizontal S-beziers, light gray at rest, teal gradient (userSpaceOnUse — objectBoundingBox collapses to zero height on a horizontal wire and the selected wire vanishes) when selected or while dragging its node; selected wire gets a midpoint disconnect button');
   ok(js.includes('function deleteNodeById(id)') && js.includes('function openNodeContextMenu(e,id)')
     && js.includes('创建副本') && js.includes('添加到工具箱') && js.includes('另存为资产')
@@ -755,6 +755,32 @@ ok(fs.existsSync(path.join(dir, 'qa-api.js')), 'S10n qa-api.js exists in project
     && css42.includes('pointer-events:auto;cursor:zoom-in')
     && js.includes("function nodeHeight(n){return n&&(n.src||n.resultUrl)?340:150}"),
     'S42d V22.19 generated media fills the card body full-width, click opens lightbox with the stored original, canvas image storage relaxed to <=1600px q0.85');
+}
+
+// S43: V22.19.1 smooth node drag, wires follow live. Root cause was
+// updateConnectedEdges re-reading the project via currentProject() on every
+// pointermove: LS.get re-parses localStorage per call, so wire endpoints
+// came from the pre-drag saved copy (wire stayed put until pointerup) and
+// the whole project JSON (base64 images) was re-parsed per move (jank).
+{
+  const css43 = fs.readFileSync(path.join(dir, 'style.css'), 'utf8');
+  ok(js.includes('function collectDragEdges(p,nodeId)') && js.includes('function updateDragEdges(drag)')
+    && js.includes('nodeDrag.edges=collectDragEdges(p,n.id)') && !js.includes('function updateConnectedEdges'),
+    'S43a V22.19.1 drag wires resolve once against the SAME project object the drag mutates (no per-move currentProject() re-parse serving stale endpoints)');
+  ok(js.includes('nodeDrag.pending={clientX:e.clientX,clientY:e.clientY}')
+    && js.includes('requestAnimationFrame(()=>{if(nodeDrag){nodeDrag.raf=0;applyNodeDrag()}})')
+    && js.includes('nodeDrag.el.style.transform=`translate(${n.x-nodeDrag.origX}px,${n.y-nodeDrag.origY}px)`')
+    && js.includes('applyNodeDrag();\n  const p=nodeDrag.project'),
+    'S43b V22.19.1 pointermove is rAF-throttled, node moves by transform only (no re-render/localStorage write mid-drag), pointerup flushes the last point synchronously before saving');
+  ok(js.includes('class="node-img zoomable" draggable="false"')
+    && css43.includes('.node.dragging{cursor:grabbing;will-change:transform')
+    && css43.includes('.node-img{-webkit-user-drag:none')
+    && css43.includes('.canvas-area{user-select:none'),
+    'S43c V22.19.1 native image drag and text selection cannot fight the node-drag gesture');
+  ok(js.includes('function domNodeHeight(id)') && js.includes('aH:domNodeHeight(a.id),bH:domNodeHeight(b.id)')
+    && js.includes('editorEdgeD(a,b,heightById[a.id],heightById[b.id])')
+    && js.includes('srcH:domNodeHeight(id)'),
+    'S43d V22.19.1 wire endpoints glue to the rendered edge midpoint (measured node height), not the 340px placement reserve that put ends ~90px below the port on media nodes');
 }
 
 console.log('\nSTATIC SUMMARY: pass=' + pass + ' fail=' + fail);

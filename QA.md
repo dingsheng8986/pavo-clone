@@ -1921,3 +1921,37 @@ V22.15 在用户 Chrome 复验时，`#/playlet` 的《香江风云》与《重�
 - 文本节点逐字输入「一只橘猫坐在窗边看雨」：输入中卡片与左栏同步显示全文，textarea 保持聚焦。
 - 图片节点选 16:9 + 2K + 现代都市写实风 → 生成：拦截请求体 `size:"2K", ratio:"16:9"`、prompt 带风格指令；节点内图 218×164 满幅；点图 lightbox 打开存储原图。
 - 视频节点选 9:16 + 8 秒 → 提交体 `aspect_ratio:"9:16", seconds:"8", size:"720P"`。console/pageerror 0，未花用户额度。
+
+## V22.19.1 — 画布拖拽顺滑 + 连线拖动中实时跟随（2026-12-27，用户截图投诉立项）
+
+用户实机反馈：图片节点拖动不够顺滑；连接的线不跟随拖动，拖动停止后才看得到连线。
+
+### 根因
+
+- `updateConnectedEdges` 在每个 pointermove 里调用 `currentProject()` 重读项目，而 `LS.get` 每次都重新 `JSON.parse(localStorage)`：拿到的端点坐标是拖拽前已保存的旧值，于是线在拖动全程被反复画回原位，直到 pointerup 保存 + `renderEditor()` 才跳到新位置——与用户描述完全一致。V22.17 修过同类「保存重解析副本」问题，但拖动中的连线更新漏了这一路。
+- 顺滑问题同源：每个 pointermove 都把整个项目 JSON（含 base64 节点图，可达数百 KB）重新解析一遍，外加全量 querySelectorAll + find，图片节点拖动必然卡顿。
+- 附带发现（拖拽中途截图目视）：线端点 Y 用落点预留高 `nodeHeight()=340` 算中心，而 16:9 图片卡实际渲染高约 158px，线端落在绿色端口下方约 90px，静止时也与端口脱节。
+
+### 修复
+
+- 拖拽开始后首次位移时 `collectDragEdges(p,nodeId)` 一次性解析相连的线：端点是拖拽所持项目对象里的节点引用（同一对象），`editorEdgeD` 每次都读到实时坐标；同时缓存 path/断开按钮元素与实测节点高。
+- pointermove 只记录最新点，视觉更新 rAF 节流一帧一次：节点用 `transform: translate()` 移动（合成层，不触发布局/大图重绘），相连线在同一帧重算；拖动中不整页重渲染、不写 localStorage。pointerup 先同步 flush 最后一帧再保存（一次 undo 快照语义、网格吸附、选中态不变）。
+- 线端点改贴渲染边缘中点：`domNodeHeight()` 实测节点高，拖拽线/静止线（renderEditor 后校正一遍）/拉线中的吸附端点统一用实测高，落点预留高 340 只保留给碰撞避让。
+- 节点图 `draggable="false"` + `-webkit-user-drag:none`，画布 `user-select:none`，拖拽中节点 `cursor:grabbing;will-change:transform`，原生拖图/选字不再与手势打架。
+
+### 真手势验收（CDP 真鼠标，1920×919，截图 calibration-v22191/）
+
+种子：两个图片节点（data-URL 图，项目 JSON 约 297KB）+ 一条连线。11/11 通过，console/pageerror 0：
+
+- 拖下游节点 (+260,+180) 分步慢拖，中途（半程）截图：节点 `transform:translate(130px,90px)`，线端 (890,339) 与移动中节点左边缘中点 (890,338.8) 重合，贴绿色端口；节点元素 identity 不变、#canvas-nodes childList mutation 0（无 DOM 重建）；localStorage 仍是旧坐标（拖动中不写）。
+- 松手：坐标落盘 (1020,350)，线端贴最终边缘中点。
+- 拖上游节点 (-110,+150)：中途线起点 (365,324) 与移动中节点右边缘中点重合；松手落盘 (90,320)。
+
+### 测试证据
+
+| 检查 | 结果 |
+|---|---|
+| qa-check.js 静态 | **1211 / 0**（基线 1207；新增 S43a–d 锁同对象端点/rAF+transform/原生拖图禁用/实测中点；S39a pin 随拉线吸附端点改实测高更新） |
+| qa-runtime.js 运行时 | **576 / 0**（基线 572；新增 R57a–d：端点为实时节点对象、线端随节点移动、拖动中只 transform 不写 LS、松手 flush 落盘） |
+| qa-api.js 真实 API（mock） | **100 / 0**（零回归） |
+| standalone | 函数式 replacer 同配方重建（463,607 B）；配方先对已发布 V22.19 standalone 验证逐字节复现（459,516 B 一致）；内含 V22.19.1 戳 |

@@ -679,3 +679,9 @@ h2 .ic,h3 .ic{vertical-align:-3px;margin-right:2px}
 .zoom-menu{width:170px}
 .zoom-val-btn{min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
 @media(max-width:800px){.node{width:220px}.node-edit{width:min(330px,calc(100vw - 210px));max-width:calc(100vw - 210px)}}
+
+/* --- V22.19.1 smooth node drag: transform-only movement while dragging,
+   native image drag/selection never fights the pointer gesture --- */
+.canvas-area{user-select:none;-webkit-user-select:none}
+.node.dragging{cursor:grabbing;will-change:transform;z-index:5}
+.node-img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}

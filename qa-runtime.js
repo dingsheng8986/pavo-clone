@@ -1900,6 +1900,40 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(proj56b.connections.length===0,'R56d V22.19 deleteConnection is idempotent (pointerdown + trailing click disconnect once, no throw)');
   }
 
+  // ---------- R57: V22.19.1 live wire follow during node drag ----------
+  {
+    G('startCanvasCreation')();
+    const pid57 = lsGet('pavo_projects', [])[0].id;
+    G('route')();
+    const a57 = G('addNode')('文本', '拖拽上游57', 180, 180);
+    const b57 = G('addNode')('图片', '拖拽下游57', 560, 180);
+    G('connectNodes')(a57.id, b57.id);
+    // Endpoint objects are references into the drag's project: mutating the
+    // node moves the wire endpoint in the same computation (the stale-copy
+    // bug redrew wires at pre-drag coordinates until pointerup).
+    const proj57 = G('currentProject')();
+    const recs57 = G('collectDragEdges')(proj57, a57.id);
+    const aObj57 = proj57.nodes.find(n => n.id === a57.id);
+    ok(recs57.length === 1 && recs57[0].a === aObj57, 'R57a V22.19.1 drag edge endpoints are the live node objects, not a re-parsed stale copy');
+    const dBefore57 = G('editorEdgeD')(recs57[0].a, recs57[0].b);
+    aObj57.x += 50; aObj57.y += 30;
+    const dAfter57 = G('editorEdgeD')(recs57[0].a, recs57[0].b);
+    ok(dAfter57.startsWith('M ' + (aObj57.x + 220) + ' ') && dAfter57 !== dBefore57, 'R57b V22.19.1 wire endpoint tracks the moving node mid-drag', dAfter57);
+    aObj57.x -= 50; aObj57.y -= 30;
+    // Mid-drag: transform applied, localStorage untouched until pointerup.
+    const fakeEl57 = { style: {}, classList: { add() {}, remove() {} }, setPointerCapture() {} };
+    G('startNodeDrag')({ button: 0, clientX: 200, clientY: 200, pointerId: 1, currentTarget: fakeEl57, target: { closest: () => null } }, a57.id);
+    G('moveNodeDrag')({ clientX: 290, clientY: 260 });
+    G('applyNodeDrag')();
+    const mid57 = lsGet('pavo_projects', []).find(p => p.id === pid57).nodes.find(n => n.id === a57.id);
+    ok(fakeEl57.style.transform === 'translate(90px,60px)' && mid57.x === 180 && mid57.y === 180,
+      'R57c V22.19.1 mid-drag moves by transform only, no localStorage write until drop', JSON.stringify({ t: fakeEl57.style.transform, mid57 }));
+    G('endNodeDrag')();
+    const end57 = lsGet('pavo_projects', []).find(p => p.id === pid57).nodes.find(n => n.id === a57.id);
+    ok(end57.x === 270 && end57.y === 240 && fakeEl57.style.transform === '', 'R57d V22.19.1 pointerup flushes + persists final coords and clears the drag transform', JSON.stringify(end57));
+    G('delProject')(pid57);
+  }
+
   console.log('\nRUNTIME SUMMARY: pass=' + pass + ' fail=' + fail);
   if (fails.length) console.log('FAILURES:\n- ' + fails.join('\n- '));
   process.exit(fail ? 1 : 0);
